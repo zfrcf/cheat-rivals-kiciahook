@@ -17,7 +17,7 @@ from .webrtc import StreamHub
 
 log = logging.getLogger("passerelle.http")
 
-PUBLIC_API = {"/api/login", "/api/health"}
+PUBLIC_API = {"/api/login", "/api/health", "/api/me"}
 
 CSP = (
     "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
@@ -117,7 +117,9 @@ class App:
         return response
 
     async def me(self, request: web.Request) -> web.Response:
-        return web.json_response({"ok": True, "source": self.config.source})
+        if not self.auth.check(request.cookies.get(COOKIE_NAME)):
+            return web.json_response({"authenticated": False})
+        return web.json_response({"authenticated": True, "source": self.config.source})
 
     async def status(self, request: web.Request) -> web.Response:
         data: dict = {"source": self.config.source, "streaming": self.source.running,

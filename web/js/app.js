@@ -293,6 +293,7 @@ async function boot() {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
   try {
     const me = await api('/api/me');
+    if (!me.authenticated) { show('view-login'); return; }
     source = me.source;
     await enterHome();
   } catch (e) {

@@ -71,7 +71,7 @@ class MockSource(Source):
         enc.gop_size = 100000          # comme la PS5 : pas d'IDR périodique, IDR à la demande
         enc.max_b_frames = 0
         enc.options = {
-            "preset": "ultrafast", "tune": "zerolatency", "profile": "high",
+            "preset": "superfast", "tune": "zerolatency", "profile": "high", "forced-idr": "1",
             "x264-params": f"keyint=100000:min-keyint=100000:scenecut=0:repeat-headers=1:vbv-maxrate={bitrate_kbps}:vbv-bufsize={max(1, bitrate_kbps // fps)}",
         }
         enc.open()
@@ -88,10 +88,13 @@ class MockSource(Source):
         n = 0
         uv = np.full((height // 2, width // 2), 128, dtype=np.uint8)
         y_base = np.tile(np.linspace(40, 200, width, dtype=np.uint8), (height, 1))
+        rng = np.random.default_rng(1)
+        noise_h = height // 3   # bande de bruit : force un débit proche de celui d'un vrai jeu
         log.info("Mire démarrée : %dx%d à %d ips, %d kbit/s", width, height, s.fps, bitrate)
         try:
             while self.running:
                 y = y_base.copy()
+                y[height - noise_h:, :] = rng.integers(30, 220, size=(noise_h, width), dtype=np.uint8)
                 # Barre mobile + cercle piloté par le stick gauche (retour visuel de la manette).
                 bar_x = int((n * 8) % width)
                 y[BARCODE_HEIGHT:, bar_x:bar_x + 16] = 235

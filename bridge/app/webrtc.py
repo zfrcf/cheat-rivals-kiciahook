@@ -53,14 +53,30 @@ def _register_h264_high_profiles() -> None:
 _register_h264_high_profiles()
 
 
+def h264_preferences():
+    """Codecs vidéo acceptés : H.264 uniquement, profil High d'abord (celui de la PS5)."""
+    caps = RTCRtpSender.getCapabilities("video").codecs
+
+    def rank(c) -> int:
+        profile = (c.parameters or {}).get("profile-level-id", "42e01f")[:2]
+        return {"64": 0, "4d": 1, "42": 2}.get(profile, 3)
+
+    h264 = sorted((c for c in caps if c.mimeType == "video/H264"), key=rank)
+    rtx = [c for c in caps if c.mimeType == "video/rtx"]
+    return h264 + rtx[:1]
+
+
 class PacketTrack(MediaStreamTrack):
     """Piste qui fournit à aiortc des paquets déjà encodés (aiortc les « empaquette » seulement)."""
 
-    def __init__(self, kind: str) -> None:
+    def __init__(self, kind: str, on_first_recv: Callable[[], None] | None = None) -> None:
         super().__init__()
         self.kind = kind
         self._queue: asyncio.Queue[tuple[av.Packet, int]] = asyncio.Queue()
         self.latency_samples: deque[float] = deque(maxlen=240)
+        # aiortc ne consomme la piste qu'une fois DTLS établi : avant, rien n'est mis en file.
+        self.consuming = False
+        self._on_first_recv = on_first_recv
 
     def push(self, packet: av.Packet, source_ts_us: int) -> None:
         self._queue.put_nowait((packet, source_ts_us))
@@ -75,6 +91,10 @@ class PacketTrack(MediaStreamTrack):
     async def recv(self) -> av.Packet:  # type: ignore[override]
         if self.readyState != "live":
             raise MediaStreamError
+        if not self.consuming:
+            self.consuming = True
+            if self._on_first_recv:
+                self._on_first_recv()
         packet, ts = await self._queue.get()
         # Latence interne de la passerelle : réception de la trame PS5 -> remise au paquetiseur RTP.
         self.latency_samples.append((monotonic_us() - ts) / 1000.0)
@@ -119,12 +139,12 @@ class StreamHub:
             self.frames_lost += frames_lost
         data, is_idr = self.fixer.process(sample)
         if data is None:
-            if self.video is not None and not self.fixer.seen_idr:
+            if self.video is not None and self.video.consuming and not self.fixer.seen_idr:
                 self.request_idr()
             return
         self.frames_in += 1
         self.bytes_in += len(data)
-        if self.video is None:
+        if self.video is None or not self.video.consuming:
             return
         if self.video.queued() >= MAX_VIDEO_QUEUE and not is_idr:
             log.warning("File vidéo saturée : purge et demande d'image clé")
@@ -143,7 +163,7 @@ class StreamHub:
             log.error("Fréquence audio inattendue (%s Hz) : l'Opus WebRTC suppose 48 kHz", info.get("rate"))
 
     def _on_audio(self, frame: bytes, ts_us: int) -> None:
-        if self.audio is None:
+        if self.audio is None or not self.audio.consuming:
             return
         packet = av.Packet(frame)
         packet.pts = self._audio_pts
@@ -160,6 +180,12 @@ class StreamHub:
             self._send_control({"t": "rumble", "left": event.get("left", 0), "right": event.get("right", 0)})
         elif kind in ("quit", "ended", "login_pin_request", "connected", "nickname", "starting"):
             self._send_control({"t": "event", **event})
+
+    def _on_video_consumer_ready(self) -> None:
+        # Le navigateur est prêt : on repart d'une image clé fraîche.
+        self.fixer.reset_for_new_peer()
+        self._last_idr_request = 0.0
+        self.request_idr()
 
     def request_idr(self) -> None:
         now = time.monotonic()
@@ -261,7 +287,7 @@ class StreamHub:
 
             pc = RTCPeerConnection(RTCConfiguration(iceServers=[]))
             self.pc = pc
-            self.video = PacketTrack("video")
+            self.video = PacketTrack("video", on_first_recv=self._on_video_consumer_ready)
             self.audio = PacketTrack("audio")
             self._last_seq = None
             self._last_state = None
@@ -284,9 +310,13 @@ class StreamHub:
                     await self._close_peer()
                     self._schedule_stop()
 
+            # Les transceivers sont créés AVANT de lire l'offre : aiortc applique alors la
+            # préférence « H.264 uniquement » pendant la négociation (sinon il répond VP8).
+            video_tr = pc.addTransceiver(self.video, direction="sendonly")
+            video_tr.setCodecPreferences(h264_preferences())
+            pc.addTransceiver(self.audio, direction="sendonly")
             await pc.setRemoteDescription(RTCSessionDescription(sdp=offer_sdp, type=offer_type))
-            video_sender = pc.addTrack(self.video)
-            pc.addTrack(self.audio)
+            video_sender = video_tr.sender
 
             # PLI du navigateur -> demande d'IDR à la PS5 (pas de ré-encodage possible ici).
             original = video_sender._send_keyframe
@@ -297,15 +327,8 @@ class StreamHub:
 
             video_sender._send_keyframe = on_keyframe_request  # type: ignore[method-assign]
 
-            caps = RTCRtpSender.getCapabilities("video")
-            h264 = [c for c in caps.codecs if c.mimeType in ("video/H264", "video/rtx")]
-            for transceiver in pc.getTransceivers():
-                if transceiver.kind == "video":
-                    transceiver.setCodecPreferences(h264)
-
             answer = await pc.createAnswer()
             await pc.setLocalDescription(answer)
-            self.request_idr()
             if self._stats_task is None or self._stats_task.done():
                 self._stats_task = asyncio.create_task(self._stats_loop())
             return pc.localDescription

@@ -32,7 +32,8 @@ export class StreamSession extends EventTarget {
     const stream = new MediaStream();
     this.video.srcObject = stream;
 
-    pc.addTransceiver('video', { direction: 'recvonly' });
+    const videoTr = pc.addTransceiver('video', { direction: 'recvonly' });
+    preferH264(videoTr);
     pc.addTransceiver('audio', { direction: 'recvonly' });
     pc.ontrack = (ev) => {
       // Latence minimale : pas de tampon de gigue supplémentaire côté navigateur.
@@ -185,6 +186,19 @@ export class StreamSession extends EventTarget {
       this.video.srcObject = null;
     }
   }
+}
+
+// La PS5 n'envoie que du H.264 : on ne propose que lui (profil High d'abord).
+function preferH264(transceiver) {
+  try {
+    if (!transceiver.setCodecPreferences || !RTCRtpReceiver.getCapabilities) return;
+    const caps = RTCRtpReceiver.getCapabilities('video').codecs;
+    const rank = (c) => ({ '64': 0, '4d': 1, '42': 2 }[(/profile-level-id=(..)/.exec(c.sdpFmtpLine || '') || [])[1]] ?? 3);
+    const h264 = caps.filter((c) => c.mimeType === 'video/H264' && /packetization-mode=1/.test(c.sdpFmtpLine || ''))
+      .sort((a, b) => rank(a) - rank(b));
+    const rtx = caps.filter((c) => c.mimeType === 'video/rtx');
+    if (h264.length) transceiver.setCodecPreferences([...h264, ...rtx]);
+  } catch (e) { /* navigateur ancien : la passerelle filtre de toute façon */ }
 }
 
 function waitIceGathering(pc, timeoutMs) {
