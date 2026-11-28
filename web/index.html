@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#0b0d12">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="PS5 Remote">
+  <title>PS5 Remote</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <link rel="stylesheet" href="/css/app.css">
+  <script type="module" src="/js/app.js"></script>
+</head>
+<body>
+  <!-- Connexion -->
+  <section id="view-login" class="view card-view" hidden>
+    <form id="login-form" class="card" autocomplete="on">
+      <h1>PS5 Remote</h1>
+      <p class="muted">Accès réservé. Mot de passe + code de ton application d'authentification.</p>
+      <label>Mot de passe
+        <input id="login-password" type="password" autocomplete="current-password" required>
+      </label>
+      <label>Code à 6 chiffres
+        <input id="login-code" type="text" inputmode="numeric" pattern="[0-9 ]{6,7}" maxlength="7"
+               autocomplete="one-time-code" required>
+      </label>
+      <button type="submit" class="primary">Se connecter</button>
+      <p id="login-error" class="error" role="alert"></p>
+    </form>
+  </section>
+
+  <!-- Accueil -->
+  <section id="view-home" class="view card-view" hidden>
+    <div class="card wide">
+      <header class="row between">
+        <h1>PS5 Remote</h1>
+        <button id="btn-logout" class="ghost small">Déconnexion</button>
+      </header>
+      <div class="status-line">
+        <span id="console-dot" class="dot"></span>
+        <span id="console-status">Recherche de la console…</span>
+      </div>
+      <div class="row gap">
+        <button id="btn-play" class="primary big">▶ Jouer</button>
+        <button id="btn-wake" class="ghost">Réveiller</button>
+        <button id="btn-standby" class="ghost">Mettre en veille</button>
+      </div>
+      <p id="gamepad-home" class="muted">🎮 Aucune manette détectée — appuie sur un bouton de la manette.</p>
+
+      <details id="settings" open>
+        <summary>Réglages</summary>
+        <div class="grid">
+          <label>Résolution
+            <select id="set-resolution">
+              <option value="720">720p</option>
+              <option value="1080">1080p</option>
+            </select>
+          </label>
+          <label>Images par seconde
+            <select id="set-fps">
+              <option value="60">60 ips</option>
+              <option value="30">30 ips</option>
+            </select>
+          </label>
+          <label>Débit vidéo <output id="out-bitrate"></output>
+            <input id="set-bitrate" type="range" min="0" max="30000" step="1000">
+          </label>
+          <label>Zone morte des sticks <output id="out-deadzone"></output>
+            <input id="set-deadzone" type="range" min="0" max="0.3" step="0.01">
+          </label>
+          <label>Contrôles tactiles
+            <select id="set-touch">
+              <option value="auto">Auto (si aucune manette)</option>
+              <option value="always">Toujours</option>
+              <option value="never">Jamais</option>
+            </select>
+          </label>
+          <label class="check"><input id="set-overlay" type="checkbox"> Afficher les statistiques</label>
+          <label class="check"><input id="set-phone-vibrate" type="checkbox"> Faire vibrer le téléphone si la manette ne vibre pas</label>
+        </div>
+      </details>
+      <p id="home-error" class="error" role="alert"></p>
+      <p class="muted tiny" id="install-hint"></p>
+    </div>
+  </section>
+
+  <!-- Lecteur -->
+  <section id="view-player" class="view" hidden>
+    <video id="video" playsinline autoplay></video>
+    <canvas id="barcode-canvas" width="300" height="8" hidden></canvas>
+
+    <div id="player-message" class="player-message" hidden></div>
+
+    <div id="overlay" class="overlay">
+      <div class="overlay-stats" id="overlay-stats">
+        <span id="st-ping">ping —</span>
+        <span id="st-fps">— ips</span>
+        <span id="st-rate">— Mb/s</span>
+        <span id="st-latency"></span>
+        <span id="st-pad">🎮 —</span>
+      </div>
+      <div class="overlay-buttons">
+        <button id="ov-ps" class="ov-btn" title="Bouton PS">PS</button>
+        <button id="ov-share" class="ov-btn" title="Bouton Share/Créer">Share</button>
+        <button id="ov-options" class="ov-btn" title="Bouton Options">☰</button>
+        <button id="ov-stats" class="ov-btn" title="Statistiques">📊</button>
+        <button id="ov-quit" class="ov-btn danger" title="Quitter">✕</button>
+      </div>
+    </div>
+
+    <div id="touch" class="touch" hidden>
+      <div class="t-shoulder left">
+        <button class="t-btn" data-btn="l2">L2</button>
+        <button class="t-btn" data-btn="l1">L1</button>
+      </div>
+      <div class="t-shoulder right">
+        <button class="t-btn" data-btn="r2">R2</button>
+        <button class="t-btn" data-btn="r1">R1</button>
+      </div>
+      <div class="t-touchpad" data-touchpad></div>
+      <div class="t-dpad">
+        <button class="t-btn up" data-btn="up">▲</button>
+        <button class="t-btn left" data-btn="left">◀</button>
+        <button class="t-btn right" data-btn="right">▶</button>
+        <button class="t-btn down" data-btn="down">▼</button>
+      </div>
+      <div class="t-stick left" data-stick="left"><div class="t-knob"></div></div>
+      <div class="t-face">
+        <button class="t-btn tri" data-btn="triangle">△</button>
+        <button class="t-btn sq" data-btn="square">□</button>
+        <button class="t-btn ci" data-btn="circle">○</button>
+        <button class="t-btn cr" data-btn="cross">✕</button>
+      </div>
+      <div class="t-stick right" data-stick="right"><div class="t-knob"></div></div>
+      <div class="t-center">
+        <button class="t-btn small" data-btn="share">Share</button>
+        <button class="t-btn small" data-btn="ps">PS</button>
+        <button class="t-btn small" data-btn="options">Options</button>
+        <button class="t-btn small" data-btn="l3">L3</button>
+        <button class="t-btn small" data-btn="r3">R3</button>
+      </div>
+    </div>
+
+    <div id="rotate-hint" class="rotate-hint">↻ Tourne ton téléphone en paysage</div>
+  </section>
+</body>
+</html>
