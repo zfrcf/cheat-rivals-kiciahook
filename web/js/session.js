@@ -27,7 +27,10 @@ export class StreamSession extends EventTarget {
 
   async start(getState) {
     this.getState = getState;
-    const pc = new RTCPeerConnection({ iceServers: [], bundlePolicy: 'max-bundle' });
+    // Serveurs ICE : vides avec Tailscale (connexion directe), TURN si la passerelle en fournit un.
+    let iceServers = [];
+    try { iceServers = (await (await fetch('/api/ice', { credentials: 'same-origin' })).json()).iceServers || []; } catch (e) { /* aucun */ }
+    const pc = new RTCPeerConnection({ iceServers, bundlePolicy: 'max-bundle' });
     this.pc = pc;
     const stream = new MediaStream();
     this.video.srcObject = stream;

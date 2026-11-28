@@ -11,7 +11,7 @@ from fractions import Fraction
 from typing import Any, Callable
 
 import av
-from aiortc import RTCConfiguration, RTCPeerConnection, RTCRtpSender, RTCSessionDescription
+from aiortc import RTCConfiguration, RTCIceServer, RTCPeerConnection, RTCRtpSender, RTCSessionDescription
 from aiortc.codecs import CODECS
 from aiortc.mediastreams import MediaStreamError, MediaStreamTrack
 from aiortc.rtcrtpparameters import RTCRtcpFeedback, RTCRtpCodecParameters
@@ -104,8 +104,11 @@ class PacketTrack(MediaStreamTrack):
 class StreamHub:
     """Fait le lien entre la source (PS5 ou mire) et le pair WebRTC actif (un seul à la fois)."""
 
-    def __init__(self, source: Source, before_start: Callable[[], Any] | None = None) -> None:
+    def __init__(self, source: Source, before_start: Callable[[], Any] | None = None,
+                 ice_servers: list[dict] | None = None) -> None:
         self.source = source
+        self.ice_servers = [RTCIceServer(urls=s["urls"], username=s.get("username"), credential=s.get("credential"))
+                            for s in (ice_servers or [])]
         self.before_start = before_start
         self.fixer = AccessUnitFixer()
         self.pc: RTCPeerConnection | None = None
@@ -285,7 +288,8 @@ class StreamHub:
             self.settings = settings
             self.fixer.reset_for_new_peer()
 
-            pc = RTCPeerConnection(RTCConfiguration(iceServers=[]))
+            # Sans serveur ICE : candidats locaux uniquement (LAN + interface Tailscale 100.x).
+            pc = RTCPeerConnection(RTCConfiguration(iceServers=self.ice_servers))
             self.pc = pc
             self.video = PacketTrack("video", on_first_recv=self._on_video_consumer_ready)
             self.audio = PacketTrack("audio")

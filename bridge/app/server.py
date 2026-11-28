@@ -75,10 +75,11 @@ class App:
         self.auth = AuthManager(config.password_hash, config.totp_secret, config.session_hours * 3600)
         if config.source == "mock":
             self.source = MockSource()
-            self.hub = StreamHub(self.source)
+            self.hub = StreamHub(self.source, ice_servers=config.ice_servers())
         else:
             self.source = Ps5Source(config)
-            self.hub = StreamHub(self.source, before_start=self._wake_before_start)
+            self.hub = StreamHub(self.source, before_start=self._wake_before_start,
+                                 ice_servers=config.ice_servers())
         self._status_cache: tuple[float, dict] = (0.0, {})
 
     async def _wake_before_start(self) -> bool:
@@ -120,6 +121,9 @@ class App:
         if not self.auth.check(request.cookies.get(COOKIE_NAME)):
             return web.json_response({"authenticated": False})
         return web.json_response({"authenticated": True, "source": self.config.source})
+
+    async def ice(self, request: web.Request) -> web.Response:
+        return web.json_response({"iceServers": self.config.ice_servers()})
 
     async def status(self, request: web.Request) -> web.Response:
         data: dict = {"source": self.config.source, "streaming": self.source.running,
@@ -193,6 +197,7 @@ class App:
         app.router.add_post("/api/logout", self.logout)
         app.router.add_get("/api/me", self.me)
         app.router.add_get("/api/status", self.status)
+        app.router.add_get("/api/ice", self.ice)
         app.router.add_post("/api/wake", self.wake)
         app.router.add_post("/api/standby", self.standby)
         app.router.add_post("/api/offer", self.offer)

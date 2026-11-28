@@ -42,6 +42,10 @@ class Config:
     totp_secret: str | None
     secure_cookies: bool
     session_hours: float
+    # TURN (uniquement pour la voie Cloudflare Tunnel, inutile avec Tailscale)
+    turn_url: str | None
+    turn_username: str | None
+    turn_credential: str | None
     # Divers
     auto_wake: bool
     log_level: str
@@ -68,6 +72,9 @@ class Config:
             totp_secret=_env("BRIDGE_TOTP_SECRET"),
             secure_cookies=_env_bool("BRIDGE_SECURE_COOKIES", True),
             session_hours=float(_env("BRIDGE_SESSION_HOURS", "12") or "12"),
+            turn_url=_env("BRIDGE_TURN_URL"),
+            turn_username=_env("BRIDGE_TURN_USERNAME"),
+            turn_credential=_env("BRIDGE_TURN_CREDENTIAL"),
             auto_wake=_env_bool("BRIDGE_AUTO_WAKE", True),
             log_level=(_env("BRIDGE_LOG_LEVEL", "INFO") or "INFO").upper(),
         )
@@ -86,6 +93,12 @@ class Config:
         if os.environ.get("PS5RP_VERBOSE"):
             env["PS5RP_VERBOSE"] = "1"
         return env
+
+    def ice_servers(self) -> list[dict]:
+        if not self.turn_url:
+            return []
+        return [{"urls": [u.strip() for u in self.turn_url.split(",") if u.strip()],
+                 "username": self.turn_username or "", "credential": self.turn_credential or ""}]
 
     def check(self) -> list[str]:
         """Retourne la liste des problèmes de configuration bloquants."""
