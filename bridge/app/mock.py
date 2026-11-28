@@ -90,11 +90,12 @@ class MockSource(Source):
         y_base = np.tile(np.linspace(40, 200, width, dtype=np.uint8), (height, 1))
         rng = np.random.default_rng(1)
         noise_h = height // 3   # bande de bruit : force un débit proche de celui d'un vrai jeu
+        noise_bank = [rng.integers(30, 220, size=(noise_h, width), dtype=np.uint8) for _ in range(7)]
         log.info("Mire démarrée : %dx%d à %d ips, %d kbit/s", width, height, s.fps, bitrate)
         try:
             while self.running:
                 y = y_base.copy()
-                y[height - noise_h:, :] = rng.integers(30, 220, size=(noise_h, width), dtype=np.uint8)
+                y[height - noise_h:, :] = noise_bank[n % len(noise_bank)]
                 # Barre mobile + cercle piloté par le stick gauche (retour visuel de la manette).
                 bar_x = int((n * 8) % width)
                 y[BARCODE_HEIGHT:, bar_x:bar_x + 16] = 235
@@ -112,8 +113,9 @@ class MockSource(Source):
                 if self._force_idr:
                     frame.pict_type = av.video.frame.PictureType.I
                     self._force_idr = False
-                ts = monotonic_us()
                 packets = await loop.run_in_executor(None, enc.encode, frame)
+                # Horodatage APRÈS encodage : équivalent du moment où ps5rp reçoit l'image de la PS5.
+                ts = monotonic_us()
                 for packet in packets:
                     if self.on_video:
                         self.on_video(bytes(packet), ts, 0)
