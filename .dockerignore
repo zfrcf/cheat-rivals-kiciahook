@@ -1,0 +1,7 @@
+.git
+.env
+**/__pycache__
+bridge/third_party
+bridge/build
+tests/e2e/out
+node_modules

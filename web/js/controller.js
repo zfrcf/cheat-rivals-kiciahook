@@ -72,9 +72,94 @@ export function activeGamepad() {
   return best;
 }
 
-export function readGamepad(gp, deadzone) {
+// ---------------------------------------------------------------- mapping personnalisé
+// Pour les manettes au mapping « non standard » (ex. DualSense sur Android 10) :
+// source = { t:'b', i } bouton | { t:'a', i, s, r } axe utilisé comme bouton/gâchette
+//          (s = sens, r = valeur au repos) | { t:'h', i, v } croix directionnelle « hat ».
+export const REMAP_BUTTONS = [
+  ['cross', '✕ (A sur Xbox)'], ['circle', '○ (B)'], ['square', '□ (X)'], ['triangle', '△ (Y)'],
+  ['l1', 'L1 (LB)'], ['r1', 'R1 (RB)'], ['l2', 'L2 (LT)'], ['r2', 'R2 (RT)'],
+  ['share', 'Share / Créer (View)'], ['options', 'Options (Menu)'],
+  ['l3', 'Clic du stick gauche (L3)'], ['r3', 'Clic du stick droit (R3)'],
+  ['up', 'Croix ↑'], ['down', 'Croix ↓'], ['left', 'Croix ←'], ['right', 'Croix →'],
+  ['ps', 'Bouton PS (Xbox)'], ['touchpad', 'Clic du pavé tactile'],
+];
+export const REMAP_AXES = [
+  ['lx', 'Pousse le stick GAUCHE vers la DROITE'], ['ly', 'Pousse le stick GAUCHE vers le BAS'],
+  ['rx', 'Pousse le stick DROIT vers la DROITE'], ['ry', 'Pousse le stick DROIT vers le BAS'],
+];
+
+const mapKey = (gp) => `rp-pad-map:${gp.id}`;
+export function loadPadMap(gp) {
+  if (!gp) return null;
+  try { return JSON.parse(localStorage.getItem(mapKey(gp)) || 'null'); } catch (e) { return null; }
+}
+export function savePadMap(gp, map) {
+  try {
+    if (map) localStorage.setItem(mapKey(gp), JSON.stringify(map)); else localStorage.removeItem(mapKey(gp));
+  } catch (e) { /* stockage indisponible : mapping valable pour la session seulement */ }
+}
+
+function sourceValue(gp, src) {
+  if (!src) return 0;
+  if (src.t === 'b') { const b = gp.buttons[src.i]; return b ? b.value || (b.pressed ? 1 : 0) : 0; }
+  const v = gp.axes[src.i];
+  if (v === undefined) return 0;
+  if (src.t === 'h') return Math.abs(v - src.v) < 0.1 ? 1 : 0;
+  const rest = (src.r || 0) * src.s;
+  return Math.max(0, Math.min(1, (v * src.s - rest) / (1 - rest || 1)));
+}
+
+function readMapped(gp, map, deadzone) {
+  const s = emptyState();
+  for (const [name] of REMAP_BUTTONS) {
+    const v = sourceValue(gp, map.b[name]);
+    if (name === 'l2') s.l2 = toU8(v);
+    else if (name === 'r2') s.r2 = toU8(v);
+    else if (v > 0.5) s.buttons |= BTN[name];
+  }
+  const axis = (a) => (a && gp.axes[a.i] !== undefined ? gp.axes[a.i] * a.s : 0);
+  const [lx, ly] = applyDeadzone(axis(map.a.lx), axis(map.a.ly), deadzone);
+  const [rx, ry] = applyDeadzone(axis(map.a.rx), axis(map.a.ry), deadzone);
+  s.lx = toI16(lx); s.ly = toI16(ly); s.rx = toI16(rx); s.ry = toI16(ry);
+  return s;
+}
+
+// Assistant : détecte la commande actionnée par rapport à un instantané « au repos ».
+export function snapshot(gp) {
+  return { b: gp.buttons.map((b) => b.value || (b.pressed ? 1 : 0)), a: [...gp.axes] };
+}
+export function detectButton(gp, base) {
+  for (let i = 0; i < gp.buttons.length; i++) {
+    const v = gp.buttons[i].value || (gp.buttons[i].pressed ? 1 : 0);
+    if (v > 0.5 && (base.b[i] ?? 0) < 0.5) return { t: 'b', i };
+  }
+  for (let i = 0; i < gp.axes.length; i++) {
+    const d = gp.axes[i] - (base.a[i] ?? 0);
+    if (Math.abs(d) > 0.5) {
+      if (Math.abs(gp.axes[i]) >= 0.9 && Math.abs(base.a[i] ?? 0) <= 1) return { t: 'a', i, s: Math.sign(d), r: base.a[i] ?? 0 };
+      return { t: 'h', i, v: gp.axes[i] };
+    }
+  }
+  return null;
+}
+export function detectAxis(gp, base) {
+  let best = null, bestD = 0.5;
+  for (let i = 0; i < gp.axes.length; i++) {
+    const d = gp.axes[i] - (base.a[i] ?? 0);
+    if (Math.abs(d) > bestD) { bestD = Math.abs(d); best = { i, s: Math.sign(d) }; }
+  }
+  return best;
+}
+export function isAtRest(gp, base) {
+  return gp.buttons.every((b, i) => (b.value || (b.pressed ? 1 : 0)) < 0.3 || (base.b[i] ?? 0) >= 0.3)
+    && gp.axes.every((v, i) => Math.abs(v - (base.a[i] ?? 0)) < 0.3);
+}
+
+export function readGamepad(gp, deadzone, map = null) {
   const s = emptyState();
   if (!gp) return s;
+  if (map) return readMapped(gp, map, deadzone);
   const pressed = (i) => {
     const b = gp.buttons[i];
     return !!b && (b.pressed || b.value > 0.5);

@@ -1,5 +1,8 @@
 // Application principale : vues, réglages, plein écran, boucle d'entrées.
-import { BTN, Rumble, activeGamepad, emptyState, gamepadLabel, mergeStates, readGamepad } from './controller.js';
+import {
+  BTN, REMAP_AXES, REMAP_BUTTONS, Rumble, activeGamepad, detectAxis, detectButton, emptyState, gamepadLabel,
+  isAtRest, loadPadMap, mergeStates, readGamepad, savePadMap, snapshot,
+} from './controller.js';
 import { BarcodeLatency } from './latency.js';
 import { StreamSession } from './session.js';
 import { TouchControls } from './touch.js';
@@ -108,13 +111,86 @@ async function refreshStatus() {
   }
 }
 
+// Mapping personnalisé mis en cache par manette (pas de lecture du stockage à 120 Hz).
+const padMaps = new Map();
+function padMapFor(gp) {
+  if (!gp) return null;
+  if (!padMaps.has(gp.id)) padMaps.set(gp.id, loadPadMap(gp));
+  return padMaps.get(gp.id);
+}
+
 function updateGamepadText() {
   const gp = activeGamepad();
-  $('gamepad-home').textContent = gp
-    ? `🎮 ${gamepadLabel(gp)} connectée${gp.mapping === 'standard' ? '' : ' (mapping non standard : boutons possiblement inversés)'}`
-    : '🎮 Aucune manette détectée — appuie sur un bouton de la manette.';
+  const custom = gp && padMapFor(gp);
+  let text = '🎮 Aucune manette détectée — appuie sur un bouton de la manette.';
+  if (gp) {
+    text = `🎮 ${gamepadLabel(gp)} connectée`;
+    if (custom) text += ' (boutons configurés manuellement)';
+    else if (gp.mapping !== 'standard') text += ' — mapping non standard : lance « Configurer les boutons » si les touches sont mélangées.';
+  }
+  $('gamepad-home').textContent = text;
+  $('btn-remap').hidden = !gp;
+  $('btn-remap-reset').hidden = !custom;
   updateTouchVisibility();
 }
+
+// ---------------------------------------------------------------- assistant de configuration
+let remap = null;
+function remapStep() {
+  const steps = [...REMAP_BUTTONS.map(([k, l]) => ({ kind: 'b', k, l })), ...REMAP_AXES.map(([k, l]) => ({ kind: 'a', k, l }))];
+  return { steps, index: 0, map: { b: {}, a: {} }, base: null, waitRelease: false, timer: null };
+}
+function remapRender() {
+  const st = remap.steps[remap.index];
+  $('remap-progress').textContent = `Étape ${remap.index + 1} / ${remap.steps.length} — manette au repos, puis :`;
+  $('remap-prompt').textContent = st.kind === 'b' ? `Appuie sur ${st.l}` : st.l;
+}
+function remapNext() {
+  remap.index += 1;
+  remap.base = null;
+  if (remap.index >= remap.steps.length) {
+    const gp = activeGamepad();
+    if (gp) { savePadMap(gp, remap.map); padMaps.set(gp.id, remap.map); }
+    remapStop();
+    updateGamepadText();
+    return;
+  }
+  remapRender();
+}
+function remapStop() {
+  if (remap) clearInterval(remap.timer);
+  remap = null;
+  $('remap').hidden = true;
+}
+function remapTick() {
+  const gp = activeGamepad();
+  if (!gp || !remap) return;
+  if (!remap.base) { remap.base = snapshot(gp); return; }
+  if (remap.waitRelease) {
+    if (isAtRest(gp, remap.base)) { remap.waitRelease = false; remapNext(); }
+    return;
+  }
+  const st = remap.steps[remap.index];
+  const found = st.kind === 'b' ? detectButton(gp, remap.base) : detectAxis(gp, remap.base);
+  if (found) {
+    if (st.kind === 'b') remap.map.b[st.k] = found; else remap.map.a[st.k] = found;
+    $('remap-prompt').textContent = '✔ Relâche…';
+    remap.waitRelease = true;
+  }
+}
+$('btn-remap').addEventListener('click', () => {
+  remap = remapStep();
+  $('remap').hidden = false;
+  remapRender();
+  remap.timer = setInterval(remapTick, 16);
+});
+$('remap-skip').addEventListener('click', () => { if (remap) { remap.waitRelease = false; remapNext(); } });
+$('remap-cancel').addEventListener('click', remapStop);
+$('btn-remap-reset').addEventListener('click', () => {
+  const gp = activeGamepad();
+  if (gp) { savePadMap(gp, null); padMaps.set(gp.id, null); }
+  updateGamepadText();
+});
 window.addEventListener('gamepadconnected', updateGamepadText);
 window.addEventListener('gamepaddisconnected', updateGamepadText);
 
@@ -147,7 +223,7 @@ function updateTouchVisibility() {
 
 function currentState() {
   const gp = activeGamepad();
-  const padState = readGamepad(gp, settings.deadzone);
+  const padState = readGamepad(gp, settings.deadzone, padMapFor(gp));
   const touchState = $('touch').hidden ? emptyState() : touch.state;
   const merged = mergeStates(padState, touchState);
   merged.buttons |= virtual.buttons;

@@ -7,6 +7,7 @@ Commandes :
   totp-setup             génère BRIDGE_TOTP_SECRET + QR code à scanner
   discover               état de la PS5 sur le réseau
   wake                   réveille la PS5
+  psn-account-id         obtient PSN_ACCOUNT_ID (connexion Sony dans ton navigateur)
   register --pin XXXXXXXX  lie la passerelle à la PS5 (affiche PS5_REGIST_KEY / PS5_RP_KEY)
   test-session [--seconds N]  jalon 1 : réveil + ouverture de session + réception d'images
 """
@@ -85,6 +86,24 @@ async def cmd_wake(config: Config) -> int:
     ok = await ps5_ensure_awake(config)
     print("PS5 prête ✅" if ok else "La PS5 ne répond pas ❌")
     return 0 if ok else 1
+
+
+async def cmd_psn_account_id() -> int:
+    from .psn import LOGIN_URL, fetch_account_id
+
+    print("1) Ouvre ce lien dans ton navigateur et connecte-toi à ton compte PlayStation :\n")
+    print(LOGIN_URL)
+    print("\n2) Une fois connecté, la page affiche « redirect » : copie l'adresse complète")
+    print("   de la barre d'adresse et colle-la ici.")
+    url = input("> ")
+    try:
+        account_id = await fetch_account_id(url)
+    except Exception as exc:  # message clair pour l'utilisateur
+        print(f"Échec : {exc}")
+        return 1
+    print("\nAjoute cette ligne dans .env :")
+    print(f"PSN_ACCOUNT_ID={account_id}")
+    return 0
 
 
 async def cmd_register(config: Config, pin: str) -> int:
@@ -167,6 +186,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("totp-setup")
     sub.add_parser("discover")
     sub.add_parser("wake")
+    sub.add_parser("psn-account-id")
     p_reg = sub.add_parser("register")
     p_reg.add_argument("--pin", required=True)
     p_test = sub.add_parser("test-session")
@@ -194,6 +214,8 @@ def main(argv: list[str] | None = None) -> int:
         return asyncio.run(cmd_discover(config))
     if cmd == "wake":
         return asyncio.run(cmd_wake(config))
+    if cmd == "psn-account-id":
+        return asyncio.run(cmd_psn_account_id())
     if cmd == "register":
         return asyncio.run(cmd_register(config, args.pin))
     if cmd == "test-session":

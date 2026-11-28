@@ -194,3 +194,14 @@ async def test_security_headers(aiohttp_client, server_app):
     assert r.status == 200
     assert "frame-ancestors 'none'" in r.headers["Content-Security-Policy"]
     assert r.headers["X-Frame-Options"] == "DENY"
+
+
+# ---------------------------------------------------------------- PSN
+def test_psn_account_id_helpers():
+    from app.psn import account_id_to_base64, code_from_redirect
+
+    assert code_from_redirect("https://remoteplay.dl.playstation.net/remoteplay/redirect?code=AbC123&cid=x") == "AbC123"
+    with pytest.raises(ValueError):
+        code_from_redirect("https://example.com/?nocode=1")
+    # 8 octets petit-boutiste en base64, comme chiaki-ng
+    assert account_id_to_base64(1) == "AQAAAAAAAAA="

@@ -50,6 +50,18 @@
         <button id="btn-standby" class="ghost">Mettre en veille</button>
       </div>
       <p id="gamepad-home" class="muted">🎮 Aucune manette détectée — appuie sur un bouton de la manette.</p>
+      <div class="row gap">
+        <button id="btn-remap" class="ghost small" hidden>Configurer les boutons de la manette</button>
+        <button id="btn-remap-reset" class="ghost small" hidden>Revenir au mapping standard</button>
+      </div>
+      <div id="remap" class="remap" hidden>
+        <p class="muted" id="remap-progress"></p>
+        <p class="remap-prompt" id="remap-prompt"></p>
+        <div class="row gap">
+          <button id="remap-skip" class="ghost small">Passer</button>
+          <button id="remap-cancel" class="ghost small">Annuler</button>
+        </div>
+      </div>
 
       <details id="settings" open>
         <summary>Réglages</summary>
