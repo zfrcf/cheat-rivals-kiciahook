@@ -47,6 +47,7 @@ class Config:
     turn_username: str | None
     turn_credential: str | None
     # Divers
+    av_sync: bool
     auto_wake: bool
     log_level: str
     extra: dict = field(default_factory=dict)
@@ -75,6 +76,7 @@ class Config:
             turn_url=_env("BRIDGE_TURN_URL"),
             turn_username=_env("BRIDGE_TURN_USERNAME"),
             turn_credential=_env("BRIDGE_TURN_CREDENTIAL"),
+            av_sync=_env_bool("BRIDGE_AV_SYNC", False),
             auto_wake=_env_bool("BRIDGE_AUTO_WAKE", True),
             log_level=(_env("BRIDGE_LOG_LEVEL", "INFO") or "INFO").upper(),
         )

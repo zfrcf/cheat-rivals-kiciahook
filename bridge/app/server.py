@@ -75,11 +75,11 @@ class App:
         self.auth = AuthManager(config.password_hash, config.totp_secret, config.session_hours * 3600)
         if config.source == "mock":
             self.source = MockSource()
-            self.hub = StreamHub(self.source, ice_servers=config.ice_servers())
+            self.hub = StreamHub(self.source, ice_servers=config.ice_servers(), av_sync=config.av_sync)
         else:
             self.source = Ps5Source(config)
             self.hub = StreamHub(self.source, before_start=self._wake_before_start,
-                                 ice_servers=config.ice_servers())
+                                 ice_servers=config.ice_servers(), av_sync=config.av_sync)
         self._status_cache: tuple[float, dict] = (0.0, {})
 
     async def _wake_before_start(self) -> bool:

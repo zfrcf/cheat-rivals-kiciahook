@@ -6,6 +6,7 @@ import json
 import logging
 import struct
 import time
+import uuid
 from collections import deque
 from fractions import Fraction
 from typing import Any, Callable
@@ -105,8 +106,9 @@ class StreamHub:
     """Fait le lien entre la source (PS5 ou mire) et le pair WebRTC actif (un seul à la fois)."""
 
     def __init__(self, source: Source, before_start: Callable[[], Any] | None = None,
-                 ice_servers: list[dict] | None = None) -> None:
+                 ice_servers: list[dict] | None = None, av_sync: bool = False) -> None:
         self.source = source
+        self.av_sync = av_sync
         self.ice_servers = [RTCIceServer(urls=s["urls"], username=s.get("username"), credential=s.get("credential"))
                             for s in (ice_servers or [])]
         self.before_start = before_start
@@ -318,7 +320,11 @@ class StreamHub:
             # préférence « H.264 uniquement » pendant la négociation (sinon il répond VP8).
             video_tr = pc.addTransceiver(self.video, direction="sendonly")
             video_tr.setCodecPreferences(h264_preferences())
-            pc.addTransceiver(self.audio, direction="sendonly")
+            audio_tr = pc.addTransceiver(self.audio, direction="sendonly")
+            if not self.av_sync:
+                # Flux (msid) distinct pour l'audio : le navigateur ne retarde plus la vidéo
+                # pour la caler sur le tampon audio (lip-sync). Gain de latence vidéo.
+                audio_tr.sender._stream_id = str(uuid.uuid4())
             await pc.setRemoteDescription(RTCSessionDescription(sdp=offer_sdp, type=offer_type))
             video_sender = video_tr.sender
 
