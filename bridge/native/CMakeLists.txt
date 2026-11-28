@@ -1,0 +1,21 @@
+# Construit ps5rp en liant la librairie de chiaki-ng (sans GUI ni décodeur).
+cmake_minimum_required(VERSION 3.16)
+project(ps5rp C CXX)
+
+set(CHIAKI_NG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../third_party/chiaki-ng" CACHE PATH "Sources de chiaki-ng")
+
+set(CHIAKI_ENABLE_GUI OFF CACHE BOOL "" FORCE)
+set(CHIAKI_ENABLE_CLI OFF CACHE BOOL "" FORCE)
+set(CHIAKI_ENABLE_TESTS OFF CACHE BOOL "" FORCE)
+set(CHIAKI_ENABLE_FFMPEG_DECODER OFF CACHE STRING "" FORCE)
+set(CHIAKI_ENABLE_PI_DECODER OFF CACHE STRING "" FORCE)
+set(CHIAKI_ENABLE_SETSU OFF CACHE STRING "" FORCE)
+set(CHIAKI_ENABLE_STEAMDECK_NATIVE OFF CACHE STRING "" FORCE)
+set(CHIAKI_ENABLE_STEAM_SHORTCUT OFF CACHE BOOL "" FORCE)
+set(CHIAKI_ENABLE_SPEEX OFF CACHE STRING "" FORCE)
+
+add_subdirectory(${CHIAKI_NG_DIR} chiaki-ng EXCLUDE_FROM_ALL)
+
+add_executable(ps5rp ps5rp.c)
+target_link_libraries(ps5rp chiaki-lib)
+install(TARGETS ps5rp RUNTIME DESTINATION bin)

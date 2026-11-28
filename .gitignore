@@ -1,0 +1,10 @@
+.env
+*.env.local
+__pycache__/
+*.pyc
+.venv/
+bridge/third_party/
+bridge/build/
+node_modules/
+tests/e2e/out/
+/certs/
