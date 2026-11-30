@@ -17,11 +17,31 @@ import argparse
 import asyncio
 import getpass
 import logging
+import os
 import sys
 import time
 
 from .auth import hash_password, new_totp_secret, provisioning_uri
 from .config import Config
+
+
+# En mode script (RP_SCRIPT=1, utilisé par scripts/install-linux.sh), les messages vont sur
+# stderr et seules les lignes « CLÉ=valeur » destinées à .env sortent sur stdout.
+SCRIPT_MODE = os.environ.get("RP_SCRIPT") == "1"
+
+
+def say(*args, **kwargs) -> None:
+    print(*args, file=sys.stderr if SCRIPT_MODE else sys.stdout, **kwargs)
+
+
+def env_line(line: str) -> None:
+    print(line, flush=True)
+
+
+def ask(prompt: str) -> str:
+    sys.stderr.write(prompt)
+    sys.stderr.flush()
+    return sys.stdin.readline().strip()
 
 
 def setup_logging(level: str) -> None:
@@ -35,35 +55,43 @@ def setup_logging(level: str) -> None:
 
 
 def cmd_hash_password() -> int:
+    if SCRIPT_MODE:  # l'installateur lit le mot de passe sans écho et le transmet sur stdin
+        pw1 = sys.stdin.readline().rstrip("\n")
+        pw2 = sys.stdin.readline().rstrip("\n")
+        if len(pw1) < 12 or pw1 != pw2:
+            say("Mot de passe trop court ou confirmation différente.")
+            return 1
+        env_line(f"BRIDGE_PASSWORD_HASH='{hash_password(pw1)}'")
+        return 0
     pw1 = getpass.getpass("Nouveau mot de passe (12 caractères minimum) : ")
     if len(pw1) < 12:
-        print("Trop court.")
+        say("Trop court.")
         return 1
     pw2 = getpass.getpass("Confirme : ")
     if pw1 != pw2:
-        print("Les deux saisies diffèrent.")
+        say("Les deux saisies diffèrent.")
         return 1
-    print("\nAjoute cette ligne dans .env (guillemets simples obligatoires, le hash contient des $) :")
-    print(f"BRIDGE_PASSWORD_HASH='{hash_password(pw1)}'")
+    say("\nAjoute cette ligne dans .env (guillemets simples obligatoires, le hash contient des $) :")
+    env_line(f"BRIDGE_PASSWORD_HASH='{hash_password(pw1)}'")
     return 0
 
 
 def cmd_totp_setup() -> int:
     secret = new_totp_secret()
     uri = provisioning_uri(secret)
-    print("Ajoute cette ligne dans .env :")
-    print(f"BRIDGE_TOTP_SECRET={secret}\n")
-    print("Puis ajoute le compte dans ton application d'authentification")
-    print("(Google Authenticator, Aegis, 1Password…) avec ce lien ou la clé ci-dessus :")
-    print(uri)
+    say("Ajoute cette ligne dans .env :")
+    env_line(f"BRIDGE_TOTP_SECRET={secret}")
+    say("Puis ajoute le compte dans ton application d'authentification")
+    say("(Google Authenticator, Aegis, 1Password…) avec ce lien ou la clé ci-dessus :")
+    say(uri)
     try:
         import qrcode  # type: ignore
 
         qr = qrcode.QRCode(border=1)
         qr.add_data(uri)
-        qr.print_ascii(invert=True)
+        qr.print_ascii(out=sys.stderr if SCRIPT_MODE else sys.stdout, invert=True)
     except ImportError:
-        print("(installe le paquet « qrcode » pour afficher un QR code ici)")
+        say("(installe le paquet « qrcode » pour afficher un QR code ici)")
     return 0
 
 
@@ -73,10 +101,10 @@ async def cmd_discover(config: Config) -> int:
     data = await ps5_discover(config)
     state = data.get("state")
     names = {"ready": "allumée ✅", "standby": "en veille 💤", "unreachable": "injoignable ❌"}
-    print(f"PS5 {config.ps5_host} : {names.get(str(state), state)}")
+    say(f"PS5 {config.ps5_host} : {names.get(str(state), state)}")
     for key in ("host_name", "system_version", "host_id", "running_app_name"):
         if data.get(key):
-            print(f"  {key} : {data[key]}")
+            say(f"  {key} : {data[key]}")
     return 0 if state in ("ready", "standby") else 1
 
 
@@ -84,25 +112,25 @@ async def cmd_wake(config: Config) -> int:
     from .sources import ps5_ensure_awake
 
     ok = await ps5_ensure_awake(config)
-    print("PS5 prête ✅" if ok else "La PS5 ne répond pas ❌")
+    say("PS5 prête ✅" if ok else "La PS5 ne répond pas ❌")
     return 0 if ok else 1
 
 
 async def cmd_psn_account_id() -> int:
     from .psn import LOGIN_URL, fetch_account_id
 
-    print("1) Ouvre ce lien dans ton navigateur et connecte-toi à ton compte PlayStation :\n")
-    print(LOGIN_URL)
-    print("\n2) Une fois connecté, la page affiche « redirect » : copie l'adresse complète")
-    print("   de la barre d'adresse et colle-la ici.")
-    url = input("> ")
+    say("1) Ouvre ce lien dans ton navigateur et connecte-toi à ton compte PlayStation :\n")
+    say(LOGIN_URL)
+    say("\n2) Une fois connecté, la page affiche « redirect » : copie l'adresse complète")
+    say("   de la barre d'adresse et colle-la ici.")
+    url = ask("> ")
     try:
         account_id = await fetch_account_id(url)
     except Exception as exc:  # message clair pour l'utilisateur
-        print(f"Échec : {exc}")
+        say(f"Échec : {exc}")
         return 1
-    print("\nAjoute cette ligne dans .env :")
-    print(f"PSN_ACCOUNT_ID={account_id}")
+    say("\nAjoute cette ligne dans .env :")
+    env_line(f"PSN_ACCOUNT_ID={account_id}")
     return 0
 
 
@@ -110,15 +138,15 @@ async def cmd_register(config: Config, pin: str) -> int:
     from .sources import ps5_register
 
     if not config.psn_account_id:
-        print("PSN_ACCOUNT_ID manquant dans .env (voir README).")
+        say("PSN_ACCOUNT_ID manquant dans .env (voir README).")
         return 1
     data = await ps5_register(config, pin)
     if not data.get("ok"):
-        print(f"Échec de l'enregistrement : {data.get('error')}")
+        say(f"Échec de l'enregistrement : {data.get('error')}")
         return 1
-    print(f"Enregistré auprès de « {data.get('nickname')} » ✅\nAjoute ces lignes dans .env :")
-    print(f"PS5_REGIST_KEY={data['regist_key']}")
-    print(f"PS5_RP_KEY={data['rp_key']}")
+    say(f"Enregistré auprès de « {data.get('nickname')} » ✅\nAjoute ces lignes dans .env :")
+    env_line(f"PS5_REGIST_KEY={data['regist_key']}")
+    env_line(f"PS5_RP_KEY={data['rp_key']}")
     return 0
 
 
@@ -206,9 +234,9 @@ def main(argv: list[str] | None = None) -> int:
     if cmd == "check":
         problems = config.check()
         for p in problems:
-            print(f"❌ {p}")
+            say(f"❌ {p}")
         if not problems:
-            print("✅ Configuration complète")
+            say("✅ Configuration complète")
         return 1 if problems else 0
     if cmd == "discover":
         return asyncio.run(cmd_discover(config))

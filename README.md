@@ -47,7 +47,24 @@ docker-compose.yml, .env.example
 
 ---
 
-## Installation pas à pas
+## Installation express (PC Linux) — recommandé
+
+Sur le PC Linux de la maison (Debian, Ubuntu, Mint, Raspberry Pi OS), dans un terminal :
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/zfrcf/cheat-rivals-kiciahook/claude/ps5-remote-play-browser-25nq13/scripts/install-linux.sh | bash
+```
+
+Le script installe Docker et Tailscale, construit l'image, puis te demande dans l'ordre : le mot de passe,
+le scan du QR code TOTP, l'IP de la PS5, la connexion PlayStation (identifiant PSN) et le code à 8 chiffres
+de la PS5. Il lance ensuite le test réel de session (jalon 1), démarre la passerelle et l'expose via
+Tailscale. Il affiche à la fin l'adresse à ouvrir sur le téléphone. Relançable sans risque.
+
+**PC pas allumé en permanence** : la passerelle redémarre seule avec le PC, mais il doit être allumé pour
+jouer à distance. Pour l'allumer de loin, active le *Wake-on-LAN* dans le BIOS et utilise la fonction de
+réveil de ta box (Freebox, Livebox, Bbox, SFR l'ont dans leur appli).
+
+## Installation pas à pas (manuelle)
 
 ### 0. Préparer la PS5 (une fois)
 
