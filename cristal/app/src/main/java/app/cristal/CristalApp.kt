@@ -24,6 +24,7 @@ class CristalApp : Application() {
         prefs = Prefs(this)
         apps = AppRepository(this, prefs, scope)
         layout = LayoutStore(this, apps, prefs, scope)
+        app.cristal.ui.lock.LockController.register(this)
     }
 
     companion object {

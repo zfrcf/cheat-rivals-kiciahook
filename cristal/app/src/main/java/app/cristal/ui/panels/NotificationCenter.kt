@@ -77,7 +77,7 @@ fun openNotification(sbn: StatusBarNotification) {
 
 /** Liste de notifications groupées par app, empilées, balayables (centre de notifications, écran verrouillé). */
 @Composable
-fun NotificationStack(modifier: Modifier = Modifier, onOpened: () -> Unit, header: @Composable () -> Unit = {}, footer: @Composable () -> Unit = {}) {
+fun NotificationStack(modifier: Modifier = Modifier, onOpened: () -> Unit, onOpen: (StatusBarNotification) -> Unit = ::openNotification, header: @Composable () -> Unit = {}, footer: @Composable () -> Unit = {}) {
     val store = CristalApp.instance.notifications
     val list by store.active.collectAsState()
     val connected by store.connected.collectAsState()
@@ -100,7 +100,7 @@ fun NotificationStack(modifier: Modifier = Modifier, onOpened: () -> Unit, heade
                         }, contentAlignment = Alignment.Center) { Icon(Icons.Filled.Close, null, tint = Color.White, modifier = Modifier.size(16.dp)) }
                     }
                     g.items.forEach { sbn ->
-                        SwipeCard(sbn.key) { NotificationCard(sbn) { openNotification(sbn); onOpened() } }
+                        SwipeCard(sbn.key) { NotificationCard(sbn) { onOpen(sbn); onOpened() } }
                         Spacer(Modifier.height(8.dp))
                     }
                 } else {

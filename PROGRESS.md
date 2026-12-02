@@ -27,8 +27,12 @@ Lien permanent vers la dernière version : https://github.com/zfrcf/cheat-rivals
 - [x] Centre de contrôle : connectivité, lecteur multimédia (MediaSession), rotation, Ne pas déranger, mode sombre, réglages, curseurs luminosité/volume, lampe, minuteur, calculatrice, appareil photo
 - [x] Centre de notifications : horloge, notifications groupées/empilées, dépliage, balayage pour effacer, ouverture de l'action, lampe/appareil photo
 
+### Étape 3 — Écran de verrouillage (2/12/2026)
+- [x] Activité `showWhenLocked` lancée à l'extinction de l'écran (exemption « affichage par-dessus »), retirée pendant les appels
+- [x] Horloge, date, cadenas, complications batterie/alarme, lecteur, notifications (toucher = déverrouiller puis ouvrir)
+- [x] Lampe, appareil photo sécurisé, balayage vers le haut → `requestDismissKeyguard` (code/empreinte EMUI)
+
 ## À faire
-- [ ] Étape 3 — Écran de verrouillage (activité au-dessus du keyguard, notifications empilées, lampe, appareil photo)
 - [ ] Étape 4 — Dynamic Island (musique, minuteur, appels), barre d'accueil, multitâche en cartes, barre d'état
 - [ ] Tester chaque étape sur le vrai P30 (aucun test sur l'appareil à ce jour)
 
