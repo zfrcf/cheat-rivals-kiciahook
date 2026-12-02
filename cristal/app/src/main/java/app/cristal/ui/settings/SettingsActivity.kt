@@ -203,8 +203,33 @@ fun SettingsScreen(tick: Int) {
             }
         }
 
+        Group("Météo") {
+            val city by prefs.weatherCity.flow.collectAsState()
+            var draft by remember(city) { mutableStateOf(city) }
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Ville", color = p.label, fontFamily = Inter, fontSize = 17.sp, modifier = Modifier.width(70.dp))
+                Box(Modifier.weight(1f)) {
+                    if (draft.isEmpty()) Text("Ma position (si autorisée)", color = p.secondaryLabel, fontFamily = Inter, fontSize = 17.sp)
+                    androidx.compose.foundation.text.BasicTextField(draft, { draft = it }, singleLine = true,
+                        textStyle = androidx.compose.ui.text.TextStyle(fontFamily = Inter, fontSize = 17.sp, color = p.label),
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+                        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { prefs.weatherCity.value = draft.trim(); scope.launch { app.weather.refresh(true) } }),
+                        modifier = Modifier.fillMaxWidth())
+                }
+                if (draft != city) Text("OK", color = CristalColors.Blue, fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 17.sp,
+                    modifier = Modifier.clickable { prefs.weatherCity.value = draft.trim(); scope.launch { app.weather.refresh(true) } })
+            }
+        }
+        Hint("Les données météo viennent d'Open-Meteo (service public gratuit). Seule la ville ou une position arrondie est envoyée.")
+
         Group("Autorisations") {
             NavRow("Revoir les autorisations pas à pas", CristalColors.Blue) { context.startActivity(Intent(context, OnboardingActivity::class.java)) }
+            Sep()
+            val perms = arrayOf(android.Manifest.permission.READ_CALENDAR, android.Manifest.permission.READ_CONTACTS,
+                android.Manifest.permission.READ_EXTERNAL_STORAGE, android.Manifest.permission.ACCESS_COARSE_LOCATION)
+            val granted = remember(tick) { perms.count { context.checkSelfPermission(it) == android.content.pm.PackageManager.PERMISSION_GRANTED } }
+            val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { scope.launch { app.weather.refresh(true) } }
+            NavRow("Agenda, contacts, photos, position ($granted/4)", CristalColors.Blue) { ask.launch(perms) }
         }
 
         val crash = remember(tick) { runCatching { app.crashFile().takeIf { it.exists() }?.readText()?.takeLast(1500) }.getOrNull() }

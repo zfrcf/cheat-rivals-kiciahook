@@ -51,6 +51,8 @@ class HomeController(val scope: CoroutineScope) {
     private var edgeJob: Job? = null
 
     val layout get() = store.layout.value
+    /** Index de la page d'accueil affichée (la page 0 du pager est la vue « Aujourd'hui »). */
+    val homePage get() = (pager.currentPage - 1).coerceIn(0, (layout.pages.size - 1).coerceAtLeast(0))
 
     fun closeAll(): Boolean {
         val any = jiggle || openFolderId != null || spotlightOpen || menu != null || widgetGallery || renameFolder != null || confirmRemove != null
@@ -61,7 +63,7 @@ class HomeController(val scope: CoroutineScope) {
     }
 
     fun onHomePressed() {
-        if (!closeAll()) scope.launch { if (pager.currentPage != 0) pager.animateScrollToPage(0) }
+        if (!closeAll()) scope.launch { if (pager.currentPage != 1) pager.animateScrollToPage(1) }
     }
 
     fun enterJiggle() { menu = null; jiggle = true }
@@ -89,7 +91,7 @@ class HomeController(val scope: CoroutineScope) {
                 if (rest.size == 1) HomeItem.App(i.id, rest[0]) else i.copy(apps = rest)
             } else i
         }
-        val page = pager.currentPage.coerceAtMost(l.pages.lastIndex)
+        val page = homePage
         val pages = l.pages.map { fix(it) }.toMutableList()
         pages[page] = pages[page] + newItem
         store.setLive(HomeLayout(pages, fix(l.dock)))
@@ -128,7 +130,7 @@ class HomeController(val scope: CoroutineScope) {
                     val pt = dragPointer
                     if (!(pt.x < edgePx || pt.x > screenWidth - edgePx)) break
                     val dir = if (pt.x < edgePx) -1 else 1
-                    val target = pager.currentPage + dir
+                    val target = (pager.currentPage - 1) + dir
                     val cur = layout
                     if (target < 0) break
                     val pages = cur.pages.toMutableList()
@@ -140,14 +142,14 @@ class HomeController(val scope: CoroutineScope) {
                     val np = removed.pages.toMutableList()
                     np[target] = np[target] + item
                     store.setLive(HomeLayout(np, removed.dock))
-                    pager.animateScrollToPage(target)
+                    pager.animateScrollToPage(target + 1)
                     delay(900)
                 }
             }
         } else if (!atEdge) edgeJob?.cancel()
 
         val inDock = p.y >= dockRect.top - 10f && item !is HomeItem.Widget
-        val page = pager.currentPage
+        val page = pager.currentPage - 1
         val container: List<HomeItem> = if (inDock) l.dock else l.pages.getOrNull(page) ?: return
         val hovered = container.firstOrNull { it.id != item.id && bounds[it.id]?.contains(p) == true }
         if (hovered != null) {
@@ -230,7 +232,7 @@ class HomeController(val scope: CoroutineScope) {
         mergeTarget = null
         store.set(l)
         val maxPage = store.layout.value.pages.lastIndex
-        if (pager.currentPage > maxPage) scope.launch { pager.scrollToPage(maxPage) }
+        if (pager.currentPage - 1 > maxPage) scope.launch { pager.scrollToPage(maxPage + 1) }
     }
 
     private fun folderName(a: String, b: String): String {
@@ -254,7 +256,7 @@ class HomeController(val scope: CoroutineScope) {
         store.set(HomeLayout(layout.pages.map { f(it) }, layout.dock))
     }
 
-    fun addToHome(item: HomeItem, page: Int = pager.currentPage) {
+    fun addToHome(item: HomeItem, page: Int = homePage) {
         val l = layout
         val p = page.coerceIn(0, l.pages.lastIndex)
         val pages = l.pages.toMutableList()

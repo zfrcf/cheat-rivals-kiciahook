@@ -29,7 +29,8 @@ import kotlinx.coroutines.launch
  * (centre de contrôle, centre de notifications). Ne lit aucun contenu d'écran.
  */
 class CristalAccessibilityService : AccessibilityService() {
-    private val scope = MainScope()
+    // AndroidUiDispatcher fournit l'horloge d'images nécessaire aux animations Compose (Animatable)
+    private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + androidx.compose.ui.platform.AndroidUiDispatcher.Main)
     private lateinit var wm: WindowManager
     private var triggerCc: OverlayWindow? = null
     private var triggerNc: OverlayWindow? = null

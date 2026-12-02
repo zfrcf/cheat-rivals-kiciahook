@@ -38,10 +38,17 @@ Lien permanent vers la dernière version : https://github.com/zfrcf/cheat-rivals
 - [x] Multitâche en cartes (icône + nom), fermeture par glissement (killBackgroundProcesses)
 - [x] Barre d'état dessinée (heure, signal, Wi-Fi, batterie) sur l'accueil et l'écran verrouillé
 
+### Étape 5 — Correctifs EMUI + nouvelles fonctions (2/12/2026)
+Premier test réel via PhonePilot (sans capture d'écran : Shizuku inactif, uniquement l'arbre d'interface).
+- [x] Constaté : l'accueil Cristal s'affiche, pastilles OK ; « Choisir Cristal » sans effet ; un glisser depuis le haut faisait planter Cristal et EMUI remettait Huawei Home par défaut
+- [x] Cause lue dans le journal ajouté (`Android/data/app.cristal.launcher/files/plantages.txt`) : `MonotonicFrameClock` absent (Animatable animé dans un MainScope) → scope `AndroidUiDispatcher.Main`
+- [x] Rôle HOME demandé via startActivityForResult + repli « Applications par défaut »
+- [x] Vue « Aujourd'hui », widgets Météo (Open-Meteo), Photos, Notes, événements dans Calendrier, contacts dans la recherche
+
 ## À faire
-- [ ] Retours du test réel sur le P30 : fluidité 60 fps, positions de l'îlot par rapport à l'encoche, conflits de gestes EMUI
-- [ ] Météo (widget et écran verrouillé), événements d'agenda dans le widget Calendrier
-- [ ] Vue « Aujourd'hui » (page de widgets à gauche), mode veille (StandBy)
+- [ ] Retester sur le P30 : centre de contrôle, centre de notifications, écran verrouillé, îlot (position par rapport à l'encoche), fluidité
+- [ ] Masquer de l'accueil les apps système inutiles (vérificateurs Android…)
+- [ ] Mode veille (StandBy), météo sur l'écran verrouillé
 - [ ] Tester chaque étape sur le vrai P30 (aucun test sur l'appareil à ce jour)
 
 ## Limites rencontrées / choix

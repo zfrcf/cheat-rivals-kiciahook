@@ -48,6 +48,7 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.RemoveCircleOutline
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Calculate
@@ -294,6 +295,11 @@ fun SpotlightOverlay(controller: HomeController, apps: List<AppInfo>, filter: Co
                             }
                         }
                     }
+                    val contacts = searchContacts(context, query)
+                    if (contacts.isNotEmpty()) {
+                        item { SectionTitle("Contacts") }
+                        item { GlassCard { contacts.forEach { (name, uri) -> ResultRow(Icons.Outlined.Person, name) { close(); Launcher.safeStart(context, android.content.Intent(android.content.Intent.ACTION_VIEW, uri)) } } } }
+                    }
                     val settings = Launcher.settingsShortcuts.filter { norm(it.first).contains(norm(query)) }
                     if (settings.isNotEmpty()) {
                         item { SectionTitle("Réglages") }
@@ -306,6 +312,19 @@ fun SpotlightOverlay(controller: HomeController, apps: List<AppInfo>, filter: Co
             }
         }
     }
+}
+
+fun searchContacts(context: android.content.Context, q: String): List<Pair<String, android.net.Uri>> {
+    if (q.isBlank() || context.checkSelfPermission(android.Manifest.permission.READ_CONTACTS) != android.content.pm.PackageManager.PERMISSION_GRANTED) return emptyList()
+    val out = ArrayList<Pair<String, android.net.Uri>>()
+    runCatching {
+        val uri = android.net.Uri.withAppendedPath(android.provider.ContactsContract.Contacts.CONTENT_FILTER_URI, android.net.Uri.encode(q))
+        context.contentResolver.query(uri, arrayOf(android.provider.ContactsContract.Contacts._ID, android.provider.ContactsContract.Contacts.LOOKUP_KEY,
+            android.provider.ContactsContract.Contacts.DISPLAY_NAME_PRIMARY), null, null, null)?.use { c ->
+            while (c.moveToNext() && out.size < 5) out += (c.getString(2) ?: "") to android.provider.ContactsContract.Contacts.getLookupUri(c.getLong(0), c.getString(1))
+        }
+    }
+    return out
 }
 
 fun norm(s: String) = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}"), "").lowercase().trim()

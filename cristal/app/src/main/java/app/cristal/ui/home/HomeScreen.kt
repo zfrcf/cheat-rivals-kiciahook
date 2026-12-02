@@ -88,7 +88,8 @@ fun HomeScreen(controller: HomeController) {
     val cols by app.prefs.gridCols.flow.collectAsState()
     val rows by app.prefs.gridRows.flow.collectAsState()
     val appsByKey = remember(apps) { apps.associateBy { it.key } }
-    val pager = rememberPagerState { layout.pages.size + 1 }
+    // Page 0 = vue « Aujourd'hui », puis les pages d'accueil, puis la bibliothèque d'apps
+    val pager = rememberPagerState(initialPage = 1) { layout.pages.size + 2 }
     controller.pager = pager
     val density = LocalDensity.current
     val filter = rememberIconFilter()
@@ -96,8 +97,9 @@ fun HomeScreen(controller: HomeController) {
     BackHandler(enabled = controller.jiggle || controller.openFolderId != null || controller.spotlightOpen ||
         controller.menu != null || controller.widgetGallery) { controller.closeAll() }
 
-    val libraryPage = layout.pages.size
-    val libFraction = (pager.currentPage + pager.currentPageOffsetFraction - (libraryPage - 1)).coerceIn(0f, 1f)
+    val libraryPage = layout.pages.size + 1
+    val pos = pager.currentPage + pager.currentPageOffsetFraction
+    val libFraction = maxOf((pos - (libraryPage - 1)).coerceIn(0f, 1f), (1f - pos).coerceIn(0f, 1f))
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         controller.screenWidth = constraints.maxWidth.toFloat()
@@ -117,7 +119,7 @@ fun HomeScreen(controller: HomeController) {
                         onDragEnd = { if (controller.spotlightPull > 0.3f) { controller.spotlightOpen = true }; controller.spotlightPull = 0f },
                         onDragCancel = { controller.spotlightPull = 0f },
                     ) { change, dy ->
-                        if (pager.currentPage < libraryPage) {
+                        if (pager.currentPage in 1 until libraryPage) {
                             controller.spotlightPull = (controller.spotlightPull + dy / 400f).coerceIn(0f, 1f)
                             change.consume()
                         }
@@ -131,8 +133,10 @@ fun HomeScreen(controller: HomeController) {
                     beyondViewportPageCount = 1,
                     key = { it },
                 ) { page ->
-                    if (page < layout.pages.size) {
-                        HomePage(controller, layout.pages[page], appsByKey, cols, rows, filter)
+                    if (page == 0) {
+                        TodayView(controller)
+                    } else if (page <= layout.pages.size) {
+                        HomePage(controller, layout.pages[page - 1], appsByKey, cols, rows, filter)
                     } else {
                         AppLibrary(controller, apps, filter)
                     }
@@ -140,7 +144,7 @@ fun HomeScreen(controller: HomeController) {
             }
             // Points de pagination
             Box(Modifier.fillMaxWidth().height(26.dp).graphicsLayer { alpha = 1f - libFraction }, contentAlignment = Alignment.Center) {
-                PageDots(layout.pages.size, pager.currentPage)
+                PageDots(layout.pages.size, pager.currentPage - 1)
             }
             // Dock
             Box(Modifier.graphicsLayer { alpha = 1f - libFraction; translationY = libFraction * 300f }) {

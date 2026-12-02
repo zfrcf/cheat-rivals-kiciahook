@@ -57,6 +57,8 @@ class Prefs(context: Context) {
     val modHomeBar = BoolPref("mod_home_bar", false)
     val modStatusBar = BoolPref("mod_status_bar", false)
     val islandIdle = BoolPref("island_idle", true)
+    val weatherCity = StrPref("weather_city", "")
+    val quickNote = StrPref("quick_note", "")
 
     val onboardingDone = BoolPref("onboarding_done", false)
     val emuiChecklist = BoolPref("emui_checklist", false)

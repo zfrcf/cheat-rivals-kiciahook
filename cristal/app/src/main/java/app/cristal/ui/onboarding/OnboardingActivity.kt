@@ -118,6 +118,12 @@ fun rememberSteps(): List<Step> {
             add(Step("Luminosité et rotation", "Facultatif : permet de régler la luminosité et le verrouillage de la rotation depuis le centre de contrôle.",
                 "Activez « Autoriser la modification des paramètres système ».",
                 "Ouvrir le réglage", true, { Permissions.writeSettings(c) }) { Launcher.safeStart(c, Permissions.writeSettingsIntent(c)) })
+            add(Step("Agenda, contacts, photos et position", "Facultatif : événements dans le widget Calendrier et la vue « Aujourd'hui », contacts dans la recherche, souvenirs dans le widget Photos, météo locale. Rien ne quitte le téléphone, sauf une position arrondie envoyée au service météo.",
+                "Touchez le bouton puis « Autoriser » pour chaque élément souhaité.",
+                "Autoriser", true, { listOf(android.Manifest.permission.READ_CALENDAR, android.Manifest.permission.READ_CONTACTS).all { c.checkSelfPermission(it) == android.content.pm.PackageManager.PERMISSION_GRANTED } }) {
+                (c as? android.app.Activity)?.requestPermissions(arrayOf(android.Manifest.permission.READ_CALENDAR, android.Manifest.permission.READ_CONTACTS,
+                    android.Manifest.permission.READ_EXTERNAL_STORAGE, android.Manifest.permission.ACCESS_COARSE_LOCATION), 42)
+            })
             add(Step("Optimisation de la batterie", "EMUI ferme les applications en arrière-plan sans prévenir. Exclure Cristal de l'optimisation évite que le centre de contrôle ou l'écran de verrouillage disparaissent.",
                 "Touchez « Autoriser » dans la fenêtre qui s'ouvre.",
                 "Exclure Cristal", false, { Permissions.battery(c) }) { Launcher.safeStart(c, Permissions.batteryIntent(c)) })

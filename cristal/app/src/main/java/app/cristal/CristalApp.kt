@@ -17,6 +17,7 @@ class CristalApp : Application() {
     val notifications = NotificationStore()
     val media by lazy { app.cristal.data.MediaWatcher(this) }
     val toggles by lazy { app.cristal.data.SystemToggles(this) }
+    val weather by lazy { app.cristal.data.Weather(this, prefs) }
 
     override fun onCreate() {
         super.onCreate()

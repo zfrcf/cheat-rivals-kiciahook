@@ -120,7 +120,8 @@ class LockScreenActivity : ComponentActivity() {
         } else { then?.invoke(); finishQuietly() }
     }
 
-    private fun resetOffset() { kotlinx.coroutines.MainScope().launch { offset.animateTo(0f, spring()) } }
+    private val uiScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + androidx.compose.ui.platform.AndroidUiDispatcher.Main)
+    private fun resetOffset() { uiScope.launch { offset.animateTo(0f, spring()) } }
 
     companion object {
         @Volatile var current: LockScreenActivity? = null

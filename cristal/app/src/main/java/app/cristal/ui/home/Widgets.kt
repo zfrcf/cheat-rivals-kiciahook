@@ -114,6 +114,9 @@ fun WidgetView(item: HomeItem.Widget) {
         "calendrier" -> WidgetSurface({ Launcher.safeStart(context, Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR)) }) { CalendarWidget(item.size) }
         "batterie" -> WidgetSurface({ Launcher.safeStart(context, Intent(Intent.ACTION_POWER_USAGE_SUMMARY)) }) { BatteryWidget(item.size) }
         "suggestions" -> SuggestionsWidget(item.size)
+        "meteo" -> WeatherWidget(item.size)
+        "photos" -> PhotosWidget()
+        "notes" -> NotesWidget()
         "android" -> AndroidWidget(item)
         else -> WidgetSurface { }
     }
@@ -178,7 +181,7 @@ private fun CalendarWidget(size: WidgetSize) {
             Text(SimpleDateFormat("EEEE", FR).format(now.time).uppercase(), color = CristalColors.Red, fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
             Text("${now.get(Calendar.DAY_OF_MONTH)}", color = p.label, fontFamily = InterDisplay, fontWeight = FontWeight.Light, fontSize = 46.sp)
             Spacer(Modifier.weight(1f))
-            Text("Aucun événement aujourd'hui", color = p.secondaryLabel, fontFamily = Inter, fontSize = 12.sp, maxLines = 2)
+            EventsList(rememberEvents(), 2)
         }
     }
     when (size) {
@@ -347,6 +350,9 @@ private val builtins = listOf(
     "calendrier" to "Calendrier",
     "batterie" to "Batterie",
     "suggestions" to "Suggestions d'apps",
+    "meteo" to "Météo",
+    "photos" to "Photos",
+    "notes" to "Notes",
 )
 
 @Composable
