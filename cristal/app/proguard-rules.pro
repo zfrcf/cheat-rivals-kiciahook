@@ -1,0 +1,2 @@
+-keep class app.cristal.services.** { *; }
+-dontwarn org.jetbrains.annotations.**

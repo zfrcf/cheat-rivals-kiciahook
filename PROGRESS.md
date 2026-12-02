@@ -1,0 +1,38 @@
+# Cristal — interface façon iOS pour Huawei P30 (Android 10 / EMUI)
+
+Code : `cristal/` (Kotlin + Jetpack Compose). Compilation : `.github/workflows/cristal.yml`.
+Une release GitHub est publiée quand un commit contient `[publier etape-N]`.
+Lien permanent vers la dernière version : https://github.com/zfrcf/cheat-rivals-kiciahook/releases/latest/download/Cristal.apk
+
+## Fait
+
+### Étape 1 — Launcher (2/12/2026)
+- [x] Projet Android (minSdk 29, targetSdk 28 volontaire, compileSdk 35), build release R8, police libre Inter (OFL)
+- [x] Grille paginée + points + dock 4 apps, disposition persistée (JSON), nouvelles apps ajoutées en fin
+- [x] Dossiers (fusion par glisser, renommage, pagination 3×3, sortie d'une app par glisser)
+- [x] Mode jiggle, glisser-déposer (réordonnancement, dock, changement de page par les bords, création de page)
+- [x] Menu contextuel (raccourcis d'app, infos, retirer, supprimer)
+- [x] Widgets intégrés (horloge, calendrier, batterie, suggestions) en 3 tailles + widgets Android (AppWidgetHost)
+- [x] Bibliothèque d'apps par catégories + recherche
+- [x] Recherche « Spotlight » (apps, réglages, calculatrice, web)
+- [x] Pastilles de notifications (service d'écoute des notifications)
+- [x] Fonds d'écran originaux clair/sombre, photo perso, application au fond Android
+- [x] Packs d'icônes (Cristal, formes d'origine, packs Nova/ADW), styles clair/sombre/teinté
+- [x] Assistant de premier lancement (8 étapes dont EMUI : lancement d'apps, verrouillage multitâche)
+- [x] Réglages : grille, icônes, apparence, fond, modules, « Revenir à EMUI »
+
+## À faire
+- [ ] Étape 2 — Centre de contrôle (coin haut droit) et centre de notifications (service d'accessibilité + superpositions)
+- [ ] Étape 3 — Écran de verrouillage (activité au-dessus du keyguard, notifications empilées, lampe, appareil photo)
+- [ ] Étape 4 — Dynamic Island (musique, minuteur, appels), barre d'accueil, multitâche en cartes, barre d'état
+- [ ] Tester chaque étape sur le vrai P30 (aucun test sur l'appareil à ce jour)
+
+## Limites rencontrées / choix
+- **Signature** : l'accès aux secrets GitHub est refusé depuis la session cloud. L'APK est signé avec une clé « dev » versionnée (`cristal/signing/`), publique : n'importe qui pourrait signer un APK « Cristal ». N'installez Cristal que depuis les releases de ce dépôt. Pour durcir : ajouter les secrets `CRISTAL_KEYSTORE_B64` et `CRISTAL_KEYSTORE_PASSWORD` (le workflow les utilise automatiquement) — il faudra alors désinstaller/réinstaller une fois.
+- **targetSdk 28** : seul moyen pour une app hors Play Store d'allumer/couper le Wi-Fi sur Android 10 (étape 2).
+- **Flou** : Android 10 n'a pas de flou temps réel (API 31+). Dossiers, recherche et menus utilisent des fonds translucides et le fond d'écran redessiné.
+- **Widgets Android** : un appui long sur un widget Android n'ouvre pas toujours le menu (le widget capte le geste) ; utiliser l'appui long sur le fond pour passer en mode édition.
+- **Barre d'état** : à l'étape 1, c'est encore celle d'EMUI (icônes blanches).
+- **Données mobiles / mode avion** : non modifiables par une app non système → le centre de contrôle ouvrira le réglage correspondant.
+- **Écran de verrouillage** : impossible de remplacer le verrouillage sécurisé d'Android ; Cristal s'affichera par-dessus et le déverrouillage passera par le code/empreinte d'EMUI.
+- **Multitâche** : les miniatures des apps ne sont pas accessibles sans droits système → cartes avec icône et nom.

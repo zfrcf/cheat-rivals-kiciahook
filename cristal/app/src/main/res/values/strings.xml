@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Cristal</string>
+    <string name="settings_label">Réglages Cristal</string>
+    <string name="accessibility_desc">Cristal utilise l\'accessibilité uniquement pour afficher le centre de contrôle, le centre de notifications, la Dynamic Island, la barre d\'accueil et les gestes par-dessus les autres apps. Aucune donnée n\'est lue ni envoyée.</string>
+</resources>
