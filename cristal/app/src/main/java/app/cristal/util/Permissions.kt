@@ -25,11 +25,18 @@ object Permissions {
     fun battery(c: Context) = c.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(c.packageName)
     fun defaultLauncher(c: Context) = Launcher.isDefaultLauncher(c)
 
-    fun homeIntent(c: Context): Intent {
-        val rm = c.getSystemService(RoleManager::class.java)
-        return if (rm != null && rm.isRoleAvailable(RoleManager.ROLE_HOME) && !rm.isRoleHeld(RoleManager.ROLE_HOME))
-            rm.createRequestRoleIntent(RoleManager.ROLE_HOME)
-        else Intent(Settings.ACTION_HOME_SETTINGS)
+    /** Demande du rôle « écran d'accueil » : doit être lancée avec startActivityForResult (sinon Android l'ignore). */
+    fun homeRoleIntent(c: Context): Intent? {
+        val rm = c.getSystemService(RoleManager::class.java) ?: return null
+        return if (rm.isRoleAvailable(RoleManager.ROLE_HOME) && !rm.isRoleHeld(RoleManager.ROLE_HOME)) rm.createRequestRoleIntent(RoleManager.ROLE_HOME) else null
+    }
+
+    /** Repli : écran « Applications par défaut » (fonctionne sur EMUI), puis réglage d'accueil générique. */
+    fun homeIntent(c: Context): Intent = Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)
+
+    fun openHomeSettings(c: Context) {
+        if (!Launcher.safeStart(c, Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)))
+            if (!Launcher.safeStart(c, Intent(Settings.ACTION_HOME_SETTINGS))) Launcher.safeStart(c, Intent(Settings.ACTION_SETTINGS))
     }
 
     fun notificationIntent() = Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")

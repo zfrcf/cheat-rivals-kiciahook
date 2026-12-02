@@ -109,7 +109,7 @@ fun SettingsScreen(tick: Int) {
                 NavRow("Réactiver Cristal", CristalColors.Blue) {
                     Launcher.setHomeEnabled(context, true)
                     Features.restoreModules(prefs)
-                    Launcher.safeStart(context, Permissions.homeIntent(context))
+                    Permissions.openHomeSettings(context)
                 }
             }
         }
@@ -205,6 +205,15 @@ fun SettingsScreen(tick: Int) {
 
         Group("Autorisations") {
             NavRow("Revoir les autorisations pas à pas", CristalColors.Blue) { context.startActivity(Intent(context, OnboardingActivity::class.java)) }
+        }
+
+        val crash = remember(tick) { runCatching { app.crashFile().takeIf { it.exists() }?.readText()?.takeLast(1500) }.getOrNull() }
+        if (crash != null) {
+            Group("Dernier plantage (diagnostic)") {
+                Text(crash, color = p.secondaryLabel, fontFamily = Inter, fontSize = 11.sp, modifier = Modifier.padding(12.dp))
+                Sep()
+                NavRow("Effacer le journal", CristalColors.Blue) { app.crashFile().delete(); confirmReset = false }
+            }
         }
 
         Group(null) {

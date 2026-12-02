@@ -21,10 +21,27 @@ class CristalApp : Application() {
     override fun onCreate() {
         super.onCreate()
         instance = this
+        installCrashLog()
         prefs = Prefs(this)
         apps = AppRepository(this, prefs, scope)
         layout = LayoutStore(this, apps, prefs, scope)
         app.cristal.ui.lock.LockController.register(this)
+    }
+
+    /** Journal des plantages, lisible sans câble : Android/data/app.cristal.launcher/files/plantages.txt */
+    fun crashFile() = java.io.File(getExternalFilesDir(null) ?: filesDir, "plantages.txt")
+
+    private fun installCrashLog() {
+        val prev = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { t, e ->
+            runCatching {
+                val sw = java.io.StringWriter(); e.printStackTrace(java.io.PrintWriter(sw))
+                val f = crashFile()
+                if (f.length() > 200_000) f.delete()
+                f.appendText("=== ${java.util.Date()} · ${BuildConfig.VERSION_NAME} · thread ${t.name}\n$sw\n")
+            }
+            prev?.uncaughtException(t, e)
+        }
     }
 
     companion object {

@@ -68,6 +68,21 @@ data class Step(
 class OnboardingActivity : ComponentActivity() {
     private val resumeTick = mutableIntStateOf(0)
 
+    /** Demande du rôle « écran d'accueil » ; si EMUI refuse ou n'affiche rien, on ouvre « Applications par défaut ». */
+    fun requestHome() {
+        val i = Permissions.homeRoleIntent(this)
+        if (i == null) { Permissions.openHomeSettings(this); return }
+        try { startActivityForResult(i, REQ_HOME) } catch (e: Exception) { Permissions.openHomeSettings(this) }
+    }
+
+    @Deprecated("API simple suffisante ici")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQ_HOME && !Permissions.defaultLauncher(this)) Permissions.openHomeSettings(this)
+    }
+
+    companion object { const val REQ_HOME = 41 }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -89,8 +104,8 @@ fun rememberSteps(): List<Step> {
     return remember {
         buildList {
             add(Step("Écran d'accueil", "Cristal remplace l'écran d'accueil d'EMUI par une grille façon iOS, avec dock, dossiers, widgets et bibliothèque d'apps.",
-                "Touchez « Choisir », puis sélectionnez Cristal et confirmez « Toujours » si EMUI le demande.",
-                "Choisir Cristal", false, { Permissions.defaultLauncher(c) }) { Launcher.safeStart(c, Permissions.homeIntent(c)) })
+                "Touchez « Choisir Cristal ». Si la liste « Appli sur l'écran d'accueil » s'ouvre, cochez Cristal. Sur EMUI : Paramètres → Applications → Applications à utiliser par défaut → Appli sur l'écran d'accueil → Cristal.",
+                "Choisir Cristal", false, { Permissions.defaultLauncher(c) }) { (c as? OnboardingActivity)?.requestHome() ?: Permissions.openHomeSettings(c) })
             add(Step("Accès aux notifications", "Pour les pastilles rouges sur les icônes, le centre de notifications, les notifications de l'écran verrouillé et le lecteur de musique.",
                 "Dans la liste, activez l'interrupteur de Cristal puis touchez « Autoriser ». Revenez ensuite ici avec le geste retour.",
                 "Ouvrir le réglage", false, { Permissions.notificationAccess(c) }) { Launcher.safeStart(c, Permissions.notificationIntent()) })
