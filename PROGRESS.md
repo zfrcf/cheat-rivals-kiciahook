@@ -21,8 +21,13 @@ Lien permanent vers la dernière version : https://github.com/zfrcf/cheat-rivals
 - [x] Assistant de premier lancement (8 étapes dont EMUI : lancement d'apps, verrouillage multitâche)
 - [x] Réglages : grille, icônes, apparence, fond, modules, « Revenir à EMUI »
 
+### Étape 2 — Centre de contrôle et notifications (2/12/2026)
+- [x] Service d'accessibilité (aucune lecture de contenu) avec zones de geste en haut (36 % droite = contrôle, reste = notifications)
+- [x] Fenêtres TYPE_ACCESSIBILITY_OVERLAY hébergeant Compose (cycle de vie maison), suivi du doigt, ressort à l'ouverture/fermeture
+- [x] Centre de contrôle : connectivité, lecteur multimédia (MediaSession), rotation, Ne pas déranger, mode sombre, réglages, curseurs luminosité/volume, lampe, minuteur, calculatrice, appareil photo
+- [x] Centre de notifications : horloge, notifications groupées/empilées, dépliage, balayage pour effacer, ouverture de l'action, lampe/appareil photo
+
 ## À faire
-- [ ] Étape 2 — Centre de contrôle (coin haut droit) et centre de notifications (service d'accessibilité + superpositions)
 - [ ] Étape 3 — Écran de verrouillage (activité au-dessus du keyguard, notifications empilées, lampe, appareil photo)
 - [ ] Étape 4 — Dynamic Island (musique, minuteur, appels), barre d'accueil, multitâche en cartes, barre d'état
 - [ ] Tester chaque étape sur le vrai P30 (aucun test sur l'appareil à ce jour)

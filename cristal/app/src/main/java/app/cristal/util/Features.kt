@@ -7,7 +7,7 @@ import app.cristal.data.Prefs
 /** Modules activables, avec l'étape de livraison prévue. */
 object Features {
     /** Étape actuellement livrée (1 = launcher, 2 = centres, 3 = verrouillage, 4 = Dynamic Island et gestes). */
-    const val CURRENT_STEP = 1
+    const val CURRENT_STEP = 2
 
     data class Module(val label: String, val subtitle: String, val pref: Prefs.BoolPref, val step: Int) {
         val available get() = step <= CURRENT_STEP

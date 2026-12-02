@@ -15,6 +15,8 @@ class CristalApp : Application() {
     lateinit var apps: AppRepository
     lateinit var layout: LayoutStore
     val notifications = NotificationStore()
+    val media by lazy { app.cristal.data.MediaWatcher(this) }
+    val toggles by lazy { app.cristal.data.SystemToggles(this) }
 
     override fun onCreate() {
         super.onCreate()
