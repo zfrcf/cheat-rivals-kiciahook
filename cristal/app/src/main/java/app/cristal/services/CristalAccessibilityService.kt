@@ -18,6 +18,8 @@ import app.cristal.ui.panels.Panels
 import app.cristal.ui.theme.CristalTheme
 import app.cristal.util.ModuleBus
 import kotlinx.coroutines.MainScope
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
@@ -32,6 +34,15 @@ class CristalAccessibilityService : AccessibilityService() {
     private var triggerCc: OverlayWindow? = null
     private var triggerNc: OverlayWindow? = null
     private var panel: OverlayWindow? = null
+    private var island: OverlayWindow? = null
+    private var homeBar: OverlayWindow? = null
+    private var multitask: OverlayWindow? = null
+    /** Historique des apps au premier plan (plus récente en tête), pour le multitâche et le changement d'app. */
+    val recents = kotlinx.coroutines.flow.MutableStateFlow<List<String>>(emptyList())
+    private var switchIndex = 0
+    private val homePackages by lazy {
+        packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0).map { it.activityInfo.packageName }.toSet()
+    }
     var foregroundPackage: String = ""
         private set
 
@@ -49,11 +60,21 @@ class CristalAccessibilityService : AccessibilityService() {
         scope.launch {
             combine(prefs.modControlCenter.flow, prefs.modNotifCenter.flow) { a, b -> a to b }.collect { updateTriggers() }
         }
+        scope.launch { prefs.modDynamicIsland.flow.collect { updateIsland(it) } }
+        scope.launch { prefs.modHomeBar.flow.collect { updateHomeBar(it) } }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
-            event.packageName?.toString()?.let { if (it != packageName) foregroundPackage = it }
+            val pkg = event.packageName?.toString() ?: return
+            val cls = event.className?.toString().orEmpty()
+            if (pkg == packageName || pkg == "com.android.systemui" || pkg in homePackages || cls.contains("Keyboard", true) || cls.startsWith("android.widget") || cls.startsWith("android.app.Dialog")) {
+                if (pkg in homePackages) switchIndex = 0
+                return
+            }
+            if (packageManager.getLaunchIntentForPackage(pkg) == null) return
+            foregroundPackage = pkg
+            if (recents.value.firstOrNull() != pkg) { recents.value = (listOf(pkg) + recents.value.filter { it != pkg }).take(15) }
         }
     }
 
@@ -62,7 +83,7 @@ class CristalAccessibilityService : AccessibilityService() {
     override fun onDestroy() {
         if (instance === this) instance = null
         runCatching { unregisterReceiver(screenReceiver) }
-        triggerCc?.dispose(); triggerNc?.dispose(); panel?.dispose()
+        triggerCc?.dispose(); triggerNc?.dispose(); panel?.dispose(); island?.dispose(); homeBar?.dispose(); multitask?.dispose()
         scope.cancel()
         super.onDestroy()
     }
@@ -146,6 +167,69 @@ class CristalAccessibilityService : AccessibilityService() {
         runCatching { startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         closePanel()
     }
+
+    // ---------------- Étape 4 : Dynamic Island, barre d'accueil, multitâche
+
+    private fun updateIsland(on: Boolean) {
+        island?.dispose(); island = null
+        if (!on) return
+        val prefs = CristalApp.instance.prefs
+        island = OverlayWindow(this, wm, OverlayWindow.params(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
+            android.view.Gravity.TOP or android.view.Gravity.CENTER_HORIZONTAL)).also {
+            it.showCompose {
+                val idle by prefs.islandIdle.flow.collectAsState()
+                CristalTheme { app.cristal.ui.island.DynamicIsland(idle) { pkg -> openPackage(pkg) } }
+            }
+        }
+    }
+
+    private fun updateHomeBar(on: Boolean) {
+        homeBar?.dispose(); homeBar = null
+        if (!on) return
+        val h = (26 * resources.displayMetrics.density).toInt()
+        homeBar = OverlayWindow(this, wm, OverlayWindow.params(WindowManager.LayoutParams.MATCH_PARENT, h, android.view.Gravity.BOTTOM)).also {
+            it.showView(app.cristal.ui.gestures.HomeBarView(this,
+                onHome = { closeMultitask(); performGlobalAction(GLOBAL_ACTION_HOME) },
+                onMultitask = { showMultitask() },
+                onSwitch = { dir -> switchApp(dir) }))
+        }
+    }
+
+    private fun switchApp(dir: Int) {
+        val list = recents.value
+        if (list.size < 2) return
+        switchIndex = (switchIndex + dir).coerceIn(0, list.lastIndex)
+        if (switchIndex == 0 && dir > 0) switchIndex = 1
+        openPackage(list[switchIndex], keepOrder = true)
+    }
+
+    fun openPackage(pkg: String, keepOrder: Boolean = false) {
+        val i = packageManager.getLaunchIntentForPackage(pkg) ?: return
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+        runCatching { startActivity(i) }
+        if (!keepOrder) switchIndex = 0
+    }
+
+    fun showMultitask() {
+        if (multitask != null) return
+        closePanel(immediate = true)
+        multitask = OverlayWindow(this, wm, OverlayWindow.params(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, OverlayWindow.TOP_START)).also {
+            it.showCompose {
+                val list by recents.collectAsState()
+                CristalTheme {
+                    app.cristal.ui.gestures.MultitaskScreen(list,
+                        onOpen = { pkg -> closeMultitask(); openPackage(pkg) },
+                        onClose = { pkg ->
+                            recents.value = recents.value - pkg
+                            runCatching { getSystemService(android.app.ActivityManager::class.java).killBackgroundProcesses(pkg) }
+                        },
+                        onDismiss = { closeMultitask(); performGlobalAction(GLOBAL_ACTION_HOME) })
+                }
+            }
+        }
+    }
+
+    fun closeMultitask() { multitask?.dispose(); multitask = null }
 
     companion object {
         @Volatile var instance: CristalAccessibilityService? = null

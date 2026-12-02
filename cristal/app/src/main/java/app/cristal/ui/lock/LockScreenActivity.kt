@@ -65,6 +65,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.cristal.CristalApp
+import app.cristal.ui.theme.CristalStatusBar
 import app.cristal.ui.home.Badge
 import app.cristal.ui.home.rememberBattery
 import app.cristal.ui.panels.BigClock
@@ -95,6 +96,7 @@ class LockScreenActivity : ComponentActivity() {
         super.onResume()
         current = this
         if (!getSystemService(KeyguardManager::class.java).isKeyguardLocked) unlocked = true
+        app.cristal.ui.home.applyStatusBar(this)
     }
 
     override fun onDestroy() {
@@ -138,6 +140,8 @@ private fun LockScreen(unlocked: Boolean, offset: Animatable<Float, *>, unlock: 
         Box(Modifier.fillMaxSize().graphicsLayer { translationY = -o; alpha = 1f - (o / h).coerceIn(0f, 1f) * 0.6f }) {
             WallpaperBackground(dim = 0.12f)
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 12.dp)) {
+                val iosBar by app.prefs.modStatusBar.flow.collectAsState()
+                if (iosBar) CristalStatusBar()
                 Box(Modifier.fillMaxWidth().padding(top = 8.dp), contentAlignment = Alignment.Center) {
                     Icon(if (unlocked) Icons.Filled.LockOpen else Icons.Filled.Lock, null, tint = Color.White, modifier = Modifier.size(22.dp))
                 }

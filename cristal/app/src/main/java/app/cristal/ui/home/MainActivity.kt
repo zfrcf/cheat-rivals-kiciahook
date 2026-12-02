@@ -15,6 +15,15 @@ import app.cristal.CristalApp
 import app.cristal.ui.onboarding.OnboardingActivity
 import app.cristal.ui.theme.CristalTheme
 
+/** Masque la barre d'état EMUI quand la barre façon iOS est activée (écran d'accueil, verrouillage). */
+fun applyStatusBar(activity: android.app.Activity) {
+    val c = androidx.core.view.WindowCompat.getInsetsController(activity.window, activity.window.decorView)
+    if (CristalApp.instance.prefs.modStatusBar.value) {
+        c.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        c.hide(androidx.core.view.WindowInsetsCompat.Type.statusBars())
+    } else c.show(androidx.core.view.WindowInsetsCompat.Type.statusBars())
+}
+
 class MainActivity : ComponentActivity() {
     private lateinit var widgetHost: AppWidgetHost
     private var controller: HomeController? = null
@@ -41,6 +50,11 @@ class MainActivity : ComponentActivity() {
         if (!CristalApp.instance.prefs.onboardingDone.value) {
             startActivity(Intent(this, OnboardingActivity::class.java))
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        applyStatusBar(this)
     }
 
     override fun onStart() {

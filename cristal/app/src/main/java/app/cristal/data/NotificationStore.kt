@@ -16,7 +16,12 @@ class NotificationStore {
 
     fun setConnected(c: Boolean) { _connected.value = c }
 
+    private val _all = MutableStateFlow<List<StatusBarNotification>>(emptyList())
+    /** Toutes les notifications, y compris permanentes (minuteurs, appels) : utilisé par la Dynamic Island. */
+    val all: StateFlow<List<StatusBarNotification>> get() = _all
+
     fun update(list: List<StatusBarNotification>) {
+        _all.value = list
         val visible = list.filter { isUserFacing(it) }.sortedByDescending { it.postTime }
         _active.value = visible
         val counts = HashMap<String, Int>()

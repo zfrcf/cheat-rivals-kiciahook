@@ -32,8 +32,16 @@ Lien permanent vers la dernière version : https://github.com/zfrcf/cheat-rivals
 - [x] Horloge, date, cadenas, complications batterie/alarme, lecteur, notifications (toucher = déverrouiller puis ouvrir)
 - [x] Lampe, appareil photo sécurisé, balayage vers le haut → `requestDismissKeyguard` (code/empreinte EMUI)
 
+### Étape 4 — Dynamic Island et gestes (2/12/2026)
+- [x] Îlot (fenêtre WRAP_CONTENT en haut au centre) : musique, minuteur (notification à chronomètre), appels (état téléphonique + actions de la notification d'appel), charge
+- [x] Barre d'accueil (vue native, gestes accueil / maintien = multitâche / latéral = changer d'app), historique des apps via les événements d'accessibilité
+- [x] Multitâche en cartes (icône + nom), fermeture par glissement (killBackgroundProcesses)
+- [x] Barre d'état dessinée (heure, signal, Wi-Fi, batterie) sur l'accueil et l'écran verrouillé
+
 ## À faire
-- [ ] Étape 4 — Dynamic Island (musique, minuteur, appels), barre d'accueil, multitâche en cartes, barre d'état
+- [ ] Retours du test réel sur le P30 : fluidité 60 fps, positions de l'îlot par rapport à l'encoche, conflits de gestes EMUI
+- [ ] Météo (widget et écran verrouillé), événements d'agenda dans le widget Calendrier
+- [ ] Vue « Aujourd'hui » (page de widgets à gauche), mode veille (StandBy)
 - [ ] Tester chaque étape sur le vrai P30 (aucun test sur l'appareil à ce jour)
 
 ## Limites rencontrées / choix

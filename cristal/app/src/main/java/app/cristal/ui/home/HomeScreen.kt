@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.cristal.CristalApp
+import app.cristal.ui.theme.CristalStatusBar
 import app.cristal.data.AppInfo
 import app.cristal.data.GridPacker
 import app.cristal.data.HomeItem
@@ -103,7 +104,8 @@ fun HomeScreen(controller: HomeController) {
         controller.edgePx = with(density) { 28.dp.toPx() }
         WallpaperBackground(dim = 0.25f * libFraction)
 
-        val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+        val iosBar by app.prefs.modStatusBar.flow.collectAsState()
+        val statusTop = maxOf(WindowInsets.statusBars.asPaddingValues().calculateTopPadding(), if (iosBar) 30.dp else 0.dp)
         val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
         Column(Modifier.fillMaxSize().padding(top = statusTop + 8.dp, bottom = navBottom + 6.dp)) {
@@ -145,6 +147,8 @@ fun HomeScreen(controller: HomeController) {
                 Dock(controller, layout.dock, appsByKey, filter)
             }
         }
+
+        if (iosBar) CristalStatusBar()
 
         // Boutons du mode édition
         AnimatedVisibility(controller.jiggle && controller.dragItem == null, enter = fadeIn(), exit = fadeOut(),

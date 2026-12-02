@@ -7,7 +7,7 @@ import app.cristal.data.Prefs
 /** Modules activables, avec l'étape de livraison prévue. */
 object Features {
     /** Étape actuellement livrée (1 = launcher, 2 = centres, 3 = verrouillage, 4 = Dynamic Island et gestes). */
-    const val CURRENT_STEP = 3
+    const val CURRENT_STEP = 4
 
     data class Module(val label: String, val subtitle: String, val pref: Prefs.BoolPref, val step: Int) {
         val available get() = step <= CURRENT_STEP
@@ -18,8 +18,9 @@ object Features {
         Module("Centre de notifications", "Glisser depuis le haut, à gauche ou au milieu", p.modNotifCenter, 2),
         Module("Écran de verrouillage", "Horloge, notifications, lampe et appareil photo", p.modLockscreen, 3),
         Module("Dynamic Island", "Musique, minuteur et appels autour de la caméra", p.modDynamicIsland, 4),
-        Module("Barre d'accueil et gestes", "Barre en bas : accueil, multitâche, changer d'app", p.modHomeBar, 4),
-        Module("Barre d'état façon iOS", "Remplace la barre d'état dans toutes les apps (expérimental)", p.modStatusBar, 4),
+        Module("Îlot visible au repos", "Pastille noire permanente autour de la caméra", p.islandIdle, 4),
+        Module("Barre d'accueil et gestes", "Barre en bas : glisser = accueil, glisser-maintenir = multitâche, glisser latéral = app précédente", p.modHomeBar, 4),
+        Module("Barre d'état façon iOS", "Sur l'écran d'accueil et l'écran verrouillé", p.modStatusBar, 4),
     )
 
     private val saved = mutableMapOf<String, Boolean>()
