@@ -1,0 +1,93 @@
+[
+  {
+    "id": "python",
+    "nom": "Python",
+    "couleur": "#4c9be8",
+    "pourquoi": "La logique de base, et tes scripts Linux (fichiers, doublons, automatisation).",
+    "description": "**Python** est le meilleur premier langage : syntaxe lisible, résultat immédiat. Tu y apprends ce qui sert partout ensuite (variables, conditions, boucles, fonctions, structures de données), puis tu t'en sers pour automatiser ton PC Linux.\n\nIci, Python tourne **dans le téléphone**, sans Internet (version 3.12).",
+    "nomDoc": "documentation Python (fr)",
+    "rechercheDoc": "https://docs.python.org/fr/3/search.html?q={q}",
+    "references": [
+      { "titre": "Tutoriel officiel Python (en français)", "url": "https://docs.python.org/fr/3/tutorial/index.html" },
+      { "titre": "Bibliothèque standard (référence)", "url": "https://docs.python.org/fr/3/library/index.html" },
+      { "titre": "pathlib : manipuler fichiers et dossiers", "url": "https://docs.python.org/fr/3/library/pathlib.html" }
+    ],
+    "aVenir": []
+  },
+  {
+    "id": "html",
+    "nom": "HTML",
+    "couleur": "#f06529",
+    "pourquoi": "La structure de toutes tes pages et outils web.",
+    "description": "**HTML** décrit le *contenu* d'une page : titres, paragraphes, liens, images, formulaires. Ce n'est pas un langage de programmation, c'est un langage de **structure**. Chaque exercice affiche ta page en vrai et la vérifie automatiquement.",
+    "nomDoc": "MDN (fr)",
+    "rechercheDoc": "https://developer.mozilla.org/fr/search?q={q}",
+    "references": [
+      { "titre": "MDN — Apprendre le HTML", "url": "https://developer.mozilla.org/fr/docs/Learn_web_development/Core/Structuring_content" },
+      { "titre": "MDN — Référence des éléments HTML", "url": "https://developer.mozilla.org/fr/docs/Web/HTML/Reference/Elements" },
+      { "titre": "Validateur officiel W3C", "url": "https://validator.w3.org/#validate_by_input" }
+    ],
+    "aVenir": []
+  },
+  {
+    "id": "css",
+    "nom": "CSS",
+    "couleur": "#9b6cf0",
+    "pourquoi": "L'apparence : couleurs, mise en page, version mobile.",
+    "description": "**CSS** décide de l'*apparence* : couleurs, tailles, espacements, mise en page (Flexbox, Grid), adaptation au téléphone. Les exercices vérifient le **style réellement calculé** par le navigateur, pas seulement ton texte.",
+    "nomDoc": "MDN (fr)",
+    "rechercheDoc": "https://developer.mozilla.org/fr/search?q={q}",
+    "references": [
+      { "titre": "MDN — Apprendre le CSS", "url": "https://developer.mozilla.org/fr/docs/Learn_web_development/Core/Styling_basics" },
+      { "titre": "MDN — Flexbox", "url": "https://developer.mozilla.org/fr/docs/Learn_web_development/Core/CSS_layout/Flexbox" },
+      { "titre": "MDN — Grid", "url": "https://developer.mozilla.org/fr/docs/Learn_web_development/Core/CSS_layout/Grids" }
+    ],
+    "aVenir": []
+  },
+  {
+    "id": "javascript",
+    "nom": "JavaScript",
+    "couleur": "#f2c73b",
+    "pourquoi": "Rendre tes pages interactives ; le langage des outils web.",
+    "description": "**JavaScript** est le langage qui s'exécute dans le navigateur : il réagit aux clics, modifie la page, appelle des serveurs. C'est aussi celui de tes outils déployés sur Vercel. Le code tourne dans le téléphone, sans Internet.",
+    "nomDoc": "MDN (fr)",
+    "rechercheDoc": "https://developer.mozilla.org/fr/search?q={q}",
+    "references": [
+      { "titre": "MDN — Guide JavaScript", "url": "https://developer.mozilla.org/fr/docs/Web/JavaScript/Guide" },
+      { "titre": "MDN — Référence JavaScript", "url": "https://developer.mozilla.org/fr/docs/Web/JavaScript/Reference" },
+      { "titre": "javascript.info (tutoriel moderne très complet)", "url": "https://fr.javascript.info/" }
+    ],
+    "aVenir": []
+  },
+  {
+    "id": "java",
+    "nom": "Java",
+    "couleur": "#e0524f",
+    "pourquoi": "Le langage des mods Minecraft (Fabric) et la base d'Android.",
+    "description": "**Java** est le langage de Minecraft Java Edition et donc de tous les mods Fabric. Il est plus strict que Python : chaque variable a un **type** déclaré, et le code est **compilé** avant de tourner, ce qui attrape beaucoup d'erreurs à l'avance.\n\nLe cours vise Java 21. Pour info, Minecraft 26.1 et plus demande **Java 25** pour développer des mods (Fabric Loom 1.15, Gradle 9.4) : tout ce que tu apprends ici reste valable. Le code est compilé en ligne : **Internet requis**.",
+    "nomDoc": "API Java (Oracle)",
+    "rechercheDoc": "https://docs.oracle.com/en/java/javase/21/docs/api/search.html?q={q}",
+    "references": [
+      { "titre": "dev.java — tutoriels officiels", "url": "https://dev.java/learn/" },
+      { "titre": "API Java 21 (Oracle)", "url": "https://docs.oracle.com/en/java/javase/21/docs/api/index.html" },
+      { "titre": "Documentation Fabric (mods Minecraft)", "url": "https://docs.fabricmc.net/develop/" }
+    ],
+    "aVenir": []
+  },
+  {
+    "id": "rust",
+    "nom": "Rust",
+    "couleur": "#d7a07a",
+    "pourquoi": "Performance et sûreté mémoire : moteurs de jeu comme RustCraft.",
+    "description": "**Rust** produit des programmes aussi rapides que le C, mais son compilateur refuse les erreurs de mémoire. Sa notion centrale, la **propriété** (*ownership*), est nouvelle même pour les développeurs expérimentés : on la prend lentement, avec beaucoup d'exercices.\n\nÉdition 2024, compilation en ligne : **Internet requis**.",
+    "nomDoc": "bibliothèque standard Rust",
+    "rechercheDoc": "https://doc.rust-lang.org/std/index.html?search={q}",
+    "references": [
+      { "titre": "Le livre de Rust (traduction française)", "url": "https://jimskapt.github.io/rust-book-fr/" },
+      { "titre": "The Rust Book (officiel, anglais)", "url": "https://doc.rust-lang.org/book/" },
+      { "titre": "Rust by Example", "url": "https://doc.rust-lang.org/rust-by-example/" },
+      { "titre": "Index des erreurs du compilateur (E0382…)", "url": "https://doc.rust-lang.org/error_codes/error-index.html" }
+    ],
+    "aVenir": []
+  }
+]

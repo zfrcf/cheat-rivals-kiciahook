@@ -1,0 +1,97 @@
+// Traduction des erreurs les plus fréquentes en explications concrètes.
+// Le message d'origine reste toujours affiché : apprendre à le lire fait partie du cours.
+const R = {
+  python: [
+    [/NameError: name '(\w+)' is not defined/, (m) => `Python ne connaît pas « ${m[1]} ». Faute de frappe, majuscule, variable utilisée avant d'être créée, ou guillemets oubliés autour d'un texte ?`],
+    [/UnboundLocalError/, () => `Tu modifies dans une fonction une variable qui existe aussi dehors. Python la considère alors comme locale : passe-la en paramètre et renvoie le résultat avec return.`],
+    [/IndentationError: expected an indented block/, () => `Après une ligne qui finit par « : » (if, for, def…), le bloc suivant doit être décalé de 4 espaces.`],
+    [/IndentationError: unexpected indent/, () => `Une ligne est décalée alors qu'elle ne devrait pas l'être. Toutes les lignes d'un même bloc doivent commencer au même niveau.`],
+    [/IndentationError|TabError/, () => `L'indentation (espaces en début de ligne) est incohérente. Utilise toujours 4 espaces par niveau.`],
+    [/expected ':'/, () => `Il manque « : » à la fin d'une ligne if / elif / else / for / while / def / class.`],
+    [/unterminated string literal/, () => `Un texte n'est pas fermé : il manque un guillemet " ou '.`],
+    [/'\(' was never closed/, () => `Une parenthèse ouverte n'est jamais fermée. Compte tes ( et tes ).`],
+    [/invalid syntax\. Perhaps you forgot a comma/, () => `Il manque probablement une virgule entre deux éléments.`],
+    [/cannot assign to|Maybe you meant '==' instead of '='/, () => `« = » range une valeur, « == » compare. Dans un if, c'est presque toujours « == ».`],
+    [/SyntaxError/, () => `Python n'arrive pas à lire ton code. Regarde la ligne indiquée ET la ligne juste avant (souvent une parenthèse, un guillemet ou « : » manquant).`],
+    [/can only concatenate str \(not "(\w+)"\) to str/, (m) => `Tu colles du texte et un ${m[1]} avec « + ». Convertis : str(valeur), ou utilise une f-string : f"Score : {score}".`],
+    [/unsupported operand type\(s\) for ([^:]+): '(\w+)' and '(\w+)'/, (m) => `L'opération « ${m[1].trim()} » n'existe pas entre un ${m[2]} et un ${m[3]}. Vérifie les types (input() renvoie toujours un str : convertis avec int()).`],
+    [/'(\w+)' object is not callable/, (m) => `Tu appelles avec ( ) quelque chose qui n'est pas une fonction (un ${m[1]}). Une variable porte peut-être le même nom qu'une fonction.`],
+    [/'(\w+)' object is not subscriptable/, (m) => `Tu utilises [ ] sur un ${m[1]}, qui ne se découpe pas.`],
+    [/missing (\d+) required positional argument/, (m) => `La fonction attend ${m[1]} argument(s) de plus que ce que tu lui donnes.`],
+    [/takes (\d+) positional arguments? but (\d+) (?:were|was) given/, (m) => `La fonction attend ${m[1]} argument(s) mais en reçoit ${m[2]}. Dans une méthode de classe, n'oublie pas « self » en premier paramètre.`],
+    [/invalid literal for int\(\) with base 10: '(.*)'/, (m) => `int() ne peut pas convertir « ${m[1]} » en nombre entier.`],
+    [/ZeroDivisionError/, () => `Division par zéro. Vérifie le diviseur avant de diviser (if diviseur != 0).`],
+    [/IndexError: list index out of range/, () => `Position inexistante dans la liste. Une liste de n éléments va de l'indice 0 à n-1.`],
+    [/IndexError: string index out of range/, () => `Position inexistante dans le texte. Un texte de n caractères va de 0 à n-1.`],
+    [/KeyError: (.+)/, (m) => `La clé ${m[1]} n'existe pas dans le dictionnaire. Teste avec « if cle in d » ou utilise d.get(cle, valeur_par_defaut).`],
+    [/AttributeError: '(\w+)' object has no attribute '(\w+)'/, (m) => `Le type ${m[1]} n'a pas d'attribut ou de méthode « ${m[2]} ». Faute de frappe, ou la valeur n'est pas du type que tu crois (print(type(x)) pour vérifier).`],
+    [/RecursionError/, () => `Ta fonction s'appelle elle-même sans fin. Il manque un cas d'arrêt (un if qui renvoie sans rappeler la fonction).`],
+    [/EOFError/, () => `input() n'a plus rien à lire. Dans cette appli, les saisies se tapent dans le champ « Entrée », une par ligne.`],
+    [/TypeError/, () => `Une opération reçoit une valeur du mauvais type. Affiche la valeur et son type (print(x, type(x))) juste avant la ligne fautive.`],
+  ],
+  javascript: [
+    [/ReferenceError: (\w+) is not defined/, (m) => `« ${m[1]} » n'existe pas. Faute de frappe (JavaScript distingue majuscules et minuscules), ou variable déclarée dans un autre bloc { } ?`],
+    [/Cannot access '(\w+)' before initialization/, (m) => `« ${m[1]} » est utilisée avant sa ligne de déclaration (let/const). Déplace la déclaration plus haut.`],
+    [/Assignment to constant variable/, () => `Tu réassignes une variable déclarée avec const. Utilise let si elle doit changer.`],
+    [/Cannot read propert(?:y|ies) of (undefined|null)(?: \(reading '(.+)'\))?/, (m) => `Tu lis ${m[2] ? `« .${m[2]} » ` : 'une propriété '}sur ${m[1]}. La valeur à gauche du point n'existe pas : élément introuvable avec querySelector, mauvais indice de tableau, ou fonction qui ne renvoie rien.`],
+    [/TypeError: (.+) is not a function/, (m) => `« ${m[1]} » n'est pas une fonction. Faute de frappe dans le nom de la méthode, ou parenthèses en trop ?`],
+    [/TypeError: (.+) is not iterable/, (m) => `Tu fais un for…of ou un « ... » sur « ${m[1]} », qui n'est ni un tableau ni une liste.`],
+    [/Identifier '(\w+)' has already been declared/, (m) => `« ${m[1]} » est déclarée deux fois avec let/const. Garde une seule déclaration, puis réassigne sans let.`],
+    [/missing \) after argument list/, () => `Il manque une parenthèse fermante « ) », ou une virgule entre deux arguments.`],
+    [/Unexpected end of input/, () => `Le code s'arrête trop tôt : il manque une accolade } ou une parenthèse ) fermante.`],
+    [/Unexpected token/, () => `Un caractère est mal placé. Regarde juste avant : accolade, parenthèse, virgule ou guillemet en trop ou manquant.`],
+    [/Unexpected identifier/, () => `Deux mots se suivent sans opérateur ni virgule entre eux, ou un guillemet n'est pas fermé.`],
+    [/is not defined/, () => `Un nom utilisé n'existe pas à cet endroit du code.`],
+  ],
+  java: [
+    [/cannot find symbol[\s\S]*?symbol:\s+(?:variable|method|class) (\w+)/, (m) => `Java ne trouve pas « ${m[1]} ». Faute de frappe (majuscules comprises), import manquant (ex. import java.util.List;), ou variable déclarée dans un autre bloc { } ?`],
+    [/';' expected/, () => `Il manque un point-virgule « ; » en fin d'instruction (souvent sur la ligne indiquée ou celle d'avant).`],
+    [/incompatible types: possible lossy conversion from (\w+) to (\w+)/, (m) => `Tu ranges un ${m[1]} dans un ${m[2]}, plus petit : Java refuse de perdre des données en silence. Utilise un cast : (${m[2]}) valeur.`],
+    [/incompatible types: (.+) cannot be converted to (.+)/, (m) => `Type incompatible : un ${m[1]} ne peut pas devenir un ${m[2]}. Vérifie le type de la variable ou ce que renvoie la méthode.`],
+    [/missing return statement/, () => `La méthode annonce un type de retour mais un chemin du code ne fait pas de return (pense au cas du else).`],
+    [/variable (\w+) might not have been initialized/, (m) => `« ${m[1]} » est lue avant d'avoir reçu une valeur sur tous les chemins. Donne-lui une valeur dès la déclaration.`],
+    [/variable (\w+) is already defined/, (m) => `« ${m[1]} » est déclarée deux fois dans la même portée. Supprime le type devant la deuxième (réassignation).`],
+    [/non-static (?:method|variable) (.+) cannot be referenced from a static context/, (m) => `${m[1]} appartient à un objet, pas à la classe. Depuis main (static), crée un objet avec new, ou rends la méthode static.`],
+    [/unreachable statement/, () => `Une instruction ne peut jamais s'exécuter (placée après un return ou un break).`],
+    [/class, interface, enum, or record expected/, () => `Du code se trouve hors d'une classe, ou il y a une accolade } en trop.`],
+    [/reached end of file while parsing/, () => `Il manque une accolade } fermante.`],
+    [/is not abstract and does not override abstract method (\w+)/, (m) => `La classe promet d'implémenter une interface mais il manque la méthode ${m[1]}.`],
+    [/NullPointerException/, () => `Tu utilises un objet qui vaut null (jamais créé avec new, ou introuvable dans une Map). Vérifie d'où vient la valeur.`],
+    [/ArrayIndexOutOfBoundsException|IndexOutOfBoundsException/, () => `Indice hors limites. Un tableau de longueur n va de 0 à n-1 : la boucle doit utiliser i < tableau.length.`],
+    [/ArithmeticException: \/ by zero/, () => `Division entière par zéro.`],
+    [/NumberFormatException/, () => `Integer.parseInt() a reçu un texte qui n'est pas un nombre.`],
+    [/ClassCastException/, () => `Conversion d'objet impossible : l'objet n'est pas du type indiqué dans le cast. Utilise instanceof avant.`],
+    [/ConcurrentModificationException/, () => `Tu modifies une liste pendant que tu la parcours avec for-each. Utilise removeIf ou un Iterator.`],
+  ],
+  rust: [
+    [/E0382/, () => `Valeur utilisée après un « move ». En Rust, passer une String ou un Vec à une fonction ou à une autre variable en transfère la propriété. Prête-la avec &valeur, ou fais .clone() si tu as vraiment besoin d'une copie.`],
+    [/E0499/, () => `Deux emprunts mutables (&mut) en même temps sur la même valeur. Termine l'utilisation du premier avant de créer le second.`],
+    [/E0502/, () => `Emprunt mutable et emprunt simple en même temps. Tant qu'une référence &x est utilisée, on ne peut pas modifier x.`],
+    [/E0384/, () => `Variable modifiée alors qu'elle n'est pas « mut ». Déclare-la avec let mut.`],
+    [/E0596/, () => `Emprunt mutable impossible : la variable n'est pas déclarée « mut », ou la fonction reçoit &T au lieu de &mut T.`],
+    [/E0308/, () => `Types incompatibles. Attention : une dernière ligne terminée par « ; » ne renvoie rien (renvoie ()) ; enlève le point-virgule pour renvoyer la valeur.`],
+    [/E0425/, () => `Nom introuvable : faute de frappe, ou variable déclarée dans un autre bloc { }.`],
+    [/E0433/, () => `Type ou module introuvable : il manque sans doute un « use » (ex. use std::collections::HashMap;).`],
+    [/E0599/, () => `Cette méthode n'existe pas pour ce type. Vérifie le nom, ou si la valeur est bien du type que tu crois.`],
+    [/E0277/, () => `Le type ne sait pas faire ce que tu demandes (un « trait » manque). Pour afficher une struct : ajoute #[derive(Debug)] et utilise {:?}.`],
+    [/E0061/, () => `Mauvais nombre d'arguments dans l'appel de fonction.`],
+    [/E0106/, () => `Il manque une « durée de vie » (lifetime) sur une référence. Le plus simple pour débuter : renvoie une valeur possédée (String) plutôt qu'une référence (&str).`],
+    [/E0369/, () => `Opérateur (==, +, <…) non défini pour ce type. Pour comparer des structs : #[derive(PartialEq)].`],
+    [/index out of bounds/, () => `Indice hors limites : le Vec n'a pas autant d'éléments. Utilise .get(i) qui renvoie une Option.`],
+    [/called `Option::unwrap\(\)` on a `None` value/, () => `unwrap() sur None : la valeur n'existait pas. Traite le cas avec match, if let, ou unwrap_or(...).`],
+    [/called `Result::unwrap\(\)` on an `Err` value/, () => `unwrap() sur une erreur. Traite le Result avec match ou propage-le avec « ? ».`],
+    [/attempt to (?:add|subtract|multiply) with overflow/, () => `Dépassement de capacité : le résultat ne tient pas dans le type (ex. u8 va de 0 à 255). Prends un type plus grand ou utilise checked_add.`],
+    [/expected `;`/, () => `Il manque un point-virgule.`],
+    [/mismatched closing delimiter|unclosed delimiter/, () => `Accolades ou parenthèses mal appariées : une est ouverte et jamais fermée.`],
+  ],
+};
+
+export function expliquer(langage, texte) {
+  if (!texte) return null;
+  const lg = langage === 'html' || langage === 'css' ? 'javascript' : langage;
+  for (const [re, f] of R[lg] || []) {
+    const m = texte.match(re);
+    if (m) return f(m);
+  }
+  return null;
+}
