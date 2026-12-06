@@ -7,11 +7,14 @@ Pendant l'installation, VOUS choisissez : la clé / l'édition, le DISQUE, le no
 Le reste est automatique :
  - Retrait : Cortana, Copilot, actualités/météo, Xbox (appli), Skype, Courrier, Cartes,
    Solitaire, Office Hub, OneNote, Contacts, Mobile connecté, Groove, Paint 3D, 3D Viewer,
-   Portail réalité mixte, Hub de commentaires, Astuces, OneDrive, Internet Explorer, WordPad.
+   Portail réalité mixte, Hub de commentaires, Astuces, OneDrive, Internet Explorer.
  - Désactivé : publicités/suggestions, applis installées en douce, recherche Bing, télémétrie
    (au minimum de l'édition), Copilot et IA dans Windows et Edge, bascule forcée vers Windows 11.
- - Ajouté : thème sombre, fond d'écran original, icônes de barre des tâches centrées (TaskbarX),
-   menu Démarrer Open-Shell, Windhawk préinstallé (serveur de symboles libre, hosts intact).
+ - Ajouté : thème sombre, fond d'écran original, barre des tâches centrée avec bouton Démarrer au
+   centre, menu Démarrer Open-Shell skin « Win10 Lite 11 » (sombre, arrondi, centré), Windhawk
+   préinstallé (serveur de symboles libre, hosts intact), .NET 3.5, Visual C++ 2005-2022, DirectX 9.
+ - Optimisé : système compressé (Compact OS), sans hibernation ni stockage réservé, services lourds
+   coupés (SysMain, indexation en manuel).
 
 Auto-diagnostic : powershell -ExecutionPolicy Bypass -File C:\Windows\Setup\Scripts\SelfTest.ps1
 Journaux : C:\Windows\Setup\Scripts\*.log
