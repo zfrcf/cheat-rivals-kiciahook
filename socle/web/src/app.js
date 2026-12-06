@@ -284,6 +284,8 @@ function pageExercice(id) {
       ${ex.entree ? `<div class="entree-fournie"><small>Entrée fournie au programme :</small><pre>${esc(ex.entree)}</pre></div>` : ''}
       ${ex.type === 'sortie' ? `<div class="entree-fournie"><small>Sortie attendue :</small><pre>${esc(ex.sortie)}</pre></div>` : ''}
     </details>
+    ${ex.htmlFixeHtml ? `<details class="fixe"><summary>HTML de la page (fixe)</summary>${ex.htmlFixeHtml}</details>` : ''}
+    ${ex.cssFixeHtml ? `<details class="fixe"><summary>CSS de la page (fixe)</summary>${ex.cssFixeHtml}</details>` : ''}
     ${dom ? '<nav class="onglets mini"><a data-vue="code" class="actif">Code</a><a data-vue="apercu">Aperçu</a></nav>' : ''}
     <div class="zone-edition">
       <div class="editeur" id="editeur"></div>

@@ -57,6 +57,9 @@ function rendreContenu() {
     for (const ex of ch.exercices) {
       ex.consigneHtml = rendu(ex.consigne);
       ex.indicesHtml = ex.indices.map(rendu);
+      // Parties fixes de la page (HTML pour un exercice CSS ou JS, CSS pour un exercice JS) : montrées à l'élève.
+      if (ex.html && ex.langage !== 'html') ex.htmlFixeHtml = `<pre><code class="hljs">${colorer(ex.html, 'html')}</code></pre>`;
+      if (ex.css) ex.cssFixeHtml = `<pre><code class="hljs">${colorer(ex.css, 'css')}</code></pre>`;
       nbEx++;
     }
     for (const q of ch.quiz) {

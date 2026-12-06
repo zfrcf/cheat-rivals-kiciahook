@@ -141,6 +141,9 @@ textarea { font-family: ui-monospace, monospace; font-size: .85rem; }
 .consigne { background: var(--surface); border-radius: 12px; padding: 10px 14px; border-left: 4px solid var(--c); }
 .consigne summary { font-weight: 700; cursor: pointer; }
 .consigne > :last-child { margin-bottom: 4px; }
+.fixe { background: var(--surface); border-radius: 12px; padding: 8px 14px; margin-top: 8px; }
+.fixe summary { cursor: pointer; color: var(--doux); font-size: .92rem; }
+.fixe pre { margin: 8px 0 4px; max-height: 40vh; overflow: auto; font-size: .82rem; background: var(--surface2); padding: 8px; border-radius: 8px; }
 .entree-fournie pre { background: #0b0d12; padding: 8px; border-radius: 8px; margin: 4px 0; font-size: .85rem; overflow-x: auto; }
 .entree-fournie small { color: var(--doux); }
 .zone-edition { margin-top: 10px; }

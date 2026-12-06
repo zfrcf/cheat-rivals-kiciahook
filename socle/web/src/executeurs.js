@@ -316,18 +316,18 @@ const PRELUDE = `<script>window.__socle={sortie:[],erreurs:[]};(function(){funct
 
 export function composerPage(langage, code, ex = {}) {
   let html = langage === 'html' ? code : ex.html || '<!DOCTYPE html>\n<html lang="fr">\n<head>\n<meta charset="utf-8">\n</head>\n<body>\n</body>\n</html>';
-  const styleFixe = ex.css && langage !== 'css' ? `<style>${ex.css}</style>` : '';
+  const styleFixe = ex.css ? `<style>${ex.css}</style>` : '';
   const styleEleve = langage === 'css' ? `<style>${code}</style>` : '';
   const debut = PRELUDE + styleFixe;
   if (/<head(\s[^>]*)?>/i.test(html)) html = html.replace(/<head(\s[^>]*)?>/i, (m) => m + debut);
   else html = debut + html;
   if (styleEleve) {
-    if (/<\/head>/i.test(html)) html = html.replace(/<\/head>/i, styleEleve + '</head>');
-    else html = html.replace(PRELUDE, PRELUDE + styleEleve);
+    if (/<\/head>/i.test(html)) html = html.replace(/<\/head>/i, () => styleEleve + '</head>');
+    else html = html.replace(debut, () => debut + styleEleve); // toujours APRÈS la feuille fixe
   }
   if (langage === 'javascript') {
     const script = `<script>\n${code}\n<\/script>`;
-    if (/<\/body>/i.test(html)) html = html.replace(/<\/body>(?![\s\S]*<\/body>)/i, script + '</body>');
+    if (/<\/body>/i.test(html)) html = html.replace(/<\/body>(?![\s\S]*<\/body>)/i, () => script + '</body>');
     else html += script;
   }
   return html;
