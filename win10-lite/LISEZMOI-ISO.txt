@@ -1,0 +1,17 @@
+Win10 Lite FR - Windows 10 22H2 (19045.3803) allégé, style Windows 11, compatible Windhawk
+=========================================================================================
+Base : fichiers officiels Microsoft (catalogue de l'outil de création de média), non modifiés
+hors ajouts listés ci-dessous. Aucune activation incluse : utilisez votre propre licence.
+
+Pendant l'installation, VOUS choisissez : la clé / l'édition, le DISQUE, le nom du compte.
+Le reste est automatique :
+ - Retrait : Cortana, Copilot, actualités/météo, Xbox (appli), Skype, Courrier, Cartes,
+   Solitaire, Office Hub, OneNote, Contacts, Mobile connecté, Groove, Paint 3D, 3D Viewer,
+   Portail réalité mixte, Hub de commentaires, Astuces, OneDrive, Internet Explorer, WordPad.
+ - Désactivé : publicités/suggestions, applis installées en douce, recherche Bing, télémétrie
+   (au minimum de l'édition), Copilot et IA dans Windows et Edge, bascule forcée vers Windows 11.
+ - Ajouté : thème sombre, fond d'écran original, icônes de barre des tâches centrées (TaskbarX),
+   menu Démarrer Open-Shell, Windhawk préinstallé (exclusions Defender, serveur de symboles libre).
+
+Auto-diagnostic : powershell -ExecutionPolicy Bypass -File C:\Windows\Setup\Scripts\SelfTest.ps1
+Journaux : C:\Windows\Setup\Scripts\*.log

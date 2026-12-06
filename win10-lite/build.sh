@@ -1,0 +1,101 @@
+#!/usr/bin/env bash
+# Win10 Lite FR — construit une ISO Windows 10 22H2 allégée, style Windows 11, compatible Windhawk,
+# à partir des fichiers OFFICIELS Microsoft (catalogue de l'outil de création de média).
+#
+# Prérequis (Ubuntu/Debian) : wimtools genisoimage python3-pil python3-numpy curl iconv mtools dosfstools
+# Usage : ./build.sh [dossier_de_travail]      (défaut : ./work ; ~25 Go libres nécessaires)
+# Sortie : <travail>/out/Win10Lite_22H2_FR_x64.iso (+ testkit.img pour la VM de test)
+set -euo pipefail
+
+KIT="$(cd "$(dirname "$0")" && pwd)"
+WORK="$(mkdir -p "${1:-$KIT/work}" && cd "${1:-$KIT/work}" && pwd)"
+DL="$WORK/downloads"; ISO="$WORK/iso"; TMP="$WORK/tmp"; OUT="$WORK/out"
+LABEL="W10LITE_FR"
+ISO_NAME="Win10Lite_22H2_FR_x64.iso"
+# Index dans l'ESD 19045.3803 fr-fr : 4 = Famille, 6 = Famille Langue unique, 9 = Professionnel
+EDITIONS=(4 6 9)
+log() { printf '\n\033[1;34m==> %s\033[0m\n' "$*"; }
+mkdir -p "$DL" "$TMP" "$OUT"
+
+# ---------------------------------------------------------------------------------------------
+log "1/7 Téléchargements vérifiés (empreintes épinglées dans downloads.lock)"
+grep -vE '^\s*(#|$)' "$KIT/downloads.lock" | while read -r name url sum; do
+  f="$DL/$name"
+  if [[ "$sum" == sha1:* ]]; then algo=sha1sum; sum=${sum#sha1:}; else algo=sha256sum; fi
+  if [[ -f "$f" ]] && [[ "$($algo "$f" | cut -d' ' -f1)" == "$sum" ]]; then echo "  ok (cache) $name"; continue; fi
+  echo "  téléchargement $name"
+  curl -fL --retry 5 -C - -o "$f" "$url"
+  got="$($algo "$f" | cut -d' ' -f1)"
+  [[ "$got" == "$sum" ]] || { echo "EMPREINTE INVALIDE pour $name : $got" >&2; exit 1; }
+  echo "  ok $name"
+done
+ESD="$DL/win10_fr.esd"
+
+# ---------------------------------------------------------------------------------------------
+log "2/7 Arborescence du support d'installation + boot.wim"
+rm -rf "$ISO"; mkdir -p "$ISO"
+wimlib-imagex apply "$ESD" 1 "$ISO" >/dev/null
+rm -f "$ISO/sources/boot.wim"
+wimlib-imagex export "$ESD" 2 "$ISO/sources/boot.wim" --compress=LZX >/dev/null
+wimlib-imagex export "$ESD" 3 "$ISO/sources/boot.wim" --boot >/dev/null
+
+# ---------------------------------------------------------------------------------------------
+log "3/7 Préparation de la charge utile (scripts, registre UTF-16, applis, fond d'écran)"
+PAY="$TMP/payload"; rm -rf "$PAY"; mkdir -p "$PAY/Scripts/Apps" "$PAY/wall"
+cp "$KIT"/payload/Scripts/*.ps1 "$KIT"/payload/Scripts/taskbarx-args.txt "$PAY/Scripts/"
+cp "$KIT"/config/*.txt "$PAY/Scripts/"
+for r in machine defaultuser; do   # reg.exe exige de l'UTF-16 LE avec BOM et des fins de ligne CRLF
+  { printf '\xFF\xFE'; sed 's/$/\r/' "$KIT/payload/Scripts/$r.reg" | iconv -f UTF-8 -t UTF-16LE; } > "$PAY/Scripts/$r.reg"
+done
+cp "$DL/windhawk_setup.exe" "$DL/OpenShellSetup.exe" "$DL/TaskbarX_x64.zip" "$PAY/Scripts/Apps/"
+# Fond d'écran : une variante par fichier d'origine (mêmes noms/tailles que Windows)
+mapfile -t WALLS < <(wimlib-imagex dir "$ESD" 9 --path=/Windows/Web/4K/Wallpaper/Windows | grep -oE 'img0_[0-9]+x[0-9]+\.jpg$')
+specs=(img0.jpg=1920x1200 img100.jpg=1920x1080)
+for w in "${WALLS[@]}"; do s=${w#img0_}; specs+=("$w=${s%.jpg}"); done
+python3 -I "$KIT/assets/make_wallpaper.py" "$PAY/wall" "${specs[@]}"
+
+UPD="$TMP/update.txt"
+{
+  echo "add '$PAY/Scripts' '/Windows/Setup/Scripts'"
+  echo "add '$KIT/payload/LayoutModification.xml' '/Users/Default/AppData/Local/Microsoft/Windows/Shell/LayoutModification.xml'"
+  echo "add '$PAY/wall/img0.jpg' '/Windows/Web/Wallpaper/Windows/img0.jpg'"
+  echo "add '$PAY/wall/img100.jpg' '/Windows/Web/Screen/img100.jpg'"
+  for w in "${WALLS[@]}"; do echo "add '$PAY/wall/$w' '/Windows/Web/4K/Wallpaper/Windows/$w'"; done
+  echo "delete --force '/Windows/SysWOW64/OneDriveSetup.exe'"
+} > "$UPD"
+
+# ---------------------------------------------------------------------------------------------
+log "4/7 Extraction des éditions ${EDITIONS[*]} et personnalisation hors ligne"
+WIM="$TMP/install.wim"; rm -f "$WIM"
+for i in "${EDITIONS[@]}"; do wimlib-imagex export "$ESD" "$i" "$WIM" --compress=fast >/dev/null; done
+n=$(wimlib-imagex info "$WIM" | awk '/^Image Count:/{print $3}')
+for ((i = 1; i <= n; i++)); do
+  wimlib-imagex update "$WIM" "$i" < "$UPD" >/dev/null
+  dn=$(wimlib-imagex info "$WIM" "$i" | awk -F': *' '/^Display Name:/{print $2}')
+  wimlib-imagex info "$WIM" "$i" --image-property "DISPLAYNAME=$dn (Lite)" \
+    --image-property "DISPLAYDESCRIPTION=$dn allégé, style Windows 11, compatible Windhawk" >/dev/null
+  echo "  édition $i : $dn (Lite)"
+done
+
+# ---------------------------------------------------------------------------------------------
+log "5/7 Compression solide LZMS -> install.esd (long : 20-60 min)"
+rm -f "$ISO/sources/install.esd" "$ISO/sources/install.wim"
+wimlib-imagex export "$WIM" all "$ISO/sources/install.esd" --solid
+rm -f "$WIM"
+
+# ---------------------------------------------------------------------------------------------
+log "6/7 Fichier de réponses + LISEZMOI"
+cp "$KIT/unattend/autounattend.xml" "$ISO/autounattend.xml"
+sed 's/$/\r/' "$KIT/LISEZMOI-ISO.txt" > "$ISO/LISEZMOI.txt"
+
+log "7/7 Création de l'ISO (UEFI + BIOS, UDF)"
+genisoimage -quiet -b boot/etfsboot.com -no-emul-boot -boot-load-size 8 -boot-info-table \
+  -eltorito-alt-boot -e efi/microsoft/boot/efisys.bin -no-emul-boot \
+  -udf -iso-level 3 -allow-limited-size -hide '*' -V "$LABEL" -o "$OUT/$ISO_NAME" "$ISO"
+( cd "$OUT" && sha256sum "$ISO_NAME" > "$ISO_NAME.sha256" )
+
+# Kit de test (clé USB virtuelle) : fichier de réponses 100 % automatique + mod-témoin Windhawk
+if [[ -f "$KIT/test/build-testkit.sh" ]]; then bash "$KIT/test/build-testkit.sh" "$WORK"; fi
+
+ls -lh "$OUT"
+log "Terminé : $OUT/$ISO_NAME"

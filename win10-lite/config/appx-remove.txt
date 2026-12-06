@@ -1,0 +1,34 @@
+# Applications Store pré-installées retirées pendant l'installation (passe specialize,
+# avant la création du premier compte). Un nom par ligne (DisplayName d'AppxProvisionedPackage).
+# Retirer une ligne = garder l'application.
+Microsoft.549981C3F5F10
+Microsoft.BingWeather
+Microsoft.GetHelp
+Microsoft.Getstarted
+Microsoft.Microsoft3DViewer
+Microsoft.MicrosoftOfficeHub
+Microsoft.MicrosoftSolitaireCollection
+Microsoft.MixedReality.Portal
+Microsoft.MSPaint
+Microsoft.Office.OneNote
+Microsoft.OneConnect
+Microsoft.People
+Microsoft.SkypeApp
+Microsoft.Wallet
+microsoft.windowscommunicationsapps
+Microsoft.WindowsFeedbackHub
+Microsoft.WindowsMaps
+Microsoft.XboxApp
+Microsoft.YourPhone
+Microsoft.ZuneMusic
+Microsoft.Copilot
+Microsoft.Windows.Ai.Copilot.Provider
+MicrosoftCorporationII.MicrosoftFamily
+MicrosoftCorporationII.QuickAssist
+Clipchamp.Clipchamp
+Microsoft.BingNews
+Microsoft.Todos
+Microsoft.PowerAutomateDesktop
+MicrosoftTeams
+Microsoft.OutlookForWindows
+Microsoft.DevHome

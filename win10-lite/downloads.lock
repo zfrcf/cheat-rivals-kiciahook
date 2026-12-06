@@ -1,0 +1,5 @@
+# fichier  url  sha256 (ou sha1: pour l'ESD, valeur publiée dans le catalogue products.cab de Microsoft)
+win10_fr.esd http://dl.delivery.mp.microsoft.com/filestreamingservice/files/46aa3f45-b934-4249-8b84-60970767fb82/19045.3803.231204-0204.22h2_release_svc_refresh_CLIENTCONSUMER_RET_x64FRE_fr-fr.esd sha1:ff42440eb62695fbabeac9111099a59b561a87f1
+windhawk_setup.exe https://github.com/ramensoftware/windhawk/releases/download/v1.7.3/windhawk_setup.exe 5116cc1703384aac88b8d7a3b57f172aea5da32b6df7355fb2f8247d23813c8f
+OpenShellSetup.exe https://github.com/Open-Shell/Open-Shell-Menu/releases/download/v4.4.196/OpenShellSetup_4_4_196.exe 5a8c5afac76973dd0c26b423ede8453813a01953c28f46b640549f7f2e9ae443
+TaskbarX_x64.zip https://github.com/ChrisAnd1998/TaskbarX/releases/download/1.7.8.0/TaskbarX_1.7.8.0_x64.zip ab192d20ed1ff6a88fef856b1a0dcf997e5022437c09a686c28356b43dc5a3e2

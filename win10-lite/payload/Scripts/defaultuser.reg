@@ -1,0 +1,82 @@
+Windows Registry Editor Version 5.00
+
+; ===== Win10 Lite FR : réglages appliqués à chaque nouveau compte (profil par défaut) =====
+; La racine HKEY_USERS\W10L_DEFAULT est remplacée/chargée par Specialize.ps1.
+
+; --- Barre des tâches style Windows 11 ---
+[HKEY_USERS\W10L_DEFAULT\Software\Microsoft\Windows\CurrentVersion\Search]
+"SearchboxTaskbarMode"=dword:00000001
+"BingSearchEnabled"=dword:00000000
+"CortanaConsent"=dword:00000000
+"AllowSearchToUseLocation"=dword:00000000
+[HKEY_USERS\W10L_DEFAULT\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced]
+"ShowCortanaButton"=dword:00000000
+"ShowTaskViewButton"=dword:00000001
+"ShowCopilotButton"=dword:00000000
+"HideFileExt"=dword:00000000
+"LaunchTo"=dword:00000001
+"ShowSyncProviderNotifications"=dword:00000000
+"Start_TrackProgs"=dword:00000000
+[HKEY_USERS\W10L_DEFAULT\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced\People]
+"PeopleBand"=dword:00000000
+[HKEY_USERS\W10L_DEFAULT\Software\Microsoft\Windows\CurrentVersion\Feeds]
+"ShellFeedsTaskbarViewMode"=dword:00000002
+[HKEY_USERS\W10L_DEFAULT\Software\Policies\Microsoft\Windows\Explorer]
+"DisableSearchBoxSuggestions"=dword:00000001
+[HKEY_USERS\W10L_DEFAULT\Software\Policies\Microsoft\Windows\WindowsCopilot]
+"TurnOffWindowsCopilot"=dword:00000001
+
+; --- Thème sombre + transparence (look Windows 11) ---
+[HKEY_USERS\W10L_DEFAULT\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize]
+"AppsUseLightTheme"=dword:00000000
+"SystemUsesLightTheme"=dword:00000000
+"EnableTransparency"=dword:00000001
+"ColorPrevalence"=dword:00000000
+
+; --- Zéro publicité, suggestion ou appli installée en douce ---
+[HKEY_USERS\W10L_DEFAULT\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager]
+"ContentDeliveryAllowed"=dword:00000000
+"FeatureManagementEnabled"=dword:00000000
+"OemPreInstalledAppsEnabled"=dword:00000000
+"PreInstalledAppsEnabled"=dword:00000000
+"PreInstalledAppsEverEnabled"=dword:00000000
+"SilentInstalledAppsEnabled"=dword:00000000
+"SoftLandingEnabled"=dword:00000000
+"SubscribedContentEnabled"=dword:00000000
+"SubscribedContent-310093Enabled"=dword:00000000
+"SubscribedContent-338387Enabled"=dword:00000000
+"SubscribedContent-338388Enabled"=dword:00000000
+"SubscribedContent-338389Enabled"=dword:00000000
+"SubscribedContent-338393Enabled"=dword:00000000
+"SubscribedContent-353694Enabled"=dword:00000000
+"SubscribedContent-353696Enabled"=dword:00000000
+"SubscribedContent-353698Enabled"=dword:00000000
+"SystemPaneSuggestionsEnabled"=dword:00000000
+"RotatingLockScreenEnabled"=dword:00000000
+"RotatingLockScreenOverlayEnabled"=dword:00000000
+[HKEY_USERS\W10L_DEFAULT\Software\Microsoft\Windows\CurrentVersion\UserProfileEngagement]
+"ScoobeSystemSettingEnabled"=dword:00000000
+[HKEY_USERS\W10L_DEFAULT\Software\Microsoft\Windows\CurrentVersion\AdvertisingInfo]
+"Enabled"=dword:00000000
+[HKEY_USERS\W10L_DEFAULT\Software\Microsoft\Windows\CurrentVersion\Privacy]
+"TailoredExperiencesWithDiagnosticDataEnabled"=dword:00000000
+[HKEY_USERS\W10L_DEFAULT\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings\Windows.SystemToast.Suggested]
+"Enabled"=dword:00000000
+[HKEY_USERS\W10L_DEFAULT\Software\Microsoft\Siuf\Rules]
+"NumberOfSIUFInPeriod"=dword:00000000
+[HKEY_USERS\W10L_DEFAULT\Software\Microsoft\InputPersonalization]
+"RestrictImplicitInkCollection"=dword:00000001
+"RestrictImplicitTextCollection"=dword:00000001
+
+; --- OneDrive : pas d'installation au premier démarrage de session ---
+[HKEY_USERS\W10L_DEFAULT\Software\Microsoft\Windows\CurrentVersion\Run]
+"OneDriveSetup"=-
+
+; --- Open-Shell : menu Démarrer épuré façon Windows 11, sans assistant au 1er lancement ---
+[HKEY_USERS\W10L_DEFAULT\Software\OpenShell\StartMenu]
+"ShowedStyle2"=dword:00000001
+[HKEY_USERS\W10L_DEFAULT\Software\OpenShell\StartMenu\Settings]
+"MenuStyle"="Win7"
+"SkinW7"="Fluent-Metro"
+"EnableStartButton"=dword:00000000
+"SearchInternet"=dword:00000000
