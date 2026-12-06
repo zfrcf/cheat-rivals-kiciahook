@@ -355,6 +355,8 @@ function pageExercice(id) {
 
   document.getElementById('verifier').onclick = (e) =>
     occupe(e.target, attente(), async () => {
+      // L'aperçu doit être visible : une iframe masquée n'a pas de mise en page (largeurs, flex, grid, media queries).
+      if (dom) montrerVue('apercu');
       const r = await verifier(ex, editeur.lire(), cadre);
       if (!(r.erreur && r.erreur.reseau)) D.enregistrerEssai(id, r.reussi);
       afficherResultat(zone, r, ex.langage, true);

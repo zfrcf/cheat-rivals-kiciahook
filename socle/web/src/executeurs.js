@@ -319,7 +319,7 @@ export function composerPage(langage, code, ex = {}) {
   const styleFixe = ex.css && langage !== 'css' ? `<style>${ex.css}</style>` : '';
   const styleEleve = langage === 'css' ? `<style>${code}</style>` : '';
   const debut = PRELUDE + styleFixe;
-  if (/<head[^>]*>/i.test(html)) html = html.replace(/<head[^>]*>/i, (m) => m + debut);
+  if (/<head(\s[^>]*)?>/i.test(html)) html = html.replace(/<head(\s[^>]*)?>/i, (m) => m + debut);
   else html = debut + html;
   if (styleEleve) {
     if (/<\/head>/i.test(html)) html = html.replace(/<\/head>/i, styleEleve + '</head>');
