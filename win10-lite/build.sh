@@ -20,7 +20,7 @@ mkdir -p "$DL" "$TMP" "$OUT"
 # ---------------------------------------------------------------------------------------------
 log "1/7 Téléchargements vérifiés (empreintes épinglées dans downloads.lock)"
 grep -vE '^\s*(#|$)' "$KIT/downloads.lock" | while read -r name url sum; do
-  f="$DL/$name"
+  f="$DL/$name"; mkdir -p "$(dirname "$f")"
   if [[ "$sum" == sha1:* ]]; then algo=sha1sum; sum=${sum#sha1:}; else algo=sha256sum; fi
   if [[ -f "$f" ]] && [[ "$($algo "$f" | cut -d' ' -f1)" == "$sum" ]]; then echo "  ok (cache) $name"; continue; fi
   echo "  téléchargement $name"
@@ -48,6 +48,11 @@ for r in machine defaultuser; do   # reg.exe exige de l'UTF-16 LE avec BOM et de
   { printf '\xFF\xFE'; sed 's/$/\r/' "$KIT/payload/Scripts/$r.reg" | iconv -f UTF-8 -t UTF-16LE; } > "$PAY/Scripts/$r.reg"
 done
 cp "$DL/windhawk_setup_offline.exe" "$DL/OpenShellSetup.exe" "$DL/TaskbarX_x64.zip" "$PAY/Scripts/Apps/"
+cp -r "$DL/Runtimes" "$PAY/Scripts/Apps/Runtimes"            # Visual C++ 2005-2022, DirectX 9
+mkdir -p "$PAY/Scripts/sxs"                                   # .NET Framework 3.5 (cabs du support officiel)
+cp "$ISO"/sources/sxs/*[Nn]et[Ff]x3* "$PAY/Scripts/sxs/"
+python3 -I "$KIT/assets/make_starticon.py" "$PAY/Scripts/demarrer.ico"
+cp "$KIT/skins/Win10 Lite 11.skin7" "$PAY/Scripts/Apps/"            # skin du menu Démarrer (skins/build-skin.sh)
 # Fond d'écran : une variante par fichier d'origine (mêmes noms/tailles que Windows)
 mapfile -t WALLS < <(wimlib-imagex dir "$ESD" 9 --path=/Windows/Web/4K/Wallpaper/Windows | grep -oE 'img0_[0-9]+x[0-9]+\.jpg$')
 specs=(img0.jpg=1920x1200 img100.jpg=1920x1080)
@@ -83,6 +88,10 @@ log "5/7 Compression solide LZMS -> install.esd (long : 20-60 min)"
 rm -f "$ISO/sources/install.esd" "$ISO/sources/install.wim"
 wimlib-imagex export "$WIM" all "$ISO/sources/install.esd" --solid
 rm -f "$WIM"
+# Clés USB en FAT32 : un fichier ne peut pas dépasser 4 Gio - 1 octet
+sz=$(stat -c %s "$ISO/sources/install.esd")
+(( sz < 4294967295 )) || { echo "install.esd dépasse 4 Gio ($sz octets) : incompatible FAT32" >&2; exit 1; }
+echo "  install.esd : $((sz / 1048576)) Mio (limite FAT32 respectée)"
 
 # ---------------------------------------------------------------------------------------------
 log "6/7 Fichier de réponses + LISEZMOI"

@@ -5,13 +5,13 @@ Windows Registry Editor Version 5.00
 
 ; --- Barre des tâches style Windows 11 ---
 [HKEY_USERS\W10L_DEFAULT\Software\Microsoft\Windows\CurrentVersion\Search]
-"SearchboxTaskbarMode"=dword:00000001
+"SearchboxTaskbarMode"=dword:00000000
 "BingSearchEnabled"=dword:00000000
 "CortanaConsent"=dword:00000000
 "AllowSearchToUseLocation"=dword:00000000
 [HKEY_USERS\W10L_DEFAULT\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced]
 "ShowCortanaButton"=dword:00000000
-"ShowTaskViewButton"=dword:00000001
+"ShowTaskViewButton"=dword:00000000
 "ShowCopilotButton"=dword:00000000
 "HideFileExt"=dword:00000000
 "LaunchTo"=dword:00000001
@@ -77,6 +77,23 @@ Windows Registry Editor Version 5.00
 "ShowedStyle2"=dword:00000001
 [HKEY_USERS\W10L_DEFAULT\Software\OpenShell\StartMenu\Settings]
 "MenuStyle"="Win7"
-"SkinW7"="Fluent-Metro"
+"SkinW7"="Win10 Lite 11"
+"StartScreenShortcut"=dword:00000000
+"MenuShadow"=dword:00000001
 "EnableStartButton"=dword:00000000
 "SearchInternet"=dword:00000000
+
+; --- Jeux : pas d'enregistrement vidéo en arrière-plan (RAM/CPU libérés, la Game Bar reste disponible) ---
+[HKEY_USERS\W10L_DEFAULT\System\GameConfigStore]
+"GameDVR_Enabled"=dword:00000000
+[HKEY_USERS\W10L_DEFAULT\Software\Microsoft\Windows\CurrentVersion\GameDVR]
+"AppCaptureEnabled"=dword:00000000
+
+; --- Assistant de stockage : nettoie automatiquement fichiers temporaires et corbeille (> 30 jours) ---
+[HKEY_USERS\W10L_DEFAULT\Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy]
+"01"=dword:00000001
+"04"=dword:00000001
+"08"=dword:00000001
+"32"=dword:00000000
+"256"=dword:0000001e
+"2048"=dword:00000007

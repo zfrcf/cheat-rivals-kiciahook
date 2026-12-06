@@ -3,4 +3,3 @@ App.Support.QuickAssist
 Browser.InternetExplorer
 MathRecognizer
 App.StepsRecorder
-Microsoft.Windows.WordPad

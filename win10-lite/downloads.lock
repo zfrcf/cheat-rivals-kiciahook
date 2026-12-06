@@ -3,3 +3,17 @@ win10_fr.esd http://dl.delivery.mp.microsoft.com/filestreamingservice/files/46aa
 windhawk_setup_offline.exe https://github.com/ramensoftware/windhawk/releases/download/v1.7.3/windhawk_setup_offline.exe 4d93016570f982326eebdfc9068e924ff21f6448534ea32672bb4c1d52a8193b
 OpenShellSetup.exe https://github.com/Open-Shell/Open-Shell-Menu/releases/download/v4.4.196/OpenShellSetup_4_4_196.exe 5a8c5afac76973dd0c26b423ede8453813a01953c28f46b640549f7f2e9ae443
 TaskbarX_x64.zip https://github.com/ChrisAnd1998/TaskbarX/releases/download/1.7.8.0/TaskbarX_1.7.8.0_x64.zip ab192d20ed1ff6a88fef856b1a0dcf997e5022437c09a686c28356b43dc5a3e2
+# Runtimes officiels Microsoft (compatibilité des applications et des jeux) -> Apps/Runtimes
+Runtimes/vc2005_x86.exe https://download.microsoft.com/download/8/B/4/8B42259F-5D70-43F4-AC2E-4B208FD8D66A/vcredist_x86.EXE 8648c5fc29c44b9112fe52f9a33f80e7fc42d10f3b5b42b2121542a13e44adfd
+Runtimes/vc2005_x64.exe https://download.microsoft.com/download/8/B/4/8B42259F-5D70-43F4-AC2E-4B208FD8D66A/vcredist_x64.EXE 4487570bd86e2e1aac29db2a1d0a91eb63361fcaac570808eb327cd4e0e2240d
+Runtimes/vc2008_x86.exe https://download.microsoft.com/download/5/D/8/5D8C65CB-C849-4025-8E95-C3966CAFD8AE/vcredist_x86.exe 8742bcbf24ef328a72d2a27b693cc7071e38d3bb4b9b44dec42aa3d2c8d61d92
+Runtimes/vc2008_x64.exe https://download.microsoft.com/download/5/D/8/5D8C65CB-C849-4025-8E95-C3966CAFD8AE/vcredist_x64.exe c5e273a4a16ab4d5471e91c7477719a2f45ddadb76c7f98a38fa5074a6838654
+Runtimes/vc2010_x86.exe https://download.microsoft.com/download/1/6/5/165255E7-1014-4D0A-B094-B6A430A6BFFC/vcredist_x86.exe 99dce3c841cc6028560830f7866c9ce2928c98cf3256892ef8e6cf755147b0d8
+Runtimes/vc2010_x64.exe https://download.microsoft.com/download/1/6/5/165255E7-1014-4D0A-B094-B6A430A6BFFC/vcredist_x64.exe f3b7a76d84d23f91957aa18456a14b4e90609e4ce8194c5653384ed38dada6f3
+Runtimes/vc2012_x86.exe https://download.microsoft.com/download/1/6/B/16B06F60-3B20-4FF2-B699-5E9B7962F9AE/VSU_4/vcredist_x86.exe b924ad8062eaf4e70437c8be50fa612162795ff0839479546ce907ffa8d6e386
+Runtimes/vc2012_x64.exe https://download.microsoft.com/download/1/6/B/16B06F60-3B20-4FF2-B699-5E9B7962F9AE/VSU_4/vcredist_x64.exe 681be3e5ba9fd3da02c09d7e565adfa078640ed66a0d58583efad2c1e3cc4064
+Runtimes/vc2013_x86.exe https://download.visualstudio.microsoft.com/download/pr/10912113/5da66ddebb0ad32ebd4b922fd82e8e25/vcredist_x86.exe 53b605d1100ab0a88b867447bbf9274b5938125024ba01f5105a9e178a3dcdbd
+Runtimes/vc2013_x64.exe https://download.visualstudio.microsoft.com/download/pr/10912041/cee5d6bca2ddbcd039da727bf4acb48a/vcredist_x64.exe a4bba7701e355ae29c403431f871a537897c363e215cafe706615e270984f17c
+Runtimes/vc2022_x86.exe https://download.visualstudio.microsoft.com/download/pr/e9604e21-4b79-4096-a4b3-1b63d4b55b4d/0C09F2611660441084CE0DF425C51C11E147E6447963C3690F97E0B25C55ED64/VC_redist.x86.exe 0c09f2611660441084ce0df425c51c11e147e6447963c3690f97e0b25c55ed64
+Runtimes/vc2022_x64.exe https://download.visualstudio.microsoft.com/download/pr/e9604e21-4b79-4096-a4b3-1b63d4b55b4d/CC0FF0EB1DC3F5188AE6300FAEF32BF5BEEBA4BDD6E8E445A9184072096B713B/VC_redist.x64.exe cc0ff0eb1dc3f5188ae6300faef32bf5beeba4bdd6e8e445a9184072096b713b
+Runtimes/directx_jun2010.exe https://download.microsoft.com/download/8/4/A/84A35BF1-DAFE-4AE8-82AF-AD2AE20B6B14/directx_Jun2010_redist.exe 053f76dcbb28802e23341b6a787e3b0791c0fa5c8d4d011b1044172dbf89c73b

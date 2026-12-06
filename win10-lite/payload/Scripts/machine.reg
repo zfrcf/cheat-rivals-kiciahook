@@ -105,3 +105,16 @@ Windows Registry Editor Version 5.00
 
 ; --- Windhawk : aucun blocage du serveur de symboles Microsoft (msdl.microsoft.com),
 ;     indispensable aux mods. Ce build ne modifie PAS le fichier hosts. ---
+
+; --- Plus de RAM : services lourds et peu utiles ---
+; SysMain (préchargement en mémoire), Windows Insider, Fax : désactivés.
+; Indexation Windows Search : manuelle (la recherche fonctionne, sans index en tâche de fond).
+[HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\SysMain]
+"Start"=dword:00000004
+[HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\wisvc]
+"Start"=dword:00000004
+[HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\Fax]
+"Start"=dword:00000004
+[HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\WSearch]
+"Start"=dword:00000003
+"DelayedAutostart"=dword:00000000

@@ -20,7 +20,8 @@ function Check($name, [bool]$ok, $detail = '') {
 Remove-Item -LiteralPath $out -ErrorAction SilentlyContinue
 $os = Get-CimInstance Win32_OperatingSystem
 Say "=== Win10 Lite FR - auto-test '$Tag' - $(Get-Date -Format s) ==="
-Say ("Systeme : {0} build {1} ({2})" -f $os.Caption, $os.BuildNumber, ($os.MUILanguages -join ','))
+$langs = [string]::Join(',', [string[]]$os.MUILanguages)
+Say ("Systeme : {0} build {1} ({2})" -f $os.Caption, $os.BuildNumber, $langs)
 Check 'Windows 10 22H2 (build 19045)' ($os.BuildNumber -eq '19045')
 
 # Applications retirées
@@ -58,6 +59,33 @@ Check 'TaskbarX au demarrage' ([bool](Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft
 Check 'Open-Shell en cours (menu Demarrer)' ([bool](Get-Process StartMenu))
 $skins = (Get-ChildItem "$env:ProgramFiles\Open-Shell\Skins" -Filter *.skin7).BaseName
 Say ("  Skins Open-Shell : " + ($skins -join ', '))
+Check 'Skin Win10 Lite 11 installe et choisi' (($skins -contains 'Win10 Lite 11') -and ((Get-ItemProperty 'HKCU:\Software\OpenShell\StartMenu\Settings').SkinW7 -eq 'Win10 Lite 11'))
+$osk = Get-ItemProperty 'HKCU:\Software\OpenShell\StartMenu\Settings'
+Check 'Menu Demarrer centre (decalage calcule)' ($osk.HorizontalMenuOffset -gt 0) ("decalage {0} px, largeur menu {1} px" -f $osk.HorizontalMenuOffset, $osk.W10L_MenuWidth96)
+Check 'Bouton Demarrer centre epingle' (Test-Path "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Démarrer.lnk")
+Check 'Bouton Demarrer d origine masque (TaskbarX -hps=1)' ((Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run').TaskbarX -match '-hps=1')
+
+# --- Compatibilité des applications ---
+$nfx = Get-WindowsOptionalFeature -Online -FeatureName NetFx3
+Check '.NET Framework 3.5 active' ($nfx.State -eq 'Enabled') ([string]$nfx.State)
+$vc = @{ '2005' = 'msvcr80.dll'; '2008' = 'msvcr90.dll'; '2010' = 'msvcr100.dll'; '2012' = 'msvcr110.dll'; '2013' = 'msvcr120.dll'; '2015-2022' = 'vcruntime140.dll' }
+$sxs = Get-ChildItem "$env:SystemRoot\WinSxS" -Directory -Filter '*microsoft.vc*crt*' -ErrorAction SilentlyContinue
+foreach ($v in $vc.Keys | Sort-Object) {
+    $f = $vc[$v]
+    $ok = if ($v -in '2005', '2008') { [bool]($sxs | Where-Object { $_.Name -like ('*vc' + ('80', '90')[[int]($v -eq '2008')] + '.crt*') }) }
+          else { (Test-Path "$env:SystemRoot\System32\$f") -and (Test-Path "$env:SystemRoot\SysWOW64\$f") }
+    Check "Visual C++ $v (x86 + x64)" $ok
+}
+Check 'DirectX 9 (d3dx9_43, xinput1_3)' ((Test-Path "$env:SystemRoot\System32\d3dx9_43.dll") -and (Test-Path "$env:SystemRoot\SysWOW64\xinput1_3.dll"))
+Check 'Microsoft Store present' ($inst -contains 'Microsoft.WindowsStore')
+
+# --- Plus de stockage et de RAM ---
+Check 'Hibernation desactivee (pas de hiberfil.sys)' (-not (Test-Path "$env:SystemDrive\hiberfil.sys" -ErrorAction SilentlyContinue))
+$compact = (& compact.exe /CompactOS:query) -join ' '
+Check 'Systeme compresse (Compact OS)' (($compact -match 'compact') -and ($compact -notmatch 'n.est pas|is not')) ($compact.Substring(0, [Math]::Min(160, $compact.Length)))
+$rs = (& dism.exe /Online /Get-ReservedStorageState) -join ' '
+Check 'Stockage reserve desactive' ($rs -match 'd.sactiv|disabled') ($rs -replace '.*(Reserved|stockage)', '$1')
+Check 'Service SysMain desactive' ((Get-Service SysMain).StartType -eq 'Disabled')
 Check 'Fond d ecran Win10 Lite en place' ((Get-Item "$env:SystemRoot\Web\Wallpaper\Windows\img0.jpg").Length -lt 2MB)
 
 # Windhawk
