@@ -27,7 +27,7 @@ s = s.replace('<!--W10L:OOBE-EXTRA-->', '''<UserAccounts><LocalAccounts><LocalAc
       <AutoLogon><Username>Testeur</Username><Enabled>true</Enabled><LogonCount>5</LogonCount>
         <Password><Value>Test1234!</Value><PlainText>true</PlainText></Password></AutoLogon>''')
 s = s.replace('<!--W10L:FIRSTLOGON-EXTRA-->', '''<SynchronousCommand wcm:action="add"><Order>2</Order>
-          <CommandLine>cmd.exe /c for %d in (D E F G H I J K L) do @if exist %d:\\TestPhase.ps1 start "" powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Minimized -File %d:\\TestPhase.ps1 -Phase 1</CommandLine>
+          <CommandLine>cmd.exe /c for %d in (A B D E F G H I J K L) do @if exist %d:\\TestPhase.ps1 start "" powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Minimized -File %d:\\TestPhase.ps1 -Phase 1</CommandLine>
           <Description>Test VM phase 1</Description></SynchronousCommand>''')
 assert s.count('W10L:') == 0
 open(sys.argv[2], 'w', encoding='utf-8').write(s)
@@ -39,3 +39,5 @@ IMG="$WORK/out/testkit.img"; rm -f "$IMG"
 mkfs.fat -C -F 32 -n TESTKIT "$IMG" 65536 >/dev/null
 mcopy -i "$IMG" "$T"/* ::/
 mdir -i "$IMG" ::/
+# Variante disquette 1,44 Mo (lue par Windows Setup comme support amovible A:)
+FLP="$WORK/out/testkit.flp"; rm -f "$FLP"; mkfs.fat -C -n TESTKIT "$FLP" 1440 >/dev/null; mcopy -i "$FLP" "$T"/* ::/

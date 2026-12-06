@@ -18,17 +18,16 @@ start)
   ISO=$(realpath "$1"); KITIMG=$(realpath "$2"); D=$3; mkdir -p "$D"; D=$(realpath "$D")
   [[ -f "$D/disk.qcow2" ]] || qemu-img create -q -f qcow2 "$D/disk.qcow2" 48G
   cp --update=none /usr/share/OVMF/OVMF_VARS_4M.fd "$D/vars.fd"
-  qemu-system-x86_64 -name w10lite-test -machine q35 -accel tcg,thread=multi,tb-size=1024 \
-    -cpu max -smp 4 -m 4096 -rtc base=localtime \
+  qemu-system-x86_64 -name w10lite-test -machine pc -accel tcg,thread=multi,tb-size=1024 \
+    -cpu qemu64,+ssse3,+sse4.1,+sse4.2,+popcnt,+3dnowprefetch -smp 4 -m 4096 -rtc base=localtime \
     -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
     -drive if=pflash,format=raw,file="$D/vars.fd" \
     -drive file="$D/disk.qcow2",if=none,id=d0,format=qcow2,cache=unsafe,discard=unmap \
     -device ide-hd,drive=d0,bus=ide.0,bootindex=1 \
     -drive file="$ISO",if=none,id=cd0,media=cdrom,readonly=on \
     -device ide-cd,drive=cd0,bus=ide.1,bootindex=0 \
-    -device qemu-xhci,id=xhci -device usb-tablet \
-    -drive file="$KITIMG",if=none,id=usb0,format=raw \
-    -device usb-storage,drive=usb0,removable=on \
+    -usb -device usb-tablet \
+    -drive file="$KITIMG",if=floppy,index=0,format=raw \
     -nic none -vga std -display none \
     -monitor unix:"$D/mon.sock",server,nowait -serial file:"$D/serial.log" \
     -pidfile "$D/qemu.pid" -daemonize
