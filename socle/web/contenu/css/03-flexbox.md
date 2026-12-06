@@ -173,7 +173,7 @@ egal(style("header", "align-items"), "center", "header : centré verticalement")
 egal(style("nav", "display"), "flex", "nav en flex")
 egal(style("nav", "column-gap"), "12px", "nav : gap 12px")
 const h = $("header").getBoundingClientRect(), n = $("nav").getBoundingClientRect(), l = $(".logo").getBoundingClientRect()
-ok(Math.abs(n.right - (h.right - 14)) < 1, "le menu est collé à droite")
+ok(n.width < h.width / 2 && Math.abs(n.right - (h.right - 14)) < 1, "le menu est collé à droite")
 ok(Math.abs((l.top + l.bottom) / 2 - (h.top + h.bottom) / 2) < 2, "le logo est centré verticalement")
 --- solution
 header {

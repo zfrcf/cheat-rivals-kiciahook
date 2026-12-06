@@ -8,11 +8,27 @@
     "nomDoc": "documentation Python (fr)",
     "rechercheDoc": "https://docs.python.org/fr/3/search.html?q={q}",
     "references": [
-      { "titre": "Tutoriel officiel Python (en français)", "url": "https://docs.python.org/fr/3/tutorial/index.html" },
-      { "titre": "Bibliothèque standard (référence)", "url": "https://docs.python.org/fr/3/library/index.html" },
-      { "titre": "pathlib : manipuler fichiers et dossiers", "url": "https://docs.python.org/fr/3/library/pathlib.html" }
+      {
+        "titre": "Tutoriel officiel Python (en français)",
+        "url": "https://docs.python.org/fr/3/tutorial/index.html"
+      },
+      {
+        "titre": "Bibliothèque standard (référence)",
+        "url": "https://docs.python.org/fr/3/library/index.html"
+      },
+      {
+        "titre": "pathlib : manipuler fichiers et dossiers",
+        "url": "https://docs.python.org/fr/3/library/pathlib.html"
+      }
     ],
-    "aVenir": []
+    "aVenir": [
+      "Chaînes et formatage avancé",
+      "Exceptions et erreurs",
+      "Fichiers et pathlib (projet : trouver les doublons d'un dossier)",
+      "Classes et objets",
+      "Modules, pip et environnements virtuels",
+      "Projet : script d'administration Linux"
+    ]
   },
   {
     "id": "html",
@@ -23,11 +39,23 @@
     "nomDoc": "MDN (fr)",
     "rechercheDoc": "https://developer.mozilla.org/fr/search?q={q}",
     "references": [
-      { "titre": "MDN — Apprendre le HTML", "url": "https://developer.mozilla.org/fr/docs/Learn_web_development/Core/Structuring_content" },
-      { "titre": "MDN — Référence des éléments HTML", "url": "https://developer.mozilla.org/fr/docs/Web/HTML/Reference/Elements" },
-      { "titre": "Validateur officiel W3C", "url": "https://validator.w3.org/#validate_by_input" }
+      {
+        "titre": "MDN — Apprendre le HTML",
+        "url": "https://developer.mozilla.org/fr/docs/Learn_web_development/Core/Structuring_content"
+      },
+      {
+        "titre": "MDN — Référence des éléments HTML",
+        "url": "https://developer.mozilla.org/fr/docs/Web/HTML/Reference/Elements"
+      },
+      {
+        "titre": "Validateur officiel W3C",
+        "url": "https://validator.w3.org/#validate_by_input"
+      }
     ],
-    "aVenir": []
+    "aVenir": [
+      "Médias : audio, vidéo, SVG",
+      "Métadonnées, partage et référencement"
+    ]
   },
   {
     "id": "css",
@@ -38,11 +66,24 @@
     "nomDoc": "MDN (fr)",
     "rechercheDoc": "https://developer.mozilla.org/fr/search?q={q}",
     "references": [
-      { "titre": "MDN — Apprendre le CSS", "url": "https://developer.mozilla.org/fr/docs/Learn_web_development/Core/Styling_basics" },
-      { "titre": "MDN — Flexbox", "url": "https://developer.mozilla.org/fr/docs/Learn_web_development/Core/CSS_layout/Flexbox" },
-      { "titre": "MDN — Grid", "url": "https://developer.mozilla.org/fr/docs/Learn_web_development/Core/CSS_layout/Grids" }
+      {
+        "titre": "MDN — Apprendre le CSS",
+        "url": "https://developer.mozilla.org/fr/docs/Learn_web_development/Core/Styling_basics"
+      },
+      {
+        "titre": "MDN — Flexbox",
+        "url": "https://developer.mozilla.org/fr/docs/Learn_web_development/Core/CSS_layout/Flexbox"
+      },
+      {
+        "titre": "MDN — Grid",
+        "url": "https://developer.mozilla.org/fr/docs/Learn_web_development/Core/CSS_layout/Grids"
+      }
     ],
-    "aVenir": []
+    "aVenir": [
+      "Positionnement et z-index",
+      "Animations @keyframes",
+      "Projet : page d'accueil d'un serveur Minecraft"
+    ]
   },
   {
     "id": "javascript",
@@ -53,11 +94,24 @@
     "nomDoc": "MDN (fr)",
     "rechercheDoc": "https://developer.mozilla.org/fr/search?q={q}",
     "references": [
-      { "titre": "MDN — Guide JavaScript", "url": "https://developer.mozilla.org/fr/docs/Web/JavaScript/Guide" },
-      { "titre": "MDN — Référence JavaScript", "url": "https://developer.mozilla.org/fr/docs/Web/JavaScript/Reference" },
-      { "titre": "javascript.info (tutoriel moderne très complet)", "url": "https://fr.javascript.info/" }
+      {
+        "titre": "MDN — Guide JavaScript",
+        "url": "https://developer.mozilla.org/fr/docs/Web/JavaScript/Guide"
+      },
+      {
+        "titre": "MDN — Référence JavaScript",
+        "url": "https://developer.mozilla.org/fr/docs/Web/JavaScript/Reference"
+      },
+      {
+        "titre": "javascript.info (tutoriel moderne très complet)",
+        "url": "https://fr.javascript.info/"
+      }
     ],
-    "aVenir": []
+    "aVenir": [
+      "Modules et organisation du code",
+      "Stockage local et JSON",
+      "Projet : outil web complet"
+    ]
   },
   {
     "id": "java",
@@ -68,11 +122,26 @@
     "nomDoc": "API Java (Oracle)",
     "rechercheDoc": "https://docs.oracle.com/en/java/javase/21/docs/api/search.html?q={q}",
     "references": [
-      { "titre": "dev.java — tutoriels officiels", "url": "https://dev.java/learn/" },
-      { "titre": "API Java 21 (Oracle)", "url": "https://docs.oracle.com/en/java/javase/21/docs/api/index.html" },
-      { "titre": "Documentation Fabric (mods Minecraft)", "url": "https://docs.fabricmc.net/develop/" }
+      {
+        "titre": "dev.java — tutoriels officiels",
+        "url": "https://dev.java/learn/"
+      },
+      {
+        "titre": "API Java 21 (Oracle)",
+        "url": "https://docs.oracle.com/en/java/javase/21/docs/api/index.html"
+      },
+      {
+        "titre": "Documentation Fabric (mods Minecraft)",
+        "url": "https://docs.fabricmc.net/develop/"
+      }
     ],
-    "aVenir": []
+    "aVenir": [
+      "Collections avancées et génériques",
+      "Enums et records",
+      "Exceptions",
+      "Streams",
+      "Projet : premier mod Fabric pas à pas"
+    ]
   },
   {
     "id": "rust",
@@ -83,11 +152,27 @@
     "nomDoc": "bibliothèque standard Rust",
     "rechercheDoc": "https://doc.rust-lang.org/std/index.html?search={q}",
     "references": [
-      { "titre": "Le livre de Rust (traduction française)", "url": "https://jimskapt.github.io/rust-book-fr/" },
-      { "titre": "The Rust Book (officiel, anglais)", "url": "https://doc.rust-lang.org/book/" },
-      { "titre": "Rust by Example", "url": "https://doc.rust-lang.org/rust-by-example/" },
-      { "titre": "Index des erreurs du compilateur (E0382…)", "url": "https://doc.rust-lang.org/error_codes/error-index.html" }
+      {
+        "titre": "Le livre de Rust (traduction française)",
+        "url": "https://jimskapt.github.io/rust-book-fr/"
+      },
+      {
+        "titre": "The Rust Book (officiel, anglais)",
+        "url": "https://doc.rust-lang.org/book/"
+      },
+      {
+        "titre": "Rust by Example",
+        "url": "https://doc.rust-lang.org/rust-by-example/"
+      },
+      {
+        "titre": "Index des erreurs du compilateur (E0382…)",
+        "url": "https://doc.rust-lang.org/error_codes/error-index.html"
+      }
     ],
-    "aVenir": []
+    "aVenir": [
+      "Vec, HashMap et itérateurs",
+      "Traits et génériques",
+      "Projet : un chunk de voxels"
+    ]
   }
 ]

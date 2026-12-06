@@ -30,11 +30,20 @@ cd socle/android && ./gradlew :app:assembleRelease     # SDK : /opt/android-sdk 
 
 ## État
 
-- [x] Moteur complet, APK compilé localement (6,2 Mo).
-- [x] Python 1, Java 1.
-- [ ] Contenu v1 : Python 1-6, HTML 1-4, CSS 1-5, JavaScript 1-6, Java 1-6, Rust 1-6.
-- [ ] Contenu v1.1 : Python 7-12 (chaînes, exceptions, fichiers/pathlib + projet doublons, classes, modules,
-      projet), Java 7-11 (collections, records/enums, exceptions, lambdas/streams, vers Fabric),
-      Rust 7-9 (Vec/HashMap/itérateurs, traits, projet chunk de voxels), JS 7-8 (modules, projet).
+- [x] Moteur complet, APK compilé localement.
+- [x] Contenu v1 : 33 chapitres, 110 exercices vérifiés, 200 questions de quiz, 202 cartes de révision.
+      Python 1-6, HTML 1-4, CSS 1-5, JavaScript 1-6, Java 1-6 (lien Fabric au ch. 6), Rust 1-6.
+- [x] Panneau « HTML/CSS de la page (fixe) » dans les exercices CSS/JS ; l'aperçu s'affiche pendant la
+      vérification (une iframe masquée n'a pas de mise en page).
+- [ ] Release v1.0 via GitHub Actions (`[publier v1.0]`).
+- [ ] Contenu v1.1 (listé dans `aVenir` de `contenu/langages.json`, affiché dans l'appli) : Python 7-12,
+      HTML 5-6, CSS 6-8, JavaScript 7-9, Java 7-11 (dont projet premier mod Fabric), Rust 7-9.
 - [ ] Jamais testé sur le vrai téléphone (WebView du P30 : version inconnue ; Pyodide 0.27 demande WebAssembly
       avec exceptions natives, Chrome 95+ ; sinon secours en ligne automatique).
+
+## Pièges connus (contenu)
+
+- Tests DOM : `minlength` n'est pas vérifié sur une valeur posée par script (seulement après saisie réelle).
+- Tests de mise en page : utiliser `largeur(px)` et `doc.documentElement.clientWidth`, jamais une largeur en dur.
+- Java : `egal` compare avec `Objects.equals` → mêmes types (Integer/Long/Double) ; tableaux : `Arrays.equals`.
+- Rust : pas de `fn main` dans le code de l'élève pour les exercices à tests.
