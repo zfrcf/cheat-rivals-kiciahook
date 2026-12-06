@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CastLibre</title>
+<style>
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #05070d; color: #f2f4f8;
+    font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; cursor: none; }
+  .layer { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: none; }
+  .on { display: block; }
+  #idle { background: radial-gradient(circle at 30% 20%, #1b2a4e 0%, #05070d 60%); }
+  #idle .box { position: absolute; left: 8%; top: 22%; right: 8%; }
+  #logo { font-size: 64px; font-weight: 700; letter-spacing: 1px; }
+  #logo span { color: #5aa9ff; }
+  #ready { font-size: 30px; margin-top: 18px; color: #c9d3e6; }
+  #hint { font-size: 22px; margin-top: 36px; color: #8a97b2; line-height: 1.5; max-width: 1100px; }
+  #activateHint { font-size: 22px; margin-top: 28px; color: #5aa9ff; }
+  #clock { position: absolute; right: 6%; bottom: 8%; font-size: 72px; font-weight: 300; color: #dfe6f5; }
+  #image { background: #000 center center no-repeat; background-size: contain; }
+  video, iframe, #mirrorImg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border: 0; background: #000; }
+  #mirrorImg { object-fit: contain; }
+  #audioCard { position: absolute; left: 10%; right: 10%; top: 35%; text-align: center; font-size: 40px; }
+  #audioCard .note { font-size: 120px; color: #5aa9ff; }
+  #banner { position: absolute; left: 0; right: 0; bottom: 0; padding: 18px 32px; background: rgba(0,0,0,.72); font-size: 24px; display: none; }
+  #toast { position: absolute; left: 50%; top: 6%; transform: translateX(-50%); -webkit-transform: translateX(-50%);
+    background: rgba(20,28,48,.92); padding: 14px 28px; border-radius: 14px; font-size: 26px; display: none; }
+  #gate { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: rgba(3,5,10,.86); display: none; z-index: 10; }
+  #gate .box { position: absolute; left: 0; right: 0; top: 38%; text-align: center; }
+  #gate button { font-size: 34px; padding: 22px 48px; border-radius: 16px; border: 3px solid #5aa9ff; background: #12203d; color: #fff; }
+  #gate button:focus { background: #2a5bd7; outline: none; }
+  #gate p { font-size: 24px; color: #a9b6cf; margin-top: 26px; }
+  #bar { position: absolute; left: 0; bottom: 0; height: 6px; background: #5aa9ff; width: 0; }
+</style>
+</head>
+<body>
+<div id="idle" class="layer on">
+  <div class="box">
+    <div id="logo">Cast<span>Libre</span></div>
+    <div id="ready">Prêt à recevoir</div>
+    <div id="hint">Sur le téléphone, ouvre CastLibre et choisis la TV « Navigateur de la TV ».<br>
+      Laisse cette page ouverte : photos, vidéos, YouTube, sites web et recopie d'écran s'afficheront ici.</div>
+    <div id="activateHint">&#9654; Appuie une fois sur <b>OK</b> de la télécommande pour autoriser le son.</div>
+  </div>
+  <div id="clock"></div>
+</div>
+<div id="image" class="layer"></div>
+<div id="videoLayer" class="layer"></div>
+<div id="audioLayer" class="layer"><div id="audioCard"><div class="note">&#9835;</div><div id="audioTitle"></div></div></div>
+<div id="frameLayer" class="layer"></div>
+<div id="mirrorLayer" class="layer"><img id="mirrorImg" alt=""></div>
+<div id="bar"></div>
+<div id="banner"></div>
+<div id="toast"></div>
+<div id="gate"><div class="box">
+  <button id="gateBtn">&#9654;&nbsp; Appuie sur OK</button>
+  <p id="gateText">pour autoriser la lecture avec le son sur cette TV</p>
+</div></div>
+
+<script>
+(function () {
+  "use strict";
+  var cid = (function () {
+    try { var k = localStorage.getItem("castlibre-cid"); if (k) return k; } catch (e) {}
+    var id = "tv" + Math.random().toString(36).slice(2, 10);
+    try { localStorage.setItem("castlibre-cid", id); } catch (e) {}
+    return id;
+  })();
+  var seq = -1, failures = 0, activated = false, scene = { type: "idle" }, media = null, pendingPlay = false;
+  var mirrorTimer = null, mirrorCheck = null, statusTimer = null, toastTimer = null;
+
+  function $(id) { return document.getElementById(id); }
+  function show(id) {
+    var layers = ["idle", "image", "videoLayer", "audioLayer", "frameLayer", "mirrorLayer"];
+    for (var i = 0; i < layers.length; i++) $(layers[i]).className = "layer" + (layers[i] === id ? " on" : "");
+  }
+  function toast(text, ms) {
+    var t = $("toast"); t.innerHTML = text; t.style.display = "block";
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.style.display = "none"; }, ms || 2500);
+  }
+  function banner(text) { var b = $("banner"); if (text) { b.innerHTML = text; b.style.display = "block"; } else { b.style.display = "none"; } }
+  function esc(s) { return String(s || "").replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+
+  function clock() {
+    var d = new Date(), h = d.getHours(), m = d.getMinutes();
+    $("clock").innerHTML = (h < 10 ? "0" : "") + h + ":" + (m < 10 ? "0" : "") + m;
+  }
+  setInterval(clock, 5000); clock();
+
+  // ---------- Activation (les navigateurs exigent un appui avant de jouer du son) ----------
+  function gate(on, text) {
+    $("gate").style.display = on ? "block" : "none";
+    if (text) $("gateText").innerHTML = text;
+    if (on) { try { $("gateBtn").focus(); } catch (e) {} }
+  }
+  function activate() {
+    activated = true; gate(false);
+    $("activateHint").style.display = "none";
+    var el = document.documentElement;
+    try { var f = el.requestFullscreen || el.webkitRequestFullscreen || el.mozRequestFullScreen; if (f) f.call(el); } catch (e) {}
+    if (pendingPlay && media) { pendingPlay = false; tryPlay(); }
+  }
+  $("gateBtn").onclick = activate;
+
+  // ---------- Statut renvoyé au téléphone ----------
+  function post(url, obj) {
+    try {
+      var x = new XMLHttpRequest();
+      x.open("POST", url, true);
+      x.setRequestHeader("Content-Type", "application/json");
+      x.send(JSON.stringify(obj));
+    } catch (e) {}
+  }
+  function report(extra) {
+    var s = { cid: cid, scene: scene.type, state: "idle", position: 0, duration: 0, volume: 1 };
+    if (media) {
+      s.position = media.currentTime || 0;
+      s.duration = isFinite(media.duration) ? media.duration : 0;
+      s.volume = media.muted ? 0 : media.volume;
+      s.state = media.error ? "error" : media.ended ? "ended" : media.paused ? (pendingPlay ? "loading" : "paused") : (media.readyState < 3 ? "loading" : "playing");
+      if (media.error) s.message = "Le navigateur de la TV ne sait pas lire ce format";
+    } else if (scene.type === "image" || scene.type === "youtube" || scene.type === "web" || scene.type === "mirror") {
+      s.state = "showing";
+    }
+    if (extra) for (var k in extra) s[k] = extra[k];
+    var bar = $("bar");
+    bar.style.width = s.duration > 0 ? (100 * s.position / s.duration) + "%" : "0";
+    post("/api/status", s);
+  }
+  statusTimer = setInterval(function () { report(); }, 1000);
+
+  // ---------- Scènes ----------
+  function clearMedia() {
+    if (media) { try { media.pause(); media.removeAttribute("src"); media.load(); } catch (e) {} }
+    media = null; pendingPlay = false;
+    $("videoLayer").innerHTML = "";
+    $("frameLayer").innerHTML = "";
+    if (mirrorTimer) { clearInterval(mirrorTimer); mirrorTimer = null; }
+    if (mirrorCheck) { clearTimeout(mirrorCheck); mirrorCheck = null; }
+    $("mirrorImg").removeAttribute("src");
+    banner(null); gate(false);
+    $("bar").style.width = "0";
+  }
+
+  function tryPlay() {
+    if (!media) return;
+    var p;
+    try { p = media.play(); } catch (e) { p = null; }
+    if (p && p.then) {
+      p.then(function () { pendingPlay = false; gate(false); }, function (err) {
+        if (err && err.name === "NotAllowedError") { pendingPlay = true; gate(true, "pour lancer la lecture sur cette TV"); }
+      });
+    }
+  }
+
+  function playMedia(s, isAudio) {
+    var el = document.createElement(isAudio ? "audio" : "video");
+    el.setAttribute("autoplay", "autoplay");
+    el.setAttribute("playsinline", "playsinline");
+    el.setAttribute("preload", "auto");
+    el.src = s.url;
+    el.onerror = function () { toast("Format non lu par le navigateur de cette TV.<br>Essaie la recopie d'écran ou le mode DLNA/Chromecast.", 6000); report(); };
+    el.onended = function () { report(); };
+    var started = false;
+    el.onloadedmetadata = function () {
+      if (!started && s.start > 1) { try { el.currentTime = s.start; } catch (e) {} }
+      started = true;
+    };
+    media = el;
+    if (isAudio) {
+      $("audioTitle").innerHTML = esc(s.title || "Musique");
+      $("videoLayer").appendChild(el);
+      show("audioLayer");
+    } else {
+      $("videoLayer").appendChild(el);
+      show("videoLayer");
+    }
+    tryPlay();
+  }
+
+  function startMirror() {
+    show("mirrorLayer");
+    var img = $("mirrorImg");
+    img.onerror = null;
+    img.src = "/mirror.mjpeg?t=" + Date.now();
+    // Navigateurs sans MJPEG : on bascule sur des images successives.
+    mirrorCheck = setTimeout(function () {
+      if (!img.naturalWidth) {
+        var busy = false;
+        mirrorTimer = setInterval(function () {
+          if (busy) return; busy = true;
+          var n = new Image();
+          n.onload = function () { img.src = n.src; busy = false; };
+          n.onerror = function () { busy = false; };
+          n.src = "/mirror.jpg?t=" + Date.now();
+        }, 120);
+      }
+    }, 4000);
+  }
+
+  function apply(s) {
+    if (s.type === "control") return control(s);
+    scene = s;
+    clearMedia();
+    switch (s.type) {
+      case "image":
+        $("image").style.backgroundImage = "url('" + s.url + "')";
+        show("image");
+        break;
+      case "video": playMedia(s, false); break;
+      case "audio": playMedia(s, true); break;
+      case "youtube":
+        var src = "https://www.youtube.com/embed/" + encodeURIComponent(s.id) + "?autoplay=1&rel=0&playsinline=1&fs=1" + (s.list ? "&list=" + encodeURIComponent(s.list) : "");
+        $("frameLayer").innerHTML = '<iframe src="' + src + '" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>';
+        show("frameLayer");
+        break;
+      case "web":
+        $("frameLayer").innerHTML = '<iframe src="' + esc(s.url) + '" allow="autoplay; fullscreen" allowfullscreen></iframe>';
+        show("frameLayer");
+        banner("Page blanche ? Appuie sur <b>OK</b> pour l'ouvrir en plein écran (touche <b>Retour</b> pour revenir à CastLibre).");
+        setTimeout(function () { if (scene === s) banner(null); }, 9000);
+        break;
+      case "navigate":
+        location.href = s.url;
+        break;
+      case "mirror": startMirror(); break;
+      default:
+        $("image").style.backgroundImage = "none";
+        show("idle");
+    }
+    report();
+  }
+
+  function control(c) {
+    if (!media) return;
+    try {
+      if (c.action === "play") tryPlay();
+      else if (c.action === "pause") media.pause();
+      else if (c.action === "seek") media.currentTime = c.value;
+      else if (c.action === "volume") { media.muted = false; media.volume = Math.max(0, Math.min(1, c.value)); toast("Volume " + Math.round(c.value * 100) + " %", 1200); }
+    } catch (e) {}
+    report();
+  }
+
+  // ---------- Télécommande ----------
+  document.addEventListener("keydown", function (e) {
+    var k = e.keyCode;
+    if (!activated || $("gate").style.display === "block") { activate(); e.preventDefault(); return; }
+    if (k === 13 || k === 179 || k === 415 || k === 19 || k === 10252) {
+      if (media) { if (media.paused) tryPlay(); else media.pause(); report(); }
+      else if (scene.type === "web" && scene.url) { location.href = scene.url; }
+    } else if (media && (k === 39 || k === 417)) { media.currentTime = (media.currentTime || 0) + 10; }
+    else if (media && (k === 37 || k === 412)) { media.currentTime = Math.max(0, (media.currentTime || 0) - 10); }
+    else if (k === 413 && media) { media.pause(); }
+  }, false);
+  document.addEventListener("click", function () { if (!activated) activate(); }, false);
+
+  // ---------- Écoute du téléphone (long-polling) ----------
+  function poll() {
+    var x = new XMLHttpRequest();
+    var done = false;
+    x.open("GET", "/api/poll?cid=" + cid + "&since=" + seq + "&t=" + Date.now(), true);
+    x.timeout = 30000;
+    x.onreadystatechange = function () {
+      if (x.readyState !== 4 || done) return;
+      done = true;
+      if (x.status === 200) {
+        failures = 0; $("ready").innerHTML = "Prêt à recevoir";
+        var r = null;
+        try { r = JSON.parse(x.responseText); } catch (e) {}
+        if (r) {
+          seq = r.seq;
+          for (var i = 0; i < r.events.length; i++) { try { apply(r.events[i]); } catch (e) {} }
+        }
+        setTimeout(poll, 50);
+      } else {
+        failures++;
+        if (failures > 2) $("ready").innerHTML = "Téléphone introuvable… (CastLibre est-il ouvert ?)";
+        setTimeout(poll, Math.min(5000, 800 * failures));
+      }
+    };
+    x.ontimeout = function () { if (!done) { done = true; setTimeout(poll, 200); } };
+    try { x.send(null); } catch (e) { setTimeout(poll, 3000); }
+  }
+  poll();
+})();
+</script>
+</body>
+</html>
