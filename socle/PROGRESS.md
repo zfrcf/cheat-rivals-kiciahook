@@ -35,7 +35,7 @@ cd socle/android && ./gradlew :app:assembleRelease     # SDK : /opt/android-sdk 
       Python 1-6, HTML 1-4, CSS 1-5, JavaScript 1-6, Java 1-6 (lien Fabric au ch. 6), Rust 1-6.
 - [x] Panneau « HTML/CSS de la page (fixe) » dans les exercices CSS/JS ; l'aperçu s'affiche pendant la
       vérification (une iframe masquée n'a pas de mise en page).
-- [ ] Release v1.0 via GitHub Actions (`[publier v1.0]`).
+- [x] Release v1.0 publiée le 06/12/2026 : socle-v1.0, Socle.apk (6,4 Mo).
 - [ ] Contenu v1.1 (listé dans `aVenir` de `contenu/langages.json`, affiché dans l'appli) : Python 7-12,
       HTML 5-6, CSS 6-8, JavaScript 7-9, Java 7-11 (dont projet premier mod Fabric), Rust 7-9.
 - [ ] Jamais testé sur le vrai téléphone (WebView du P30 : version inconnue ; Pyodide 0.27 demande WebAssembly
