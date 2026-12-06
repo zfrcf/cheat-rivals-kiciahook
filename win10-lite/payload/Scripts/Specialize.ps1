@@ -35,6 +35,16 @@ foreach ($f in 'MicrosoftWindowsPowerShellV2Root', 'MicrosoftWindowsPowerShellV2
 # 4) Registre machine
 & reg.exe import "$dir\machine.reg" 2>&1 | Write-Output
 
+# 4b) Thème appliqué à chaque nouveau compte : sombre (Windows applique sinon « light.theme »
+#     à la première ouverture de session, ce qui écrase le mode sombre du profil par défaut)
+$theme = "$env:SystemRoot\Resources\Themes\win10lite.theme"
+if (Test-Path $theme) {
+    $k = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Themes'
+    Set-ItemProperty -Path $k -Name 'InstallTheme' -Value $theme
+    Set-ItemProperty -Path $k -Name 'InstallThemeLight' -Value $theme
+    Write-Output "Theme par defaut : $theme"
+}
+
 # 5) Registre du profil par défaut (hérité par chaque nouveau compte)
 & reg.exe load 'HKU\W10L_DEFAULT' 'C:\Users\Default\NTUSER.DAT' 2>&1 | Write-Output
 & reg.exe import "$dir\defaultuser.reg" 2>&1 | Write-Output

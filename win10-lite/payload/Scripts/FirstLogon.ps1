@@ -5,10 +5,11 @@ $ErrorActionPreference = 'Continue'
 $dir = 'C:\Windows\Setup\Scripts'
 Start-Transcript -Path "$dir\FirstLogon.log" -Append | Out-Null
 
-# --- Windhawk : installation silencieuse (aucune exclusion Defender ajoutée par défaut) ---
+# --- Windhawk : installeur hors ligne officiel (compilateur de mods inclus, aucune connexion requise) ---
+# Aucune exclusion Defender ajoutée par défaut.
 if (-not (Test-Path "$env:ProgramFiles\Windhawk\windhawk.exe")) {
     Write-Output 'Installation de Windhawk...'
-    $pr = Start-Process -FilePath "$dir\Apps\windhawk_setup.exe" -ArgumentList '/S' -PassThru
+    $pr = Start-Process -FilePath "$dir\Apps\windhawk_setup_offline.exe" -ArgumentList '/S' -PassThru
     if (-not $pr.WaitForExit(900000)) { Write-Output 'Windhawk : installeur trop long, on continue' }
 }
 Write-Output ("Windhawk present : " + (Test-Path "$env:ProgramFiles\Windhawk\windhawk.exe"))

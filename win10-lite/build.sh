@@ -47,7 +47,7 @@ cp "$KIT"/config/*.txt "$PAY/Scripts/"
 for r in machine defaultuser; do   # reg.exe exige de l'UTF-16 LE avec BOM et des fins de ligne CRLF
   { printf '\xFF\xFE'; sed 's/$/\r/' "$KIT/payload/Scripts/$r.reg" | iconv -f UTF-8 -t UTF-16LE; } > "$PAY/Scripts/$r.reg"
 done
-cp "$DL/windhawk_setup.exe" "$DL/OpenShellSetup.exe" "$DL/TaskbarX_x64.zip" "$PAY/Scripts/Apps/"
+cp "$DL/windhawk_setup_offline.exe" "$DL/OpenShellSetup.exe" "$DL/TaskbarX_x64.zip" "$PAY/Scripts/Apps/"
 # Fond d'écran : une variante par fichier d'origine (mêmes noms/tailles que Windows)
 mapfile -t WALLS < <(wimlib-imagex dir "$ESD" 9 --path=/Windows/Web/4K/Wallpaper/Windows | grep -oE 'img0_[0-9]+x[0-9]+\.jpg$')
 specs=(img0.jpg=1920x1200 img100.jpg=1920x1080)
@@ -61,6 +61,7 @@ UPD="$TMP/update.txt"
   echo "add '$PAY/wall/img0.jpg' '/Windows/Web/Wallpaper/Windows/img0.jpg'"
   echo "add '$PAY/wall/img100.jpg' '/Windows/Web/Screen/img100.jpg'"
   for w in "${WALLS[@]}"; do echo "add '$PAY/wall/$w' '/Windows/Web/4K/Wallpaper/Windows/$w'"; done
+  echo "add '$KIT/payload/Themes/win10lite.theme' '/Windows/Resources/Themes/win10lite.theme'"
   echo "delete --force '/Windows/SysWOW64/OneDriveSetup.exe'"
 } > "$UPD"
 
@@ -91,7 +92,8 @@ sed 's/$/\r/' "$KIT/LISEZMOI-ISO.txt" > "$ISO/LISEZMOI.txt"
 log "7/7 Création de l'ISO (UEFI + BIOS, UDF)"
 genisoimage -quiet -b boot/etfsboot.com -no-emul-boot -boot-load-size 8 -boot-info-table \
   -eltorito-alt-boot -e efi/microsoft/boot/efisys.bin -no-emul-boot \
-  -udf -iso-level 3 -allow-limited-size -hide '*' -V "$LABEL" -o "$OUT/$ISO_NAME" "$ISO"
+  -udf -iso-level 3 -allow-limited-size -hide '*' -V "$LABEL" -o "$OUT/$ISO_NAME.tmp" "$ISO"
+mv -f "$OUT/$ISO_NAME.tmp" "$OUT/$ISO_NAME"   # remplacement atomique (une VM peut lire l'ancienne)
 ( cd "$OUT" && sha256sum "$ISO_NAME" > "$ISO_NAME.sha256" )
 
 # Kit de test (clé USB virtuelle) : fichier de réponses 100 % automatique + mod-témoin Windhawk
