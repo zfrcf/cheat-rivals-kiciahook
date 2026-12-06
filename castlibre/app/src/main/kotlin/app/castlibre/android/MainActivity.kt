@@ -1,17 +1,23 @@
 package app.castlibre.android
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.Application
+import android.content.ComponentName
 import android.content.Intent
+import android.graphics.Color
 import android.content.pm.PackageManager
 import android.media.projection.MediaProjectionManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.provider.Settings
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
@@ -29,6 +35,17 @@ class CastLibreApp : Application(), ImageLoaderFactory {
         .components { add(VideoFrameDecoder.Factory()) }
         .crossfade(true)
         .build()
+}
+
+/** Particularités des téléphones Honor (MagicOS) et Huawei (EMUI / HarmonyOS). */
+object Phone {
+    private val maker = (Build.MANUFACTURER ?: "").lowercase()
+    private val brand = (Build.BRAND ?: "").lowercase()
+    val isHonor: Boolean get() = "honor" in maker || "honor" in brand
+    val isHuawei: Boolean get() = !isHonor && ("huawei" in maker || "huawei" in brand)
+    /** Ces surcouches ferment les applis en arrière-plan sauf réglage manuel. */
+    val hasAggressiveBattery: Boolean get() = isHonor || isHuawei ||
+        listOf("xiaomi", "redmi", "poco", "oppo", "realme", "oneplus", "vivo", "samsung").any { it in maker || it in brand }
 }
 
 class MainActivity : ComponentActivity() {
@@ -54,6 +71,11 @@ class MainActivity : ComponentActivity() {
     private val notifPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Android 15 impose l'affichage bord à bord : barres système transparentes, l'interface gère les marges.
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+        )
         super.onCreate(savedInstanceState)
         engine = CastEngine.get(this)
         setContent { CastLibreTheme { AppUi(engine, this) } }
@@ -71,8 +93,57 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        ui.batteryOk = batteryUnrestricted()
+        ui.launchTipDone = getSharedPreferences("castlibre", MODE_PRIVATE).getBoolean("launch_tip_done", false)
         // Retour dans l'appli : on relance une recherche si la liste est vide.
         if (engine.devices.value.isEmpty()) engine.scan()
+    }
+
+    // ------------------------------------------------------------------ Batterie (MagicOS, EMUI…)
+
+    fun batteryUnrestricted(): Boolean {
+        val pm = getSystemService(POWER_SERVICE) as PowerManager
+        return pm.isIgnoringBatteryOptimizations(packageName)
+    }
+
+    /** Demande « Batterie : sans restriction », sinon ouvre la liste des optimisations. */
+    @SuppressLint("BatteryLife")
+    fun requestBatteryUnrestricted() {
+        launchFirst(
+            Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")),
+            Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
+            appDetails(),
+        )
+    }
+
+    /** Honor / Huawei : « Lancement des applications » (sinon la fiche de l'appli). */
+    fun openAppLaunchSettings() {
+        getSharedPreferences("castlibre", MODE_PRIVATE).edit().putBoolean("launch_tip_done", true).apply()
+        ui.launchTipDone = true
+        val ok = launchFirst(
+            Intent().setComponent(ComponentName("com.hihonor.systemmanager", "com.hihonor.systemmanager.startupmgr.ui.StartupNormalAppListActivity")),
+            Intent().setComponent(ComponentName("com.huawei.systemmanager", "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity")),
+            Intent().setComponent(ComponentName("com.huawei.systemmanager", "com.huawei.systemmanager.appcontrol.activity.StartupAppControlActivity")),
+        )
+        if (ok) engine.say("CastLibre › désactive « Gérer automatiquement » › laisse les 3 options activées")
+        else {
+            launchFirst(appDetails())
+            engine.say("Batterie › Lancement des applications › CastLibre › Gérer manuellement")
+        }
+    }
+
+    fun dismissLaunchTip() {
+        getSharedPreferences("castlibre", MODE_PRIVATE).edit().putBoolean("launch_tip_done", true).apply()
+        ui.launchTipDone = true
+    }
+
+    private fun appDetails() = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+
+    private fun launchFirst(vararg intents: Intent): Boolean {
+        for (i in intents) {
+            try { startActivity(i); return true } catch (_: Exception) { }
+        }
+        return false
     }
 
     @Suppress("DEPRECATION")
@@ -106,15 +177,17 @@ class MainActivity : ComponentActivity() {
     }
 
     /** Les touches volume règlent le son de la TV pendant une diffusion. */
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (event.keyCode == KeyEvent.KEYCODE_VOLUME_UP || event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) {
-            if (engine.nowPlaying.value != null && engine.nowPlaying.value?.kind != NowKind.YOUTUBE) {
-                if (event.action == KeyEvent.ACTION_DOWN) engine.volumeStep(event.keyCode == KeyEvent.KEYCODE_VOLUME_UP)
-                return true
-            }
-        }
-        return super.dispatchKeyEvent(event)
+    private fun tvVolumeKey(keyCode: Int): Boolean =
+        (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) &&
+            engine.nowPlaying.value.let { it != null && it.kind != NowKind.YOUTUBE && it.kind != NowKind.MIRROR }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (tvVolumeKey(keyCode)) { engine.volumeStep(keyCode == KeyEvent.KEYCODE_VOLUME_UP); return true }
+        return super.onKeyDown(keyCode, event)
     }
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean =
+        if (tvVolumeKey(keyCode)) true else super.onKeyUp(keyCode, event)
 
     fun requestMirror() {
         val mpm = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
@@ -123,16 +196,23 @@ class MainActivity : ComponentActivity() {
 
     /** Projection intégrée d'Android (Miracast / Smart View / Chromecast), avec le son. */
     fun openNativeCast() {
-        val tries = listOf(
+        if (Phone.isHonor || Phone.isHuawei) {
+            // MagicOS / EMUI : la « Projection » se lance depuis le Centre de contrôle, pas depuis les réglages Android.
+            val ok = launchFirst(
+                Intent().setClassName("com.hihonor.android.airsharing", "com.hihonor.android.airsharing.client.SettingsActivity"),
+                Intent().setClassName("com.huawei.android.airsharing", "com.huawei.android.airsharing.client.SettingsActivity"),
+                Intent(Settings.ACTION_CAST_SETTINGS),
+            )
+            engine.say(if (ok) "Si ta TV n'apparaît pas : glisse depuis le haut à droite › Centre de contrôle › « Projection »"
+                else "Glisse depuis le haut à droite › Centre de contrôle › « Projection »")
+            return
+        }
+        val ok = launchFirst(
             Intent(Settings.ACTION_CAST_SETTINGS),
             Intent("android.settings.WIFI_DISPLAY_SETTINGS"),
-            Intent().setClassName("com.huawei.android.airsharing", "com.huawei.android.airsharing.client.SettingsActivity"),
             Intent(Settings.ACTION_WIRELESS_SETTINGS),
         )
-        for (i in tries) {
-            try { startActivity(i); return } catch (_: Exception) { }
-        }
-        engine.say("Projection intégrée introuvable : cherche « Smart View », « Projection » ou « Caster » dans les réglages rapides")
+        if (!ok) engine.say("Projection intégrée introuvable : cherche « Smart View », « Projection » ou « Caster » dans les réglages rapides")
     }
 
     fun openYouTubeApp() {

@@ -28,6 +28,9 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -48,6 +51,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.BatteryAlert
 import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.CastConnected
 import androidx.compose.material.icons.filled.CheckCircle
@@ -84,6 +89,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -143,6 +149,9 @@ class UiState {
     var showPicker by mutableStateOf(false)
     var showYouTube by mutableStateOf(false)
     var internetUrl by mutableStateOf<String?>(null)
+    /** « Batterie : sans restriction » accordé (sinon MagicOS/EMUI coupent la diffusion écran éteint). */
+    var batteryOk by mutableStateOf(true)
+    var launchTipDone by mutableStateOf(true)
     fun openInternet(url: String?) { internetUrl = url; screen = Screen.INTERNET }
 }
 
@@ -215,7 +224,7 @@ fun AppUi(engine: CastEngine, activity: MainActivity) {
         bottomBar = { NowPlayingBar(engine, ui) },
         snackbarHost = { SnackbarHost(snack) },
     ) { pad ->
-        Box(Modifier.padding(pad).fillMaxSize()) {
+        Box(Modifier.padding(pad).consumeWindowInsets(pad).fillMaxSize()) {
             when (ui.screen) {
                 Screen.HOME -> HomeScreen(engine, activity, ui)
                 Screen.INTERNET -> InternetScreen(engine, activity, ui)
@@ -272,6 +281,10 @@ private fun HomeScreen(engine: CastEngine, activity: MainActivity, ui: UiState) 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
         TargetCard(engine, target) { ui.showPicker = true }
         Spacer(Modifier.height(16.dp))
+        if (!ui.batteryOk || (Phone.isHonor || Phone.isHuawei) && !ui.launchTipDone) {
+            BackgroundCard(activity, ui)
+            Spacer(Modifier.height(16.dp))
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Tile(Icons.Filled.Photo, "Photos", "Une ou un diaporama", Color(0xFF3D7BFF), Modifier.weight(1f)) {
                 engine.withTarget { photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
@@ -308,6 +321,39 @@ private fun HomeScreen(engine: CastEngine, activity: MainActivity, ui: UiState) 
         Text("Astuce : dans YouTube, la Galerie, Chrome ou Fichiers, touche « Partager » puis « Caster sur la TV ». " +
             "Les touches volume du téléphone règlent le son de la TV.",
             color = Muted, fontSize = 13.sp, modifier = Modifier.padding(bottom = 24.dp))
+    }
+}
+
+/** MagicOS (Honor), EMUI… coupent les applis en arrière-plan : la vidéo s'arrêterait écran éteint. */
+@Composable
+private fun BackgroundCard(activity: MainActivity, ui: UiState) {
+    val honor = Phone.isHonor || Phone.isHuawei
+    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF2A2140)), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.BatteryAlert, null, tint = Color(0xFFFFB547))
+                Spacer(Modifier.width(8.dp))
+                Text("Pour que la diffusion continue écran éteint", fontWeight = FontWeight.SemiBold)
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                if (honor) "${if (Phone.isHonor) "MagicOS" else "EMUI"} ferme les applis en arrière-plan. Autorise CastLibre une fois pour toutes :"
+                else "Android peut mettre CastLibre en veille pendant une diffusion. Autorise-le une fois :",
+                color = Color(0xFFC9C2DD), fontSize = 13.sp,
+            )
+            Spacer(Modifier.height(10.dp))
+            if (!ui.batteryOk) Button(onClick = { activity.requestBatteryUnrestricted() }, modifier = Modifier.fillMaxWidth()) {
+                Text("1. Batterie : sans restriction")
+            }
+            if (honor && !ui.launchTipDone) {
+                OutlinedButton(onClick = { activity.openAppLaunchSettings() }, modifier = Modifier.fillMaxWidth()) {
+                    Text("${if (ui.batteryOk) "" else "2. "}Lancement des applis : manuel")
+                }
+                Text("Dans la liste : CastLibre › désactive « Gérer automatiquement » › laisse « Lancement auto », « Lancement secondaire » et « Exécution en arrière-plan » activés.",
+                    color = Color(0xFFC9C2DD), fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 6.dp))
+                TextButton(onClick = { activity.dismissLaunchTip() }) { Text("C'est fait / plus tard") }
+            }
+        }
     }
 }
 
@@ -390,7 +436,11 @@ private fun DevicePicker(engine: CastEngine, onDismiss: () -> Unit) {
     val address by engine.address.collectAsState()
     val client by engine.receiverClient.collectAsState()
     var showHelp by remember { mutableStateOf(false) }
+    var manualIp by remember { mutableStateOf("") }
+    var waitingIp by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { engine.scan() }
+    // TV ajoutée par IP et choisie : on referme la liste.
+    LaunchedEffect(target) { if (waitingIp != null && (target as? Target.Tv)?.device?.host == waitingIp) onDismiss() }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Color(0xFF111726)) {
         LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 32.dp)) {
@@ -427,9 +477,26 @@ private fun DevicePicker(engine: CastEngine, onDismiss: () -> Unit) {
                     }
                 }
                 Spacer(Modifier.height(12.dp))
+                Text("Ajouter une TV par son adresse IP", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                Text("Adresse visible dans les réglages réseau de la TV (ex. 192.168.1.25).", color = Muted, fontSize = 12.sp)
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+                    OutlinedTextField(
+                        value = manualIp, onValueChange = { manualIp = it.filter { c -> c.isDigit() || c == '.' }.take(15) },
+                        singleLine = true, modifier = Modifier.weight(1f), placeholder = { Text("192.168.1.…") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { waitingIp = manualIp.trim(); engine.addManualDevice(manualIp) }),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    FilledTonalButton(onClick = { waitingIp = manualIp.trim(); engine.addManualDevice(manualIp) }, enabled = manualIp.count { it == '.' } == 3) {
+                        Icon(Icons.Filled.Add, null); Text("Ajouter")
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
                 TextButton(onClick = { showHelp = !showHelp }) { Text(if (showHelp) "Masquer l'aide" else "Ma TV n'est pas dans la liste") }
                 if (showHelp) Text(
                     "• Le téléphone et la TV doivent être sur le même Wi-Fi (pas en 4G, pas sur un Wi-Fi invité).\n" +
+                        (if (Phone.isHonor || Phone.isHuawei) "• ${if (Phone.isHonor) "Honor" else "Huawei"} : désactive « Wi-Fi+ » (Paramètres › Wi-Fi › Wi-Fi+), qui bascule en données mobiles, et le mode « Économie d'énergie ».\n" else "") +
+                        "• Coupe le VPN ou le « relais privé » le temps de caster.\n" +
                         "• Allume la TV (pas en veille) puis touche ⟳.\n" +
                         "• Samsung : Paramètres › Général › Gestionnaire de périphériques externes › Accès appareils : autoriser.\n" +
                         "• LG : Paramètres › Connexion › Partage d'écran / LG Connect Apps : activé.\n" +
@@ -552,7 +619,7 @@ private fun InternetScreen(engine: CastEngine, activity: MainActivity, ui: UiSta
         if (w != null && w.canGoBack()) w.goBack() else ui.screen = Screen.HOME
     }
 
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().imePadding()) {
         Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
                 value = field, onValueChange = { field = it }, singleLine = true, modifier = Modifier.weight(1f),
@@ -650,6 +717,9 @@ private fun MirrorScreen(engine: CastEngine, activity: MainActivity) {
         Text("Recopie intégrée d'Android (avec le son)", fontWeight = FontWeight.SemiBold)
         Text("Si ta TV accepte Miracast / Smart View / Screen Mirroring (Samsung, LG, Sony, Philips, Hisense…) ou Chromecast, la projection intégrée d'Android donne une image fluide avec le son.",
             color = Muted, fontSize = 13.sp)
+        if (Phone.isHonor || Phone.isHuawei) Text(
+            "Sur ${if (Phone.isHonor) "Honor (MagicOS)" else "Huawei"} : glisse depuis le haut à droite pour ouvrir le Centre de contrôle, puis touche « Projection » et choisis la TV.",
+            color = Color(0xFFFFD27A), fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
         Spacer(Modifier.height(10.dp))
         OutlinedButton(onClick = { activity.openNativeCast() }, modifier = Modifier.fillMaxWidth()) { Text("Ouvrir la projection d'Android") }
     }
@@ -714,10 +784,11 @@ private fun BigButton(icon: ImageVector, label: String, primary: Boolean = false
 private fun NowPlayingBar(engine: CastEngine, ui: UiState) {
     val now by engine.nowPlaying.collectAsState()
     val st by engine.status.collectAsState()
+    val slides by engine.slideshow.collectAsState()
     val n = now ?: return
     var dragging by remember { mutableStateOf<Float?>(null) }
     Surface(color = Color(0xFF121A2E), tonalElevation = 6.dp) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 14.dp, vertical = 10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(when (n.kind) {
                     NowKind.PHOTO -> Icons.Filled.Photo; NowKind.VIDEO -> Icons.Filled.Movie; NowKind.AUDIO -> Icons.Filled.MusicNote
@@ -732,7 +803,7 @@ private fun NowPlayingBar(engine: CastEngine, ui: UiState) {
                     }
                     Text("${n.target} · ${n.protocol} · $state", color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                if (n.kind == NowKind.PHOTO && ui.screen != Screen.SLIDES && engine.slideshow.value != null) {
+                if (n.kind == NowKind.PHOTO && ui.screen != Screen.SLIDES && slides != null) {
                     IconButton(onClick = { ui.screen = Screen.SLIDES }) { Icon(Icons.Filled.Photo, "Diaporama") }
                 }
                 IconButton(onClick = { engine.stopAll() }) { Icon(Icons.Filled.Close, "Arrêter") }

@@ -233,10 +233,11 @@ data class TvDevice(
 
     fun merge(o: TvDevice): TvDevice {
         // Le nom le plus parlant gagne : Chromecast (nom choisi par l'utilisateur) > UPnP > reste.
+        fun placeholder(n: String) = n == host || n.endsWith("($host)")
         val betterName = when {
+            placeholder(name) && !placeholder(o.name) -> o.name
+            placeholder(o.name) -> name
             o.castPort != null && castPort == null -> o.name
-            castPort != null -> name
-            name == host -> o.name
             else -> name
         }
         return TvDevice(
@@ -323,4 +324,62 @@ class DeviceScanner(private val local: Inet4Address?) {
     }
 
     fun snapshot(): List<TvDevice> = devices.values.sortedWith(compareBy({ !it.canMedia }, { it.name.lowercase() }))
+}
+
+/**
+ * Ajout manuel d'une TV par son adresse IP, quand la recherche automatique est bloquée
+ * (Wi-Fi qui filtre le multicast, routeur « isolation des clients », surcouche Android bridée…).
+ */
+object DeviceProbe {
+    private fun portOpen(ip: String, port: Int, timeoutMs: Int = 1500): Boolean = runCatching {
+        java.net.Socket().use { it.connect(InetSocketAddress(ip, port), timeoutMs); true }
+    }.getOrDefault(false)
+
+    /** M-SEARCH envoyé directement à la TV (UPnP 1.1 « unicast »). */
+    fun unicastSsdp(ip: String, local: Inet4Address?, timeoutMs: Long = 2500): List<SsdpResponse> {
+        val out = mutableListOf<SsdpResponse>()
+        DatagramSocket(InetSocketAddress(local ?: InetAddress.getByName("0.0.0.0"), 0)).use { s ->
+            s.soTimeout = 300
+            val target = InetAddress.getByName(ip)
+            // HOST multicast : seul accepté par libupnp (très répandu dans les TV), même en envoi direct.
+            // HOST = IP de la TV : forme « unicast » stricte d'UPnP 1.1.
+            for (host in listOf("239.255.255.250:1900", "$ip:1900"))
+                for (st in listOf("ssdp:all", "urn:schemas-upnp-org:device:MediaRenderer:1", "urn:dial-multiscreen-org:service:dial:1", "roku:ecp")) {
+                    val msg = "M-SEARCH * HTTP/1.1\r\nHOST: $host\r\nMAN: \"ssdp:discover\"\r\nMX: 1\r\nST: $st\r\nUSER-AGENT: Android/15 UPnP/1.1 CastLibre/1.1\r\n\r\n"
+                    val data = msg.toByteArray(Charsets.US_ASCII)
+                    runCatching { s.send(DatagramPacket(data, data.size, target, 1900)) }
+                }
+            val deadline = System.currentTimeMillis() + timeoutMs
+            val buf = ByteArray(8192)
+            while (System.currentTimeMillis() < deadline) {
+                val p = DatagramPacket(buf, buf.size)
+                try { s.receive(p) } catch (_: Exception) { continue }
+                Ssdp.parse(String(p.data, 0, p.length, Charsets.UTF_8), p.address)?.let { out += it }
+            }
+        }
+        return out
+    }
+
+    fun probe(ip: String, local: Inet4Address? = null): TvDevice? {
+        var result: TvDevice? = null
+        fun add(d: TvDevice) { result = result?.merge(d) ?: d }
+        // Google Cast
+        if (portOpen(ip, 8009)) {
+            val name = runCatching {
+                org.json.JSONObject(Net.get("http://$ip:8008/setup/eureka_info?params=name,device_info", timeoutMs = 2000).text).optString("name")
+            }.getOrNull()?.takeIf { it.isNotBlank() } ?: "Chromecast ($ip)"
+            add(TvDevice(ip, name, "Google Cast", castPort = 8009))
+        }
+        // Roku
+        if (portOpen(ip, 8060)) RokuRenderer.name(ip)?.let { (name, model) -> add(TvDevice(ip, name, "Roku", model, rokuPort = 8060)) }
+        // DLNA / DIAL
+        val seen = HashSet<String>()
+        for (r in unicastSsdp(ip, local)) {
+            val loc = r.location ?: continue
+            if (!seen.add(loc) || r.st.equals("roku:ecp", true)) continue
+            val d = UpnpDevice.fetch(loc) ?: continue
+            if (d.isRenderer || d.dialAppUrl != null) add(TvDevice(ip, d.friendlyName, d.manufacturer, d.modelName, upnp = d, dialUrl = d.dialAppUrl))
+        }
+        return result
+    }
 }

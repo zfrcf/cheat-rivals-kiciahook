@@ -3,6 +3,9 @@ package app.castlibre.android
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.net.nsd.NsdManager
+import android.net.nsd.NsdServiceInfo
+import android.os.Build
 import android.net.wifi.WifiManager
 import android.util.Log
 import androidx.core.content.ContextCompat
@@ -10,6 +13,7 @@ import app.castlibre.core.CastException
 import app.castlibre.core.CastMedia
 import app.castlibre.core.CastServer
 import app.castlibre.core.CoreLog
+import app.castlibre.core.DeviceProbe
 import app.castlibre.core.DeviceScanner
 import app.castlibre.core.MediaKind
 import app.castlibre.core.MediaRegistry
@@ -32,11 +36,16 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.net.Inet4Address
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.coroutines.resume
 
 /** Destination choisie : une TV trouvée sur le Wi-Fi, ou le navigateur de n'importe quelle TV. */
 sealed class Target {
@@ -116,6 +125,21 @@ class CastEngine(private val context: Context) {
 
     // ------------------------------------------------------------------ Recherche des TV
 
+    /** TV vues par le service mDNS d'Android ou ajoutées à la main (par adresse IP). */
+    private val extra = ConcurrentHashMap<String, TvDevice>()
+    @Volatile private var lastFound: List<TvDevice> = emptyList()
+
+    private fun publishDevices(list: List<TvDevice> = lastFound) {
+        lastFound = list
+        devices.value = mergeWithKnown(list)
+        autoSelect()
+    }
+
+    private fun addExtra(d: TvDevice) {
+        extra[d.host] = extra[d.host]?.merge(d) ?: d
+        publishDevices()
+    }
+
     fun scan() {
         if (scanJob?.isActive == true) return
         scanJob = scope.launch {
@@ -126,13 +150,14 @@ class CastEngine(private val context: Context) {
                 lock.acquire()
                 val local = Net.bestLanAddress() as? Inet4Address
                 if (local == null) say("Pas de Wi-Fi : connecte le téléphone au même Wi-Fi que la TV")
+                // TV ajoutées à la main : on vérifie qu'elles répondent toujours.
+                val manual = manualHosts().map { ip -> launch { runCatching { DeviceProbe.probe(ip, local) }.getOrNull()?.let { addExtra(it) } } }
+                // Service mDNS d'Android : plus fiable que nos paquets multicast sur certains téléphones (Honor, Huawei, Xiaomi…).
+                val nsd = launch { runCatching { nsdBrowse(5000) { addExtra(it) } } }
                 val scanner = DeviceScanner(local)
-                scanner.scan(5000) { list ->
-                    devices.value = mergeWithKnown(list)
-                    autoSelect()
-                }
-                devices.value = mergeWithKnown(scanner.snapshot())
-                autoSelect()
+                scanner.scan(5000) { list -> publishDevices(list) }
+                withTimeoutOrNull(4000) { (manual + nsd).joinAll() }
+                publishDevices(scanner.snapshot())
             } catch (e: Exception) {
                 say("Recherche impossible : ${e.message}")
             } finally {
@@ -142,9 +167,91 @@ class CastEngine(private val context: Context) {
         }
     }
 
+    private fun manualHosts(): Set<String> = prefs.getStringSet("manual_hosts", emptySet())?.toSet() ?: emptySet()
+
+    /** Ajoute une TV par son adresse IP (quand la recherche automatique ne la voit pas). */
+    fun addManualDevice(input: String) {
+        val ip = input.trim().removePrefix("http://").removePrefix("https://").substringBefore('/').substringBefore(':')
+        if (!Regex("""^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$""").matches(ip) || ip.split('.').any { it.toInt() > 255 }) {
+            say("Adresse invalide : tape par exemple 192.168.1.25")
+            return
+        }
+        scope.launch {
+            busy.value = "Connexion à $ip…"
+            try {
+                val d = DeviceProbe.probe(ip, Net.bestLanAddress() as? Inet4Address)
+                if (d == null) {
+                    say("Aucune TV compatible ne répond à $ip. Vérifie l'adresse (réglages réseau de la TV) et que la TV est allumée.")
+                } else {
+                    prefs.edit().putStringSet("manual_hosts", manualHosts() + ip).apply()
+                    addExtra(d)
+                    withContext(Dispatchers.Main) { select(Target.Tv(devices.value.firstOrNull { it.host == ip } ?: d)) }
+                    say("TV ajoutée : ${d.name}")
+                }
+            } finally {
+                busy.value = null
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ mDNS système (NsdManager)
+
+    private suspend fun nsdBrowse(durationMs: Long, onFound: (TvDevice) -> Unit) {
+        val nsd = context.applicationContext.getSystemService(Context.NSD_SERVICE) as? NsdManager ?: return
+        val found = Channel<NsdServiceInfo>(Channel.UNLIMITED)
+        val listener = object : NsdManager.DiscoveryListener {
+            override fun onDiscoveryStarted(serviceType: String) {}
+            override fun onDiscoveryStopped(serviceType: String) {}
+            override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) { found.close() }
+            override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) {}
+            override fun onServiceFound(info: NsdServiceInfo) { found.trySend(info) }
+            override fun onServiceLost(info: NsdServiceInfo) {}
+        }
+        try {
+            nsd.discoverServices("_googlecast._tcp", NsdManager.PROTOCOL_DNS_SD, listener)
+        } catch (e: Exception) {
+            Log.d("CastLibre", "NSD indisponible : ${e.message}")
+            return
+        }
+        try {
+            withTimeoutOrNull(durationMs) {
+                for (info in found) {
+                    val resolved = withTimeoutOrNull(2500) { nsdResolve(nsd, info) } ?: continue
+                    nsdToDevice(resolved)?.let(onFound)
+                }
+            }
+        } finally {
+            runCatching { nsd.stopServiceDiscovery(listener) }
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private suspend fun nsdResolve(nsd: NsdManager, info: NsdServiceInfo): NsdServiceInfo? = suspendCancellableCoroutine { cont ->
+        val l = object : NsdManager.ResolveListener {
+            override fun onResolveFailed(si: NsdServiceInfo, errorCode: Int) { if (cont.isActive) cont.resume(null) }
+            override fun onServiceResolved(si: NsdServiceInfo) { if (cont.isActive) cont.resume(si) }
+        }
+        try {
+            nsd.resolveService(info, l)
+            cont.invokeOnCancellation { if (Build.VERSION.SDK_INT >= 34) runCatching { nsd.stopServiceResolution(l) } }
+        } catch (e: Exception) {
+            if (cont.isActive) cont.resume(null)
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun nsdToDevice(si: NsdServiceInfo): TvDevice? {
+        val addr = (if (Build.VERSION.SDK_INT >= 34) si.hostAddresses.firstOrNull { it is Inet4Address } else si.host) as? Inet4Address ?: return null
+        val ip = addr.hostAddress ?: return null
+        val txt = runCatching { si.attributes.mapValues { (_, v) -> v?.toString(Charsets.UTF_8).orEmpty() } }.getOrDefault(emptyMap())
+        val name = txt["fn"]?.takeIf { it.isNotBlank() } ?: si.serviceName ?: "Chromecast ($ip)"
+        return TvDevice(ip, name, "Google Cast", txt["md"], castPort = si.port.takeIf { it > 0 } ?: 8009)
+    }
+
     private fun mergeWithKnown(found: List<TvDevice>): List<TvDevice> {
         val byHost = LinkedHashMap<String, TvDevice>()
         found.forEach { byHost[it.host] = it }
+        extra.values.forEach { e -> byHost[e.host] = byHost[e.host]?.merge(e) ?: e }
         // Une TV sélectionnée reste dans la liste même si elle n'a pas répondu cette fois.
         (target.value as? Target.Tv)?.device?.let { if (it.host !in byHost) byHost[it.host] = it }
         return byHost.values.sortedWith(compareBy({ !it.canMedia }, { it.name.lowercase() }))
@@ -408,6 +515,14 @@ class CastEngine(private val context: Context) {
         } else {
             say("Recopie prête : ouvre ${address.value} dans le navigateur de la TV.")
         }
+    }
+
+    /** La recopie s'est arrêtée sans nous (écran verrouillé, « Arrêter le partage » dans la barre d'état…). */
+    fun onMirrorEnded() {
+        if (!mirroring.value) return
+        mirroring.value = false
+        say("Recopie arrêtée par Android (écran verrouillé ou partage arrêté). Relance-la si besoin.")
+        if (nowPlaying.value?.kind == NowKind.MIRROR) stopAll()
     }
 
     fun stopMirror() {

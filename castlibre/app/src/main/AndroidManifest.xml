@@ -10,6 +10,13 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- MagicOS / EMUI : demander « Batterie : sans restriction » (sinon la diffusion s'arrête écran éteint). -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
+    <!-- Android 11+ : voir l'appli YouTube pour l'ouvrir. -->
+    <queries>
+        <package android:name="com.google.android.youtube" />
+    </queries>
 
     <application
         android:name=".CastLibreApp"
@@ -20,6 +27,7 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.CastLibre"
         android:usesCleartextTraffic="true"
+        android:enableOnBackInvokedCallback="true"
         android:largeHeap="true">
 
         <activity

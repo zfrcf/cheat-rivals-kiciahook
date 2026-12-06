@@ -33,6 +33,11 @@ fun main(args: Array<String>) {
     var ok = true
     fun check(label: String, cond: Boolean) { println((if (cond) "  OK   " else "  ÉCHEC ") + label); if (!cond) ok = false }
 
+    // Ajout manuel par adresse IP : M-SEARCH envoyé directement à la TV.
+    val probed = DeviceProbe.probe(tv.host, local)
+    println("Ajout par IP : ${probed?.name} ${probed?.protocols}")
+    check("ajout par IP (SSDP unicast) → DLNA", probed?.hasDlna == true)
+
     r.load(media)
     var st = r.status()
     for (i in 0 until 20) { if (st.state == PlayState.PLAYING && st.positionSec > 0.5) break; Thread.sleep(250); st = r.status() }

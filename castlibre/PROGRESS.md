@@ -1,6 +1,25 @@
 # CastLibre — suivi
 
-## État au 06/12/2026 — version 1.0
+## État au 06/12/2026 — version 1.1 (Honor 90 / MagicOS 9 / Android 15)
+
+Fait et vérifié dans le conteneur cloud :
+- targetSdk 35 (Android 15) : bord à bord + marges (barre de lecture, clavier), retour prédictif, icône monochrome.
+- MagicOS/EMUI : carte batterie (ignorer l'optimisation + « Lancement des applications » Honor `com.hihonor.systemmanager`),
+  conseils Wi-Fi+ / VPN, ouverture de la « Projection » Honor.
+- Ajout d'une TV par IP (`DeviceProbe`) : port 8009 + nom eureka_info (Chromecast), 8060 (Roku), M-SEARCH direct.
+  Trouvé en test : libupnp ne répond à un M-SEARCH direct que si `HOST: 239.255.255.250:1900` → on envoie les 2 formes.
+- Découverte Chromecast doublée par NsdManager (mDNS système), fusion par adresse IP.
+- Recopie : `onCapturedContentResize` (partage d'une seule appli, Android 14+), WindowMetrics, redimensionnement sans
+  recréer l'écran virtuel (interdit depuis Android 14), arrêt par Android signalé à l'utilisateur.
+- Notification « Arrêter » → service (plus d'ouverture d'activité depuis l'arrière-plan).
+- Tests : 16 tests `core` OK ; DLNA de bout en bout + ajout par IP contre gmediarender OK ; lint Android : 0 erreur.
+
+Jamais testé : sur un vrai Honor 90 (MagicOS 9). Les écrans Honor visés par les boutons (`StartupNormalAppListActivity`,
+`com.hihonor.android.airsharing`) sont repris de la doc communautaire : s'ils n'existent pas, l'appli bascule sur la fiche
+de l'appli / le message « Centre de contrôle › Projection ».
+
+
+## Version 1.0 (06/12/2026)
 
 Fait et vérifié dans le conteneur cloud :
 - Moteur `core/` : 13 tests unitaires OK (protobuf Cast, liens YouTube, Range HTTP, description UPnP, mDNS, SSDP,

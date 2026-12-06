@@ -14,9 +14,9 @@ android {
         applicationId = "app.castlibre"
         // Android 7.0+ : couvre la quasi-totalité des téléphones Android en service.
         minSdk = 24
-        targetSdk = 34
+        targetSdk = 35
         versionCode = buildNumber
-        versionName = System.getenv("CASTLIBRE_VERSION_NAME") ?: "1.0-dev"
+        versionName = System.getenv("CASTLIBRE_VERSION_NAME") ?: "1.1-dev"
     }
 
     signingConfigs {

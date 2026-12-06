@@ -22,6 +22,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
+import android.os.Looper
 import android.os.PowerManager
 import android.util.DisplayMetrics
 import android.util.Log
@@ -41,6 +42,8 @@ class CastService : Service() {
         const val ACTION_MIRROR = "app.castlibre.MIRROR"
         const val ACTION_STOP_MIRROR = "app.castlibre.STOP_MIRROR"
         const val ACTION_STOP = "app.castlibre.STOP"
+        /** Bouton « Arrêter » de la notification : coupe tout sans rouvrir l'appli. */
+        const val ACTION_STOP_ALL = "app.castlibre.STOP_ALL_FROM_NOTIF"
         const val EXTRA_CODE = "code"
         const val EXTRA_DATA = "data"
         private const val CHANNEL = "diffusion"
@@ -51,12 +54,18 @@ class CastService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
     private var mirror: ScreenMirror? = null
     private var inForeground = false
+    private val main = Handler(Looper.getMainLooper())
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val engine = CastEngine.get(this)
         when (intent?.action) {
+            ACTION_STOP_ALL -> {
+                engine.stopAll()
+                mirror?.stop(); mirror = null
+                shutdown(); return START_NOT_STICKY
+            }
             ACTION_STOP -> {
                 if (mirror == null) { shutdown(); return START_NOT_STICKY }
             }
@@ -77,8 +86,12 @@ class CastService : Service() {
                     val projection = mpm.getMediaProjection(code, data) ?: throw IllegalStateException("projection indisponible")
                     mirror?.stop()
                     mirror = ScreenMirror(this, projection, engine.server.frames) {
-                        mirror = null
-                        engine.mirroring.value = false
+                        // Arrêt décidé par Android : écran verrouillé, « Arrêter le partage »…
+                        main.post {
+                            mirror = null
+                            engine.onMirrorEnded()
+                            if (engine.nowPlaying.value == null) shutdown() else goForeground(false)
+                        }
                     }.also { it.start() }
                     engine.onMirrorStarted()
                 } catch (e: Exception) {
@@ -99,7 +112,7 @@ class CastService : Service() {
         val engine = CastEngine.get(this)
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val stop = PendingIntent.getActivity(this, 1, Intent(this, MainActivity::class.java).setAction(MainActivity.ACTION_STOP_ALL),
+        val stop = PendingIntent.getService(this, 1, Intent(this, CastService::class.java).setAction(ACTION_STOP_ALL),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val title = if (withProjection) "Recopie de l'écran en cours" else "Diffusion vers ${engine.target.value?.label ?: "la TV"}"
         val n: Notification = NotificationCompat.Builder(this, CHANNEL)
@@ -171,21 +184,40 @@ class ScreenMirror(
     private var lastFrame = 0L
     @Volatile private var stopped = false
 
+    /** Taille du contenu capturé : tout l'écran, ou une seule appli (partage partiel, Android 14+). */
+    private var contentW = 0
+    private var contentH = 0
+
     private fun computeSize() {
         val wm = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
-        val m = DisplayMetrics()
-        @Suppress("DEPRECATION")
-        wm.defaultDisplay.getRealMetrics(m)
-        val scale = minOf(1f, 1280f / maxOf(m.widthPixels, m.heightPixels))
-        width = ((m.widthPixels * scale).toInt() / 2) * 2
-        height = ((m.heightPixels * scale).toInt() / 2) * 2
-        dpi = m.densityDpi
+        var w: Int
+        var h: Int
+        if (Build.VERSION.SDK_INT >= 30) {
+            val b = wm.maximumWindowMetrics.bounds
+            w = b.width(); h = b.height()
+        } else {
+            val m = DisplayMetrics()
+            @Suppress("DEPRECATION")
+            wm.defaultDisplay.getRealMetrics(m)
+            w = m.widthPixels; h = m.heightPixels
+        }
+        if (contentW > 0 && contentH > 0) { w = contentW; h = contentH }
+        dpi = context.resources.displayMetrics.densityDpi
+        val scale = minOf(1f, 1280f / maxOf(w, h))
+        width = maxOf(2, ((w * scale).toInt() / 2) * 2)
+        height = maxOf(2, ((h * scale).toInt() / 2) * 2)
     }
 
     fun start() {
         computeSize()
         projection.registerCallback(object : MediaProjection.Callback() {
             override fun onStop() { stop(); onEnded() }
+            // Android 14+ : l'utilisateur n'a partagé qu'une appli, ou elle a changé de taille.
+            override fun onCapturedContentResize(w: Int, h: Int) {
+                if (w <= 0 || h <= 0) return
+                contentW = w; contentH = h
+                applySize()
+            }
         }, handler)
         val r = newReader()
         display = projection.createVirtualDisplay("CastLibre", width, height, dpi,
@@ -201,10 +233,18 @@ class ScreenMirror(
     }
 
     fun onRotation() = handler.post {
-        if (stopped) return@post
+        // Android 14+ envoie onCapturedContentResize (écran entier ou une seule appli) : il fait foi.
+        if (contentW > 0) return@post
+        applySize()
+    }
+
+    /** Android 14+ interdit de recréer l'écran virtuel : on le redimensionne. */
+    private fun applySize() {
+        if (stopped) return
         val oldW = width
+        val oldH = height
         computeSize()
-        if (width == oldW) return@post
+        if (width == oldW && height == oldH) return
         val old = reader
         val r = newReader()
         display?.resize(width, height, dpi)
