@@ -5,21 +5,19 @@ $ErrorActionPreference = 'Continue'
 $dir = 'C:\Windows\Setup\Scripts'
 Start-Transcript -Path "$dir\FirstLogon.log" -Append | Out-Null
 
-# --- Windhawk : exclusions Defender (les mods sont compilés localement et injectés,
-#     Defender peut sinon les bloquer à tort) puis installation silencieuse ---
-foreach ($p in "$env:ProgramFiles\Windhawk", "$env:ProgramData\Windhawk") {
-    try { Add-MpPreference -ExclusionPath $p -ErrorAction Stop } catch { Write-Output "Exclusion Defender impossible : $p" }
-}
+# --- Windhawk : installation silencieuse (aucune exclusion Defender ajoutée par défaut) ---
 if (-not (Test-Path "$env:ProgramFiles\Windhawk\windhawk.exe")) {
     Write-Output 'Installation de Windhawk...'
-    Start-Process -FilePath "$dir\Apps\windhawk_setup.exe" -ArgumentList '/S' -Wait
+    $pr = Start-Process -FilePath "$dir\Apps\windhawk_setup.exe" -ArgumentList '/S' -PassThru
+    if (-not $pr.WaitForExit(900000)) { Write-Output 'Windhawk : installeur trop long, on continue' }
 }
 Write-Output ("Windhawk present : " + (Test-Path "$env:ProgramFiles\Windhawk\windhawk.exe"))
 
 # --- Open-Shell (uniquement le menu Démarrer) ---
 if (-not (Test-Path "$env:ProgramFiles\Open-Shell\StartMenu.exe")) {
     Write-Output 'Installation de Open-Shell...'
-    Start-Process -FilePath "$dir\Apps\OpenShellSetup.exe" -ArgumentList '/qn', 'ADDLOCAL=StartMenu' -Wait
+    $pr = Start-Process -FilePath "$dir\Apps\OpenShellSetup.exe" -ArgumentList '/qn', 'ADDLOCAL=StartMenu' -PassThru
+    if (-not $pr.WaitForExit(900000)) { Write-Output 'Open-Shell : installeur trop long, on continue' }
 }
 Write-Output ("Open-Shell present : " + (Test-Path "$env:ProgramFiles\Open-Shell\StartMenu.exe"))
 

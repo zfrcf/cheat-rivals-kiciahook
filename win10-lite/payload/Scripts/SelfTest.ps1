@@ -1,6 +1,12 @@
 ﻿# Win10 Lite FR - auto-diagnostic. Lancer : powershell -ExecutionPolicy Bypass -File C:\Windows\Setup\Scripts\SelfTest.ps1
 param([string]$Tag = 'manuel', [switch]$Serial, [switch]$ExpectTestMod)
 $ErrorActionPreference = 'SilentlyContinue'
+$admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+if (-not $admin) {  # les vérifications Appx/capacités exigent les droits administrateur
+    $a = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"", '-Tag', $Tag)
+    if ($Serial) { $a += '-Serial' }; if ($ExpectTestMod) { $a += '-ExpectTestMod' }
+    Start-Process powershell.exe -Verb RunAs -ArgumentList $a; exit
+}
 $dir = 'C:\Windows\Setup\Scripts'
 $out = "$dir\SelfTest-$Tag.txt"
 $port = $null
@@ -14,13 +20,14 @@ function Check($name, [bool]$ok, $detail = '') {
 Remove-Item -LiteralPath $out -ErrorAction SilentlyContinue
 $os = Get-CimInstance Win32_OperatingSystem
 Say "=== Win10 Lite FR - auto-test '$Tag' - $(Get-Date -Format s) ==="
-Say ("Systeme : {0} build {1} ({2})" -f $os.Caption, $os.BuildNumber, $os.MUILanguages -join ',')
+Say ("Systeme : {0} build {1} ({2})" -f $os.Caption, $os.BuildNumber, ($os.MUILanguages -join ','))
 Check 'Windows 10 22H2 (build 19045)' ($os.BuildNumber -eq '19045')
 
 # Applications retirées
 $appx = Get-Content "$dir\appx-remove.txt" -Encoding UTF8 | ForEach-Object { $_.Trim() } | Where-Object { $_ -and -not $_.StartsWith('#') }
 $prov = (Get-AppxProvisionedPackage -Online).DisplayName
 $inst = (Get-AppxPackage -AllUsers).Name
+Check 'Inventaire des applications lisible' ($inst.Count -gt 10) ("$($inst.Count) paquets")
 $left = $appx | Where-Object { $prov -contains $_ -or $inst -contains $_ }
 Check 'Applications inutiles retirees' (-not $left) ($left -join ', ')
 Check 'Cortana absente' (-not ($inst -contains 'Microsoft.549981C3F5F10'))

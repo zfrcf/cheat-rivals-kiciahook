@@ -35,14 +35,17 @@ if ($Phase -eq 1) {
     & "$env:ProgramFiles\Windhawk\windhawk.exe" -restart -tray-only
     Start-Sleep 120
     & powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\Windows\Setup\Scripts\SelfTest.ps1 -Tag phase1 -Serial
-    New-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce' -Name W10LTest2 -PropertyType String -Force `
-        -Value "powershell.exe -NoProfile -ExecutionPolicy Bypass -File $work\TestPhase.ps1 -Phase 2" | Out-Null
+    # Phase 2 à la prochaine ouverture de session, avec droits administrateur (tâche planifiée)
+    $act = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -File $work\TestPhase.ps1 -Phase 2"
+    $prn = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Highest
+    Register-ScheduledTask -TaskName 'W10LTest2' -Action $act -Principal $prn -Trigger (New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME) -Force | Out-Null
     Com 'PHASE1 fin -> redemarrage'
     Stop-Transcript | Out-Null
     shutdown.exe /r /t 20 /c "Win10 Lite test phase 2"
 } else {
     Start-Sleep 300   # laisser démarrer TaskbarX / Open-Shell / Windhawk (Run) sur VM lente
     & powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\Windows\Setup\Scripts\SelfTest.ps1 -Tag phase2 -Serial -ExpectTestMod
+    Unregister-ScheduledTask -TaskName 'W10LTest2' -Confirm:$false
     Com 'ALLDONE'
     Stop-Transcript | Out-Null
 }
