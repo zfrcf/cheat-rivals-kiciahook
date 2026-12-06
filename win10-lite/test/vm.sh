@@ -17,7 +17,7 @@ case $cmd in
 start)
   ISO=$(realpath "$1"); KITIMG=$(realpath "$2"); D=$3; mkdir -p "$D"; D=$(realpath "$D")
   [[ -f "$D/disk.qcow2" ]] || qemu-img create -q -f qcow2 "$D/disk.qcow2" 48G
-  cp -n /usr/share/OVMF/OVMF_VARS_4M.fd "$D/vars.fd"
+  cp --update=none /usr/share/OVMF/OVMF_VARS_4M.fd "$D/vars.fd"
   qemu-system-x86_64 -name w10lite-test -machine q35 -accel tcg,thread=multi,tb-size=1024 \
     -cpu max -smp 4 -m 4096 -rtc base=localtime \
     -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
@@ -35,7 +35,7 @@ start)
   # Appuyer sur une touche pour l'invite UEFI « Press any key to boot from CD or DVD »
   for i in $(seq 1 40); do sleep 1; monitor "$D" "sendkey ret" || true; done
   echo "VM démarrée (pid $(cat "$D/qemu.pid"))" ;;
-shot) D=$1; monitor "$D" "screendump $D/$2.ppm"; sleep 1; convert "$D/$2.ppm" "$D/$2.png" && rm -f "$D/$2.ppm"; echo "$D/$2.png" ;;
+shot) D=$(realpath "$1"); monitor "$D" "screendump $D/$2.ppm"; sleep 1; convert "$D/$2.ppm" "$D/$2.png" && rm -f "$D/$2.ppm"; echo "$D/$2.png" ;;
 mon) monitor "$1" "$2"; echo ;;
 log) grep -a 'W10L|' "$1/serial.log" 2>/dev/null | sed 's/^.*W10L| //' || true ;;
 esac
