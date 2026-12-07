@@ -12,9 +12,14 @@ Le reste est automatique :
    (au minimum de l'édition), Copilot et IA dans Windows et Edge, bascule forcée vers Windows 11.
  - Ajouté : thème sombre, fond d'écran original, barre des tâches centrée avec bouton Démarrer au
    centre, menu Démarrer Open-Shell skin « Win10 Lite 11 » (sombre, arrondi, centré), Windhawk
-   préinstallé (serveur de symboles libre, hosts intact), .NET 3.5, Visual C++ 2005-2022, DirectX 9.
- - Optimisé : système compressé (Compact OS), sans hibernation ni stockage réservé, services lourds
-   coupés (SysMain, indexation en manuel).
+   préinstallé (serveur de symboles libre, hosts intact), .NET 3.5, Visual C++ 2005-2022,
+   DirectX 9/10/11 (juin 2010, en plus des DirectX 11/12 natifs), PhysX.
+ - Pilotes à jour (dossier Drivers) : NVIDIA 621.47 (RTX 2060), Intel Wi-Fi 6E AX210, Intel Bluetooth.
+   LAISSEZ LA CLÉ BRANCHÉE jusqu'au bureau : ils sont installés depuis la clé.
+ - Optimisé : système compressé (Compact OS), sans hibernation ni stockage réservé, services inutiles
+   coupés (Insider, Fax), indexation en manuel. SysMain gardé (accélère les disques durs).
+
+ATTENTION disque partagé avec Linux : ne supprimez/formatez que la partition destinée à Windows.
 
 Auto-diagnostic : powershell -ExecutionPolicy Bypass -File C:\Windows\Setup\Scripts\SelfTest.ps1
 Journaux : C:\Windows\Setup\Scripts\*.log

@@ -12,9 +12,10 @@ allégée, avec une interface inspirée de Windows 11, sans Cortana ni IA, et Wi
 | Retiré | Cortana, Copilot, Actualités/Météo, Xbox (appli), Skype, Courrier/Calendrier, Cartes, Solitaire, Office Hub, OneNote, Contacts, Mobile connecté, Groove, Paint 3D, 3D Viewer, Réalité mixte, Hub de commentaires, Astuces, Wallet, OneDrive, Internet Explorer, Assistance rapide, Enregistreur d'actions, PowerShell 2.0 |
 | Désactivé | Publicités et suggestions, applis installées en douce, recherche Bing dans Démarrer, télémétrie (minimum autorisé par l'édition), historique d'activité, ID publicitaire, Copilot/IA dans Windows **et** Edge, services DiagTrack/dmwappush/RetailDemo/Maps, tâches planifiées de télémétrie, **bascule forcée vers Windows 11** |
 | Look Windows 11 | Thème sombre (appliqué à chaque nouveau compte), fond d'écran original « bloom », barre des tâches **centrée avec le bouton Démarrer au centre** (icône originale ; bouton d'origine masqué par TaskbarX), menu Démarrer **Open-Shell** avec le skin maison **« Win10 Lite 11 »** (sombre, coins arrondis, liseré fin, sélection translucide) **centré au-dessus de la barre** et décollé de 12 px, Explorateur ouvert sur « Ce PC », extensions visibles |
-| Toutes les applis fonctionnent | **.NET Framework 3.5** (sources du support officiel), **Visual C++ 2005 → 2022** (x86 + x64) et **DirectX 9** (juin 2010) préinstallés ; Microsoft Store, App Installer (winget), WordPad, Paint et codecs conservés |
+| Toutes les applis fonctionnent | **.NET Framework 3.5** (sources du support officiel), **Visual C++ 2005 → 2022** (x86 + x64), **DirectX 12/11 natifs + DirectX 9/10/11 « juin 2010 »** (d3dx9, d3dx11, XInput, XAudio) et **PhysX** préinstallés ; Microsoft Store, App Installer (winget), WordPad, Paint et codecs conservés |
 | Plus de stockage | **Compact OS** (système compressé, 2 à 4 Go), pas de fichier d'hibernation, pas de stockage réservé (~7 Go), installeurs supprimés après usage, Assistant de stockage actif |
-| Plus de RAM | SysMain (préchargement), Windows Insider et Fax désactivés, indexation Windows Search en manuel, Edge sans démarrage anticipé ni arrière-plan, pas d'enregistrement vidéo de jeu en tâche de fond |
+| Pilotes (PC cible) | **NVIDIA 621.47 DCH** (RTX 2060 : affichage, audio HDMI/DP, USB-C ; sans télémétrie ni NVIDIA App — le panneau NVIDIA arrive par le Store), **Intel Wi-Fi 6E AX210 24.70.0.3**, **Intel Bluetooth 24.80.0.2**. Pack `Drivers\drivers.wim` hors install.esd, installé par `pnputil` pendant l'installation. Chipset AMD 760G/SB710, Realtek ALC887 et Atheros QCA8171 : pilotes intégrés à Windows, mis à jour par Windows Update |
+| Plus de RAM | Windows Insider et Fax désactivés (SysMain **conservé** : sur disque dur il accélère l'ouverture des applis et n'occupe que de la mémoire cache libérable), indexation Windows Search en manuel, Edge sans démarrage anticipé ni arrière-plan, pas d'enregistrement vidéo de jeu en tâche de fond |
 | Windhawk | Installé à la 1ʳᵉ session, démarré en icône de notification, **fichier hosts intact** (le serveur de symboles `msdl.microsoft.com` dont dépendent les mods reste joignable), explorer/Start/ShellExperienceHost non modifiés |
 | Conservé | Windows Update, Microsoft Store, Edge, Defender, Photos, Calculatrice, Capture d'écran, Pense-bêtes, Films & TV, Xbox Game Bar et composants Xbox nécessaires aux jeux |
 
@@ -23,7 +24,14 @@ effacement automatique) et nom du compte local. Tout le reste est automatique.
 
 ## Installer
 
-1. Copier l'ISO sur une clé USB avec [Rufus](https://rufus.ie) (schéma GPT/UEFI) ou [Ventoy](https://ventoy.net).
+1. Copier l'ISO sur une clé USB **de 8 Go minimum** avec [Rufus](https://rufus.ie) ou [Ventoy](https://ventoy.net).
+   Carte mère ASUS M5A78L-M LX3 (BIOS AMI, sans UEFI) : dans Rufus, choisir **MBR / BIOS (ou UEFI-CSM)**.
+   **Laisser la clé branchée** jusqu'au bureau : les pilotes sont lus dessus pendant l'installation.
+   ⚠️ **Disque unique avec Linux** : à l'étape « Où installer Windows ? », ne supprimez/formatez QUE la partition
+   prévue pour Windows (réduire la partition ext4 au préalable depuis Linux avec GParted, après sauvegarde).
+   Windows remplacera le chargeur GRUB : le réinstaller ensuite depuis une clé Linux pour garder le double démarrage.
+   En démarrage BIOS, Windows exige un disque **MBR** : vérifier sous Linux avec `sudo parted -l` (« Partition Table: msdos »).
+   Si c'est « gpt », Windows refusera ce disque sans effacement complet : sauvegarder avant toute conversion.
 2. Démarrer dessus, choisir l'édition correspondant à **votre licence** (aucune activation n'est incluse).
 3. Open-Shell, TaskbarX et les runtimes s'installent pendant l'installation de Windows ; à la première session,
    Windhawk s'installe (hors ligne) et le menu Démarrer s'ouvre et se referme une fois pour mesurer sa largeur et se centrer.
@@ -33,8 +41,8 @@ effacement automatique) et nom du compte local. Tout le reste est automatique.
 ## Reconstruire l'ISO (Linux)
 
 ```bash
-sudo apt install wimtools genisoimage python3-pil python3-numpy mtools dosfstools
-./build.sh /chemin/travail      # ~25 Go libres, 30-60 min ; sortie : out/Win10Lite_22H2_FR_x64.iso
+sudo apt install wimtools genisoimage python3-pil python3-numpy mtools dosfstools p7zip-full cabextract
+./build.sh /chemin/travail      # ~30 Go libres, 40-90 min ; sortie : out/Win10Lite_22H2_FR_x64.iso (~5,8 Go)
 ```
 
 Tout est paramétrable sans toucher aux scripts : `config/appx-remove.txt` (applis retirées),
@@ -63,6 +71,8 @@ La plupart des mods « Windows 11 … Styler » ne fonctionnent **que** sous Win
   le vrai menu Windows 11 (grille d'applis épinglées + recommandations), qui n'existe pas sous Windows 10.
 - Compact OS : quelques % de CPU en plus au chargement des fichiers système ; négligeable sur un PC récent.
   Hibernation coupée = « démarrage rapide » indisponible (démarrage à froid un peu plus long).
+- Pilotes : figés à la date du build (NVIDIA 621.47, Intel 24.70/24.80) ; Windows Update et l'outil NVIDIA
+  proposent les suivants. Si la clé est retirée avant la fin, Windows Update installe des pilotes plus anciens.
 - TaskbarX (dernier développement en 2022) et Open-Shell sont des logiciels tiers ; ils se désinstallent
   normalement depuis « Applications ».
 
