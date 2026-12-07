@@ -4,6 +4,8 @@
 #   vm.sh shot  <dossier> <nom>                 capture d'écran PNG
 #   vm.sh mon   <dossier> "<commande monitor>"   commande QEMU (ex : "sendkey ret", "system_powerdown")
 #   vm.sh log   <dossier>                        lignes de test reçues sur le port série
+# VM_SMP=n : processeurs virtuels (3 par défaut : en émulation TCG, laisser un cœur libre à QEMU
+#            évite les plantages « redémarrage inattendu » de Windows sur une machine à 4 cœurs)
 set -euo pipefail
 cmd=$1; shift
 monitor() { python3 -I -c '
@@ -19,7 +21,7 @@ start)
   [[ -f "$D/disk.qcow2" ]] || qemu-img create -q -f qcow2 "$D/disk.qcow2" 48G
   cp --update=none /usr/share/OVMF/OVMF_VARS_4M.fd "$D/vars.fd"
   qemu-system-x86_64 -name w10lite-test -machine pc -accel tcg,thread=multi,tb-size=1024 \
-    -cpu qemu64,+ssse3,+sse4.1,+sse4.2,+popcnt,+3dnowprefetch -smp 4 -m 4096 -rtc base=localtime \
+    -cpu qemu64,+ssse3,+sse4.1,+sse4.2,+popcnt,+3dnowprefetch -smp "${VM_SMP:-3}" -m 4096 -rtc base=localtime \
     -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
     -drive if=pflash,format=raw,file="$D/vars.fd" \
     -drive file="$D/disk.qcow2",if=none,id=d0,format=qcow2,cache=unsafe,discard=unmap \
