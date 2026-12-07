@@ -48,7 +48,8 @@ sudo apt install wimtools genisoimage python3-pil python3-numpy mtools dosfstool
 Tout est paramétrable sans toucher aux scripts : `config/appx-remove.txt` (applis retirées),
 `config/capabilities-remove.txt`, `payload/Scripts/machine.reg` et `defaultuser.reg` (réglages),
 `payload/Scripts/taskbarx-args.txt` (barre des tâches). Les téléchargements sont épinglés par empreinte
-dans `downloads.lock`.
+dans `downloads.lock`. Le pack de pilotes est allégé puis contrôlé par `drivers/inf-files.py` : le build
+s'arrête si un fichier déclaré dans un `.inf` manque (sinon `pnputil` refuserait le paquet entier).
 
 ## Si Defender bloque un mod Windhawk
 
