@@ -3,6 +3,7 @@
 # à partir des fichiers OFFICIELS Microsoft (catalogue de l'outil de création de média).
 #
 # Prérequis (Ubuntu/Debian) : wimtools genisoimage python3-pil python3-numpy curl iconv mtools dosfstools
+#                             p7zip-full cabextract
 # Usage : ./build.sh [dossier_de_travail]      (défaut : ./work ; ~25 Go libres nécessaires)
 # Sortie : <travail>/out/Win10Lite_22H2_FR_x64.iso (+ testkit.img pour la VM de test)
 set -euo pipefail
@@ -94,7 +95,8 @@ sz=$(stat -c %s "$ISO/sources/install.esd")
 echo "  install.esd : $((sz / 1048576)) Mio (limite FAT32 respectée)"
 
 # ---------------------------------------------------------------------------------------------
-log "6/7 Fichier de réponses + LISEZMOI"
+log "6/7 Pack de pilotes, fichier de réponses + LISEZMOI"
+bash "$KIT/drivers/build-drivers.sh" "$DL" "$ISO" "$TMP"
 cp "$KIT/unattend/autounattend.xml" "$ISO/autounattend.xml"
 sed 's/$/\r/' "$KIT/LISEZMOI-ISO.txt" > "$ISO/LISEZMOI.txt"
 

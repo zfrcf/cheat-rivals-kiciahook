@@ -107,10 +107,10 @@ Windows Registry Editor Version 5.00
 ;     indispensable aux mods. Ce build ne modifie PAS le fichier hosts. ---
 
 ; --- Plus de RAM : services lourds et peu utiles ---
-; SysMain (préchargement en mémoire), Windows Insider, Fax : désactivés.
+; Windows Insider, Fax : désactivés.
 ; Indexation Windows Search : manuelle (la recherche fonctionne, sans index en tâche de fond).
-[HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\SysMain]
-"Start"=dword:00000004
+; SysMain reste ACTIF : sur disque dur il accélère nettement l'ouverture des applications, et la
+; mémoire qu'il utilise est du cache libéré instantanément dès qu'une application en a besoin.
 [HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\wisvc]
 "Start"=dword:00000004
 [HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\Fax]

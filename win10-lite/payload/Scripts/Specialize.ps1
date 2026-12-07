@@ -85,6 +85,21 @@ Invoke-Setup "$rt\directx_jun2010.exe" "/Q /T:`"$dx`" /C"
 Invoke-Setup "$dx\DXSETUP.exe" '/silent'
 Remove-Item -LiteralPath $dx, $rt -Recurse -Force
 
+# 7b) Pilotes à jour du PC cible (NVIDIA RTX 2060, Intel Wi-Fi 6E AX210 + Bluetooth, PhysX) :
+#     pack Drivers\drivers.wim du support d'installation (clé USB / DVD encore branché à ce stade)
+$media = Get-PSDrive -PSProvider FileSystem -ErrorAction SilentlyContinue |
+    Where-Object { Test-Path -LiteralPath "$($_.Root)Drivers\win10lite-drivers.txt" } | Select-Object -First 1
+if ($media) {
+    $drv = "$env:SystemRoot\Temp\W10L-Drivers"
+    New-Item -ItemType Directory -Path $drv -Force | Out-Null
+    & dism.exe /Apply-Image /ImageFile:"$($media.Root)Drivers\drivers.wim" /Index:1 /ApplyDir:"$drv" /Quiet 2>&1 | Write-Output
+    Write-Output "Extraction pilotes ($($media.Root)) -> code $LASTEXITCODE"
+    & pnputil.exe /add-driver "$drv\*.inf" /subdirs /install 2>&1 | Select-Object -Last 12 | Write-Output
+    Write-Output "pnputil -> code $LASTEXITCODE (3010 = redémarrage, fait de toute façon par l'installation)"
+    Invoke-Setup "$drv\Apps\PhysX_SystemSoftware.exe" '/s' 10
+    Remove-Item -LiteralPath $drv -Recurse -Force
+} else { Write-Output 'Pack de pilotes introuvable (support retiré ?) : Windows Update installera les pilotes.' }
+
 # 8) Interface style Windows 11 (installée avant la première session : prête dès le premier bureau)
 #    Open-Shell : menu Démarrer ; TaskbarX : icônes centrées + bouton Démarrer d'origine masqué
 Invoke-Setup "$dir\Apps\OpenShellSetup.exe" '/qn ADDLOCAL=StartMenu'
@@ -112,7 +127,7 @@ $lnk.TargetPath = "$tbx\TaskbarX Configurator.exe"; $lnk.WorkingDirectory = $tbx
 Remove-Item -LiteralPath "$dir\Apps\OpenShellSetup.exe", "$dir\Apps\TaskbarX_x64.zip" -Force
 
 # 9) Plus de stockage : pas de fichier d'hibernation, pas de stockage réservé (~7 Go),
-#    système compressé (Compact OS, 2 à 4 Go gagnés, sans perte de performance sensible sur SSD)
+#    système compressé (Compact OS, 2 à 4 Go gagnés ; sur disque dur, moins de lectures = démarrage aussi rapide)
 & powercfg.exe /hibernate off 2>&1 | Write-Output
 & dism.exe /Online /Set-ReservedStorageState /State:Disabled /Quiet 2>&1 | Write-Output
 Write-Output "Stockage reserve desactive -> code $LASTEXITCODE"

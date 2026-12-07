@@ -1,1 +1,1 @@
--tbs=0 -as=cubiceaseinout -asp=300 -lr=400 -oblr=400 -ptbo=0 -stbo=0 -cib=0 -sr=0 -hps=1
+-tbs=0 -as=cubiceaseinout -asp=300 -lr=400 -oblr=400 -ptbo=0 -stbo=0 -cib=0 -sr=0 -hps=1 -hss=1

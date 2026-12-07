@@ -77,6 +77,15 @@ foreach ($v in $vc.Keys | Sort-Object) {
     Check "Visual C++ $v (x86 + x64)" $ok
 }
 Check 'DirectX 9 (d3dx9_43, xinput1_3)' ((Test-Path "$env:SystemRoot\System32\d3dx9_43.dll") -and (Test-Path "$env:SystemRoot\SysWOW64\xinput1_3.dll"))
+$s32 = "$env:SystemRoot\System32"; $s64 = "$env:SystemRoot\SysWOW64"
+Check 'DirectX 11 natif (d3d11, dxgi) + D3DX11/D3DCompiler 43' ((Test-Path "$s32\d3d11.dll") -and (Test-Path "$s32\dxgi.dll") -and (Test-Path "$s32\d3dx11_43.dll") -and (Test-Path "$s64\d3dx11_43.dll") -and (Test-Path "$s32\D3DCompiler_43.dll"))
+$drvList = (& pnputil.exe /enum-drivers) -join "`n"
+foreach ($inf in 'nv_dispi.inf', 'nvhda.inf', 'nvppc.inf', 'netwtw6e.inf', 'ibtusb.inf') {
+    Check "Pilote en magasin : $inf" ($drvList -match [regex]::Escape($inf))
+}
+$physx = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like '*PhysX*' }
+Check 'NVIDIA PhysX installe' ([bool]$physx) ($physx.DisplayName -join ', ')
+Check 'Dossier temporaire des pilotes supprime' (-not (Test-Path "$env:SystemRoot\Temp\W10L-Drivers"))
 Check 'Microsoft Store present' ($inst -contains 'Microsoft.WindowsStore')
 
 # --- Plus de stockage et de RAM ---
@@ -85,7 +94,7 @@ $compact = (& compact.exe /CompactOS:query) -join ' '
 Check 'Systeme compresse (Compact OS)' (($compact -match 'compact') -and ($compact -notmatch 'n.est pas|is not')) ($compact.Substring(0, [Math]::Min(160, $compact.Length)))
 $rs = (& dism.exe /Online /Get-ReservedStorageState) -join ' '
 Check 'Stockage reserve desactive' ($rs -match 'd.sactiv|disabled') ($rs -replace '.*(Reserved|stockage)', '$1')
-Check 'Service SysMain desactive' ((Get-Service SysMain).StartType -eq 'Disabled')
+Check 'Service SysMain actif (disque dur)' ((Get-Service SysMain).StartType -eq 'Automatic')
 Check 'Fond d ecran Win10 Lite en place' ((Get-Item "$env:SystemRoot\Web\Wallpaper\Windows\img0.jpg").Length -lt 2MB)
 
 # Windhawk
