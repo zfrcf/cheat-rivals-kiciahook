@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Pilote la VM de test QEMU (émulation TCG : pas de KVM nécessaire, mais lent).
-#   vm.sh start <iso> <testkit.img> <dossier>   démarre l'installation non surveillée (UEFI)
+#   vm.sh start <iso> <testkit.flp> <dossier>   démarre l'installation non surveillée (UEFI)
 #   vm.sh shot  <dossier> <nom>                 capture d'écran PNG
 #   vm.sh mon   <dossier> "<commande monitor>"   commande QEMU (ex : "sendkey ret", "system_powerdown")
 #   vm.sh log   <dossier>                        lignes de test reçues sur le port série
