@@ -4,27 +4,20 @@
 # Les pilotes restent HORS de install.esd (limite FAT32 de 4 Gio) ; Specialize.ps1 les trouve sur
 # le support d'installation grâce au fichier témoin Drivers\win10lite-drivers.txt.
 set -euo pipefail
-DL="$1/Drivers"; ISO="$2"; T="$3/drivers"
+DL="$1/Drivers"; ISO="$2"; T="$3/drivers"; HERE=$(cd "$(dirname "$0")" && pwd)
 rm -rf "$T"; mkdir -p "$T/NVIDIA" "$T/Intel/WiFi" "$T/Intel/Bluetooth" "$T/Apps"
 
 # NVIDIA 621.47 DCH : seuls les pilotes (affichage, audio HDMI/DP, USB-C de la carte).
 # Pas de télémétrie, pas de NVIDIA App/GeForce Experience/ShadowPlay. Le panneau de configuration
 # NVIDIA arrive tout seul par le Microsoft Store (directive AddSoftware de l'INF DCH).
 7z x -y -bso0 -bsp0 -o"$T/NVIDIA" "$DL/nvidia_621.47.exe" Display.Driver HDAudio PPC
-( cd "$T/NVIDIA/Display.Driver"
-  # Un seul INF utile pour une carte de bureau (les autres sont des variantes OEM : Acer, Dell, HP...)
-  find . -maxdepth 1 -iname '*.inf' ! -iname 'nv_dispi.inf' -delete
-  # Fichiers non référencés par nv_dispi.inf : inutiles (le catalogue NV_DISP.CAT ne vérifie que
-  # les fichiers réellement copiés)
-  awk 'BEGIN{IGNORECASE=1} /^\[/{s=($0 ~ /^\[SourceDisksFiles/)} s && /=/{sub(/[ \t]*=.*/,""); print tolower($0)}' \
-    nv_dispi.inf | sort -u > ../keep.txt
-  for f in *; do
-    lf=$(tr 'A-Z' 'a-z' <<< "$f")
-    [[ "$lf" == nv_dispi.inf || "$lf" == nv_disp.cat ]] && continue
-    grep -qxF "$lf" ../keep.txt || rm -rf -- "$f"
-  done
-  rm -f ../keep.txt )
-find "$T/NVIDIA" \( -iname '*.nvi' -o -iname '*Ext.dll' -o -iname '*Ext64.dll' \) -delete   # programme d'installation NVIDIA, inutile avec pnputil
+# Un seul INF utile pour une carte de bureau (les autres sont des variantes OEM : Acer, Dell, HP...),
+# puis on ne garde que les fichiers que chaque INF installe réellement (sous-dossiers compris) :
+# le programme d'installation NVIDIA (*.nvi, DisplayDriverExt*.dll) est inutile avec pnputil.
+find "$T/NVIDIA/Display.Driver" -maxdepth 1 -iname '*.inf' ! -iname 'nv_dispi.inf' -delete
+python3 -I "$HERE/inf-files.py" prune "$T/NVIDIA/Display.Driver" nv_dispi.inf
+python3 -I "$HERE/inf-files.py" prune "$T/NVIDIA/HDAudio" "$(cd "$T/NVIDIA/HDAudio" && ls *.inf *.INF 2>/dev/null | head -1)"
+python3 -I "$HERE/inf-files.py" prune "$T/NVIDIA/PPC" "$(cd "$T/NVIDIA/PPC" && ls *.inf *.INF 2>/dev/null | head -1)"
 
 # Intel Wi-Fi 6E AX210 24.70.0.3 et Bluetooth 24.80.0.2 (catalogue Microsoft Update, signés WHQL)
 cabextract -q -d "$T/Intel/WiFi" "$DL/intel_wifi_24.70.0.3.cab" 2>/dev/null
@@ -32,6 +25,9 @@ cabextract -q -d "$T/Intel/Bluetooth" "$DL/intel_bt_24.80.0.2.cab" 2>/dev/null
 
 # PhysX (anciens jeux à effets physiques GPU)
 cp "$DL/physx_9.23.1019.exe" "$T/Apps/PhysX_SystemSoftware.exe"
+
+# Contrôle : chaque fichier demandé par chaque INF est bien présent (sinon pnputil refuse le pilote)
+python3 -I "$HERE/inf-files.py" verify "$T" || { echo "ERREUR : pack de pilotes incomplet" >&2; exit 1; }
 
 mkdir -p "$ISO/Drivers"
 rm -f "$ISO/Drivers/drivers.wim"
