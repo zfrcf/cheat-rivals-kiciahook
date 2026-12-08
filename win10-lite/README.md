@@ -34,7 +34,7 @@ effacement automatique) et nom du compte local. Tout le reste est automatique.
    Si c'est « gpt », Windows refusera ce disque sans effacement complet : sauvegarder avant toute conversion.
 2. Démarrer dessus, choisir l'édition correspondant à **votre licence** (aucune activation n'est incluse).
 3. Open-Shell, TaskbarX et les runtimes s'installent pendant l'installation de Windows ; à la première session,
-   Windhawk s'installe (hors ligne) et le menu Démarrer s'ouvre et se referme une fois pour mesurer sa largeur et se centrer.
+   le stockage réservé est coupé, .NET Framework 3.5 s'active (quelques minutes) et Windhawk s'installe (hors ligne), puis le menu Démarrer s'ouvre et se referme une fois pour mesurer sa largeur et se centrer.
 4. Vérification : `powershell -ExecutionPolicy Bypass -File C:\Windows\Setup\Scripts\SelfTest.ps1`
    (rapport dans `C:\Windows\Setup\Scripts\SelfTest-manuel.txt`).
 
