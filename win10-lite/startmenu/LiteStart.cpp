@@ -6,8 +6,13 @@
 // (le menu d'origine reste disponible si LiteStart est arrêté).
 //
 //   LiteStart.exe            démarre en arrière-plan (lancé à l'ouverture de session)
+//   LiteStart.exe -autorun   idem, mais ne fait rien si LiteStart tourne déjà
 //   LiteStart.exe -toggle    ouvre / ferme le menu (bouton Démarrer épinglé au centre de la barre)
 //   LiteStart.exe -show | -hide | -quit
+//
+// Lancé en administrateur (tâche planifiée à l'ouverture de session), le crochet clavier voit aussi la
+// touche Windows quand une fenêtre administrateur a le focus ; les applications sont alors ouvertes
+// via l'Explorateur, donc SANS droits administrateur (comme depuis le vrai menu Démarrer).
 //
 // Données : %APPDATA%\LiteStart\epingles.txt (une application épinglée par ligne).
 
@@ -35,6 +40,8 @@
 #include <sddl.h>
 #include <security.h>
 #include <shellscalingapi.h>
+#include <exdisp.h>
+#include <shldisp.h>
 #include <string>
 #include <vector>
 #include <algorithm>
@@ -969,9 +976,56 @@ static void Toggle(bool fromLauncher) {
 // ------------------------------------------------------------------------------------------------
 // Actions
 // ------------------------------------------------------------------------------------------------
+static bool g_elevated;
+
+static bool IsElevated() {
+    HANDLE tok; TOKEN_ELEVATION e{}; DWORD n = 0;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &tok)) return false;
+    bool r = GetTokenInformation(tok, TokenElevation, &e, sizeof(e), &n) && e.TokenIsElevated;
+    CloseHandle(tok);
+    return r;
+}
+
+// Ouvre via le bureau de l'Explorateur (IShellDispatch2::ShellExecute) : le programme démarre avec les
+// droits de l'Explorateur (utilisateur standard), même si LiteStart tourne en administrateur.
+static bool ShellExecuteViaExplorer(const std::wstring& file, const wchar_t* params) {
+    static const CLSID kShellWindows = {0x9BA05972, 0xF6A8, 0x11CF, {0xA4, 0x42, 0x00, 0xA0, 0xC9, 0x0A, 0x8F, 0x39}};
+    static const GUID kTopLevelBrowser = {0x4C96BE40, 0x915C, 0x11CF, {0x99, 0xD3, 0x00, 0xAA, 0x00, 0x4A, 0xE8, 0x37}};
+    bool ok = false;
+    IShellWindows* sw = nullptr; IDispatch* disp = nullptr; IServiceProvider* sp = nullptr; IShellBrowser* sb = nullptr;
+    IShellView* sv = nullptr; IDispatch* bg = nullptr; IShellFolderViewDual* fv = nullptr; IDispatch* app = nullptr;
+    IShellDispatch2* sd = nullptr;
+    VARIANT loc; VariantInit(&loc); loc.vt = VT_I4; loc.lVal = CSIDL_DESKTOP;
+    VARIANT none; VariantInit(&none);
+    long hw = 0;
+    if (SUCCEEDED(CoCreateInstance(kShellWindows, nullptr, CLSCTX_LOCAL_SERVER, IID_IShellWindows, (void**)&sw)) &&
+        sw->FindWindowSW(&loc, &none, SWC_DESKTOP, &hw, SWFO_NEEDDISPATCH, &disp) == S_OK && disp &&
+        SUCCEEDED(disp->QueryInterface(IID_IServiceProvider, (void**)&sp)) &&
+        SUCCEEDED(sp->QueryService(kTopLevelBrowser, IID_IShellBrowser, (void**)&sb)) &&
+        SUCCEEDED(sb->QueryActiveShellView(&sv)) &&
+        SUCCEEDED(sv->GetItemObject(SVGIO_BACKGROUND, IID_IDispatch, (void**)&bg)) &&
+        SUCCEEDED(bg->QueryInterface(IID_IShellFolderViewDual, (void**)&fv)) &&
+        SUCCEEDED(fv->get_Application(&app)) &&
+        SUCCEEDED(app->QueryInterface(IID_IShellDispatch2, (void**)&sd))) {
+        BSTR f = SysAllocString(file.c_str());
+        VARIANT a; VariantInit(&a);
+        if (params && *params) { a.vt = VT_BSTR; a.bstrVal = SysAllocString(params); }
+        VARIANT show; VariantInit(&show); show.vt = VT_I4; show.lVal = SW_SHOWNORMAL;
+        ok = SUCCEEDED(sd->ShellExecute(f, a, none, none, show));
+        VariantClear(&a); SysFreeString(f);
+    }
+    IUnknown* all[] = {sd, app, fv, bg, sv, sb, sp, disp, sw};
+    for (IUnknown* u : all) if (u) u->Release();
+    return ok;
+}
+
 static void ShellOpen(const std::wstring& file, const wchar_t* params = nullptr) {
     Hide();
     AllowSetForegroundWindow(ASFW_ANY);
+    if (g_elevated) {
+        if (ShellExecuteViaExplorer(file, params)) return;
+        Log(L"Lancement via l'Explorateur impossible, lancement direct : %ls", file.c_str());
+    }
     SHELLEXECUTEINFOW sei{sizeof(sei)};
     sei.fMask = SEE_MASK_NOASYNC;
     sei.lpFile = file.c_str();
@@ -1317,9 +1371,12 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR cmd, int) {
     else if (args.find(L"-show") != std::wstring::npos) request = WM_APP_SHOW;
     else if (args.find(L"-hide") != std::wstring::npos) request = WM_APP_HIDE;
     else if (args.find(L"-quit") != std::wstring::npos) request = WM_CLOSE;
+    bool autorun = args.find(L"-autorun") != std::wstring::npos;
 
     HANDLE mtx = CreateMutexW(nullptr, TRUE, L"Local\\LiteStart.Instance");
-    if (GetLastError() == ERROR_ALREADY_EXISTS) {
+    DWORD merr = GetLastError();   // ACCESS_DENIED : le mutex appartient à une instance lancée en administrateur
+    if (merr == ERROR_ALREADY_EXISTS || (!mtx && merr == ERROR_ACCESS_DENIED)) {
+        if (autorun) return 0;
         // Une instance tourne déjà : on lui transmet la demande
         for (int i = 0; i < 20; i++) {
             if (HWND w = FindWindowW(kClass, nullptr)) {
@@ -1353,6 +1410,10 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR cmd, int) {
     g_hwnd = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_TOPMOST, kClass, L"Démarrer", WS_POPUP,
                              0, 0, 1, 1, nullptr, nullptr, inst, nullptr);
     if (!g_hwnd) return 1;
+    g_elevated = IsElevated();
+    // Les demandes du bouton Démarrer (processus non administrateur) doivent passer l'isolation UIPI
+    for (UINT m : {(UINT)WM_APP_TOGGLE, (UINT)WM_APP_SHOW, (UINT)WM_APP_HIDE, (UINT)WM_APP_REFRESH, (UINT)WM_CLOSE})
+        ChangeWindowMessageFilterEx(g_hwnd, m, MSGFLT_ALLOW, nullptr);
 
     g_hook = SetWindowsHookExW(WH_KEYBOARD_LL, KeyHook, inst, 0);
     if (!g_hook) Log(L"Crochet clavier impossible (%lu)", GetLastError());
@@ -1364,7 +1425,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR cmd, int) {
     UINT dx = 96, dy = 96;
     if (SUCCEEDED(GetDpiForMonitor(mon, MDT_EFFECTIVE_DPI, &dx, &dy))) g_scale = dx / 96.f;
     SetTimer(g_hwnd, TIMER_PRELOAD, 30, nullptr);
-    Log(L"LiteStart prêt : %u applications, %u épinglées, crochet %ls", (unsigned)g_apps.size(), (unsigned)VisiblePins().size(), g_hook ? L"actif" : L"absent");
+    Log(L"LiteStart prêt : %u applications, %u épinglées, crochet %ls, mode %ls", (unsigned)g_apps.size(), (unsigned)VisiblePins().size(),
+        g_hook ? L"actif" : L"absent", g_elevated ? L"administrateur" : L"standard");
     if (request) PostMessageW(g_hwnd, request, 0, 0);
 
     MSG m;
