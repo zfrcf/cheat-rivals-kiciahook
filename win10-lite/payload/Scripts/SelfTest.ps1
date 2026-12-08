@@ -67,7 +67,9 @@ Check 'Bouton Demarrer d origine masque (TaskbarX -hps=1)' ((Get-ItemProperty 'H
 
 # --- Compatibilité des applications ---
 $nfx = Get-WindowsOptionalFeature -Online -FeatureName NetFx3
-Check '.NET Framework 3.5 active' ($nfx.State -eq 'Enabled') ([string]$nfx.State)
+# Activé à la première session : juste après, il peut rester « EnablePending » jusqu'au redémarrage suivant
+$nfxOk = ($nfx.State -eq 'Enabled') -or ($Tag -eq 'phase1' -and [string]$nfx.State -eq 'EnablePending')
+Check '.NET Framework 3.5 active' $nfxOk ([string]$nfx.State)
 $vc = @{ '2005' = 'msvcr80.dll'; '2008' = 'msvcr90.dll'; '2010' = 'msvcr100.dll'; '2012' = 'msvcr110.dll'; '2013' = 'msvcr120.dll'; '2015-2022' = 'vcruntime140.dll' }
 $sxs = Get-ChildItem "$env:SystemRoot\WinSxS" -Directory -Filter '*microsoft.vc*crt*' -ErrorAction SilentlyContinue
 foreach ($v in $vc.Keys | Sort-Object) {

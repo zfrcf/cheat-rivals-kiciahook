@@ -1,9 +1,23 @@
 ﻿# Win10 Lite FR - première ouverture de session (compte administrateur créé à l'installation)
-# Installe Windhawk (Open-Shell et TaskbarX sont déjà installés pendant la passe specialize),
+# Coupe le stockage réservé, active .NET 3.5, installe Windhawk (Open-Shell et TaskbarX sont déjà
+# installés pendant la passe specialize),
 # désactive les tâches planifiées de télémétrie, puis lance les outils d'interface.
 $ErrorActionPreference = 'Continue'
 $dir = 'C:\Windows\Setup\Scripts'
 Start-Transcript -Path "$dir\FirstLogon.log" -Append | Out-Null
+
+# --- Plus de stockage : stockage réservé désactivé (~7 Go ; Windows le réactive pendant l'OOBE).
+#     Avant .NET 3.5 : DISM refuse ce réglage tant qu'une opération de maintenance est en cours. ---
+& dism.exe /Online /Set-ReservedStorageState /State:Disabled /Quiet 2>&1 | Write-Output
+Write-Output "Stockage reserve desactive -> code $LASTEXITCODE"
+
+# --- .NET Framework 3.5 (vieux logiciels et jeux) depuis les sources officielles du support, sans Internet.
+#     Ici et pas pendant l'installation : tous les profils utilisateurs existent, la finalisation réussit. ---
+if (Test-Path "$dir\sxs") {
+    & dism.exe /Online /Enable-Feature /FeatureName:NetFx3 /All /Source:"$dir\sxs" /LimitAccess /NoRestart /Quiet 2>&1 | Write-Output
+    Write-Output "NetFx3 -> code $LASTEXITCODE (3010 = finalisé au prochain redémarrage)"
+    Remove-Item -LiteralPath "$dir\sxs" -Recurse -Force -ErrorAction SilentlyContinue
+}
 
 # --- Windhawk : installeur hors ligne officiel (compilateur de mods inclus, aucune connexion requise) ---
 # Aucune exclusion Defender ajoutée par défaut.

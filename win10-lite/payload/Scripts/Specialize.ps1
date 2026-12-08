@@ -69,13 +69,10 @@ foreach ($p in "$env:SystemRoot\SysWOW64\OneDriveSetup.exe", "$env:SystemRoot\Sy
     }
 }
 
-# 7) Compatibilité des applications : .NET Framework 3.5 (sources officielles du support),
-#    Visual C++ 2005 à 2022 (x86 + x64) et DirectX 9 (d3dx9, xinput...) pour les jeux et vieux logiciels
-if (Test-Path "$dir\sxs") {
-    & dism.exe /Online /Enable-Feature /FeatureName:NetFx3 /All /Source:"$dir\sxs" /LimitAccess /NoRestart /Quiet 2>&1 | Write-Output
-    Write-Output "NetFx3 -> code $LASTEXITCODE"
-    Remove-Item -LiteralPath "$dir\sxs" -Recurse -Force
-}
+# 7) Compatibilité des applications : Visual C++ 2005 à 2022 (x86 + x64) et DirectX 9 (d3dx9, xinput...)
+#    pour les jeux et vieux logiciels. .NET Framework 3.5 est activé à la première session (FirstLogon.ps1) :
+#    activé ici, sa finalisation au démarrage suivant tombe pendant la création des comptes (OOBE), échoue
+#    (0x800f0922) et Windows annule alors TOUTES les modifications en attente (dont le retrait d'IE).
 $rt = "$dir\Apps\Runtimes"
 foreach ($v in '2005', '2008') { foreach ($a in 'x86', 'x64') { Invoke-Setup "$rt\vc${v}_$a.exe" '/q' } }
 foreach ($a in 'x86', 'x64') { Invoke-Setup "$rt\vc2010_$a.exe" '/q /norestart' }
@@ -126,11 +123,10 @@ $lnk = $ws.CreateShortcut("$progs\TaskbarX\Réglages TaskbarX.lnk")
 $lnk.TargetPath = "$tbx\TaskbarX Configurator.exe"; $lnk.WorkingDirectory = $tbx; $lnk.Save()
 Remove-Item -LiteralPath "$dir\Apps\OpenShellSetup.exe", "$dir\Apps\TaskbarX_x64.zip" -Force
 
-# 9) Plus de stockage : pas de fichier d'hibernation, pas de stockage réservé (~7 Go),
-#    système compressé (Compact OS, 2 à 4 Go gagnés ; sur disque dur, moins de lectures = démarrage aussi rapide)
+# 9) Plus de stockage : pas de fichier d'hibernation, système compressé (Compact OS, 2 à 4 Go gagnés ;
+#    sur disque dur, moins de lectures = démarrage aussi rapide). Le stockage réservé est coupé par
+#    machine.reg (ShippedWithReserves=0) puis par DISM à la première session (Windows le réactive pendant l'OOBE).
 & powercfg.exe /hibernate off 2>&1 | Write-Output
-& dism.exe /Online /Set-ReservedStorageState /State:Disabled /Quiet 2>&1 | Write-Output
-Write-Output "Stockage reserve desactive -> code $LASTEXITCODE"
 & compact.exe /CompactOS:always 2>&1 | Select-Object -Last 3 | Write-Output
 
 Write-Output 'Specialize termine.'

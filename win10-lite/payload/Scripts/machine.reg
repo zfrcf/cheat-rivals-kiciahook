@@ -118,3 +118,9 @@ Windows Registry Editor Version 5.00
 [HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\WSearch]
 "Start"=dword:00000003
 "DelayedAutostart"=dword:00000000
+
+; --- Plus de stockage : pas de stockage réservé (~7 Go) ---
+; Posé avant le premier démarrage, ce réglage empêche Windows de créer la réserve ;
+; FirstLogon.ps1 la désactive aussi par DISM (double sécurité).
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\ReserveManager]
+"ShippedWithReserves"=dword:00000000
