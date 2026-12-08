@@ -371,8 +371,12 @@ static void EnumApps() {
 }
 
 static std::wstring PinsFile() { return AppDataDir() + L"\\epingles.txt"; }
+// Épingles par défaut (aucun fichier) : recalculées à chaque ouverture, car à la première session
+// une partie des applis n'est pas encore enregistrée quand LiteStart démarre
+static bool g_defaultPins = false;
 
 static void SavePins() {
+    g_defaultPins = false;
     std::string out;
     for (auto& id : g_pins) {
         int n = WideCharToMultiByte(CP_UTF8, 0, id.c_str(), -1, nullptr, 0, nullptr, nullptr);
@@ -402,6 +406,7 @@ static bool LoadPins() {
         if (e == std::wstring::npos) break;
         p = e + 1;
     }
+    g_defaultPins = false;
     return true;
 }
 
@@ -416,6 +421,7 @@ static void DefaultPins() {
         }
         if (i >= 0 && std::find(g_pins.begin(), g_pins.end(), g_apps[i].id) == g_pins.end()) g_pins.push_back(g_apps[i].id);
     }
+    g_defaultPins = true;
 }
 
 static std::vector<int> VisiblePins() {
@@ -948,7 +954,7 @@ static void Show() {
     if (FAILED(GetDpiForMonitor(mon, MDT_EFFECTIVE_DPI, &dx, &dy))) dx = 96;
     g_scale = dx / 96.f;
     if (g_apps.empty() || GetTickCount() - g_enumTick > 30000) EnumApps();
-    if (g_pins.empty() && !LoadPins()) DefaultPins();
+    if ((g_pins.empty() || g_defaultPins) && !LoadPins()) DefaultPins();
     LoadRecent();
     g_view = V_HOME; g_query.clear(); g_page = 0; g_scroll = 0; g_sel = 0;
     g_hoverKind = g_downKind = H_NONE;
@@ -1234,7 +1240,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_APP_TOGGLE: Toggle(wp == 2); return 0;
     case WM_APP_SHOW: Show(); return 0;
     case WM_APP_HIDE: Hide(); return 0;
-    case WM_APP_REFRESH: EnumApps(); if (g_pins.empty() && !LoadPins()) DefaultPins(); return 0;
+    case WM_APP_REFRESH: EnumApps(); if ((g_pins.empty() || g_defaultPins) && !LoadPins()) DefaultPins(); return 0;
     case WM_TIMER:
         if (wp == TIMER_ANIM) {
             float t = (GetTickCount() - g_animStart) / 190.f;

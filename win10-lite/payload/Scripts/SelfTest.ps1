@@ -85,6 +85,12 @@ if ($lsw -ne [IntPtr]::Zero) {
 Check 'Menu Demarrer s ouvre et se ferme' ($shown -and $hidden) $geo
 $lnkT = (New-Object -ComObject WScript.Shell).CreateShortcut("$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Démarrer.lnk")
 Check 'Bouton Demarrer centre epingle (ouvre LiteStart)' ($lnkT.TargetPath -like '*\LiteStart\LiteStart.exe' -and $lnkT.Arguments -eq '-toggle') ($lnkT.TargetPath + ' ' + $lnkT.Arguments)
+# Épingle réellement posée par LayoutModification.xml (copie du raccourci et/ou liste Taskband de l'utilisateur)
+$tbDir = "$env:APPDATA\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar"
+$tbLnk = @(Get-ChildItem $tbDir -Filter *.lnk -ea 0 | ForEach-Object { (New-Object -ComObject WScript.Shell).CreateShortcut($_.FullName).TargetPath })
+$tbFav = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Taskband' -ea 0).Favorites
+$tbTxt = if ($tbFav) { [Text.Encoding]::Unicode.GetString($tbFav) } else { '' }
+Check 'Bouton Demarrer present dans la barre des taches' ((@($tbLnk | Where-Object { $_ -like '*\LiteStart\LiteStart.exe' }).Count -gt 0) -or ($tbTxt -match 'LiteStart|D.marrer\.lnk')) ((Get-ChildItem $tbDir -Filter *.lnk -ea 0).Name -join ', ')
 Check 'Open-Shell absent (remplace par LiteStart)' (-not (Test-Path "$env:ProgramFiles\Open-Shell"))
 Check 'Bouton Demarrer d origine masque (TaskbarX -hps=1)' ((Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run').TaskbarX -match '-hps=1')
 
