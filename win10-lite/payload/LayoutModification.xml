@@ -9,9 +9,10 @@
   <CustomTaskbarLayoutCollection PinListPlacement="Replace">
     <defaultlayout:TaskbarLayout>
       <taskbar:TaskbarPinList>
-        <taskbar:DesktopApp DesktopApplicationLinkPath="%ALLUSERSPROFILE%\Microsoft\Windows\Start Menu\Programs\Démarrer.lnk" />
-        <taskbar:DesktopApp DesktopApplicationID="Microsoft.Windows.Explorer" />
+        <!-- Windows 10 affiche ces épingles dans l'ordre inverse : Démarrer se retrouve en premier, comme sous Windows 11 -->
         <taskbar:DesktopApp DesktopApplicationID="MSEdge" />
+        <taskbar:DesktopApp DesktopApplicationID="Microsoft.Windows.Explorer" />
+        <taskbar:DesktopApp DesktopApplicationLinkPath="%ALLUSERSPROFILE%\Microsoft\Windows\Start Menu\Programs\Démarrer.lnk" />
       </taskbar:TaskbarPinList>
     </defaultlayout:TaskbarLayout>
   </CustomTaskbarLayoutCollection>
