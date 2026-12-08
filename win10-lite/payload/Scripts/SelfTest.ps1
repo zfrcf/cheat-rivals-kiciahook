@@ -66,13 +66,13 @@ Say ("  Journal LiteStart : " + $lsLog)
 $nApps = if ($lsLog -match '(\d+) applications') { [int]$Matches[1] } else { 0 }
 Check 'LiteStart : applications listees + touche Windows captee + mode administrateur' (($nApps -ge 20) -and ($lsLog -match 'crochet actif') -and ($lsLog -match 'mode administrateur')) ("$nApps applications")
 Add-Type -Namespace W10L -Name LS -MemberDefinition @'
-[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern System.IntPtr FindWindow(string c, string w);
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern System.IntPtr FindWindow(string c, System.IntPtr w);
 [DllImport("user32.dll")] public static extern bool PostMessage(System.IntPtr h, uint m, System.IntPtr w, System.IntPtr l);
 [DllImport("user32.dll")] public static extern bool IsWindowVisible(System.IntPtr h);
 [DllImport("user32.dll")] public static extern bool GetWindowRect(System.IntPtr h, out RECT r);
 public struct RECT { public int Left, Top, Right, Bottom; }
 '@
-$lsw = [W10L.LS]::FindWindow('LiteStartMenu', $null)
+$lsw = [W10L.LS]::FindWindow('LiteStartMenu', [IntPtr]::Zero)   # $null deviendrait "" (titre vide) : passer un pointeur nul
 $shown = $false; $hidden = $false; $geo = ''
 if ($lsw -ne [IntPtr]::Zero) {
     [void][W10L.LS]::PostMessage($lsw, 0x8002, [IntPtr]::Zero, [IntPtr]::Zero)   # WM_APP+2 : ouvrir
