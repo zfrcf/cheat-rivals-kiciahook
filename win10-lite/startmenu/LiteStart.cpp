@@ -331,9 +331,15 @@ static void EnumApps() {
     while (en->Next(1, &it, nullptr) == S_OK) {
         LPWSTR nm = nullptr, pid = nullptr;
         if (SUCCEEDED(it->GetDisplayName(SIGDN_NORMALDISPLAY, &nm)) && SUCCEEDED(it->GetDisplayName(SIGDN_PARENTRELATIVEPARSING, &pid)) && nm && *nm) {
-            App a; a.name = nm; a.id = pid; a.item = it; it->AddRef();
+            App a; a.name = nm; a.id = pid;
             a.fold = Fold(a.name);
             a.idFold = Fold(a.id);
+            // Le raccourci « Démarrer » de la barre des tâches lance LiteStart lui-même : inutile dans la liste
+            size_t L = a.idFold.size();
+            if (a.idFold.find(L"litestart") != std::wstring::npos || (L >= 13 && a.idFold.compare(L - 13, 13, L"\\demarrer.lnk") == 0)) {
+                CoTaskMemFree(nm); CoTaskMemFree(pid); it->Release(); continue;
+            }
+            a.item = it; it->AddRef();
             wchar_t c = a.fold.empty() ? L'#' : a.fold[0];
             a.letter = (c >= L'a' && c <= L'z') ? (wchar_t)(c - 32) : L'#';
             fresh.push_back(a);
@@ -786,6 +792,27 @@ static void DrawSearch() {
     }
 }
 
+// Icône « dossier » dessinée (le glyphe Explorateur n'existe pas dans Segoe MDL2 Assets de Windows 10)
+static void FolderIcon(float cx, float cy, D2D1_COLOR_F col) {
+    ID2D1PathGeometry* g = nullptr; ID2D1GeometrySink* k = nullptr;
+    if (FAILED(g_d2d->CreatePathGeometry(&g))) return;
+    if (SUCCEEDED(g->Open(&k))) {
+        float x0 = cx - 8.5f, x1 = cx + 8.5f, y0 = cy - 7, y1 = cy + 7;
+        k->BeginFigure(D2D1::Point2F(x0, y0 + 1.5f), D2D1_FIGURE_BEGIN_HOLLOW);
+        D2D1_POINT_2F pts[] = {{x0 + 1.5f, y0}, {x0 + 6, y0}, {x0 + 8, y0 + 2.5f}, {x1 - 1.5f, y0 + 2.5f}, {x1, y0 + 4},
+                               {x1, y1 - 1.5f}, {x1 - 1.5f, y1}, {x0 + 1.5f, y1}, {x0, y1 - 1.5f}};
+        k->AddLines(pts, 9);
+        k->EndFigure(D2D1_FIGURE_END_CLOSED);
+        k->BeginFigure(D2D1::Point2F(x0, y0 + 5), D2D1_FIGURE_BEGIN_HOLLOW);
+        k->AddLine(D2D1::Point2F(x1, y0 + 5));
+        k->EndFigure(D2D1_FIGURE_END_OPEN);
+        k->Close(); k->Release();
+        g_br->SetColor(col);
+        g_rt->DrawGeometry(g, g_br, 1.1f);
+    }
+    g->Release();
+}
+
 static void DrawBottom() {
     // Utilisateur
     float nw = std::min(220.f, TextWidth(g_userName, tfBtn));
@@ -809,11 +836,12 @@ static void DrawBottom() {
     AddHit(ur, H_USER, 0);
     // Explorateur, Paramètres, Alimentation
     struct B { const wchar_t* g; int kind; float x; } bs[] = {
-        {L"\uE8B7", H_EXPLORER, MW - 52 - 40 - 8 - 40 - 8 - 40}, {L"\uE713", H_SETTINGS, MW - 52 - 40 - 8 - 40}, {L"\uE7E8", H_POWER, MW - 52 - 40}};
+        {L"", H_EXPLORER, MW - 52 - 40 - 8 - 40 - 8 - 40}, {L"\uE713", H_SETTINGS, MW - 52 - 40 - 8 - 40}, {L"\uE7E8", H_POWER, MW - 52 - 40}};
     for (auto& b : bs) {
         D2D1_RECT_F r = R(b.x, BOT + 12, b.x + 40, BOT + 52);
         HoverBg(r, b.kind, 0);
-        Text(b.g, tfGlyph, r, White(0.95f));
+        if (b.kind == H_EXPLORER) FolderIcon(b.x + 20, BOT + 32, White(0.95f));
+        else Text(b.g, tfGlyph, r, White(0.95f));
         AddHit(r, b.kind, 0);
     }
 }
@@ -829,7 +857,7 @@ static void Render() {
     // Ombre douce (anneaux superposés)
     for (int i = (int)SH - 2; i >= 1; i--) {
         float k = 1.f - i / SH;
-        g_br->SetColor(D2D1::ColorF(0, 0, 0, 0.018f * k));
+        g_br->SetColor(D2D1::ColorF(0, 0, 0, 0.026f * k));
         g_rt->FillRoundedRectangle(D2D1::RoundedRect(R(SH - i, SH - i + 6, SH + MW + i, SH + MH + i + 2), RAD + i, RAD + i), g_br);
     }
     g_rt->SetTransform(D2D1::Matrix3x2F::Translation(SH, SH));
@@ -934,7 +962,7 @@ static void Show() {
 static void Toggle(bool fromLauncher) {
     if (g_visible) { Hide(); return; }
     // Clic sur le bouton Démarrer alors que le menu était ouvert : le clic l'a déjà fermé
-    if (fromLauncher && GetTickCount() - g_hideTick < 350) return;
+    if (fromLauncher && GetTickCount() - g_hideTick < 700) return;
     Show();
 }
 
@@ -1235,9 +1263,8 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     }
     case WM_KEYDOWN:
         switch (wp) {
-        case VK_ESCAPE:
-            if (!g_query.empty()) SetQuery(L"");
-            else if (g_view == V_ALL) { g_view = V_HOME; Redraw(); }
+        case VK_ESCAPE:   // comme Windows 11 : Échap referme le menu (retour à l'accueil depuis « Toutes les applications »)
+            if (g_view == V_ALL) { g_view = V_HOME; Redraw(); }
             else Hide();
             return 0;
         case VK_RETURN:
