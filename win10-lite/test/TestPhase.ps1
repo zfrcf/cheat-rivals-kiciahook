@@ -11,8 +11,8 @@ if ($Phase -eq 1) {
     Copy-Item -Path "$PSScriptRoot\*" -Destination $work -Recurse -Force
     # Attendre que StartShellTools ait lancé l'interface (VM lente : jusqu'à 25 min)
     $deadline = (Get-Date).AddMinutes(25)
-    while ((Get-Date) -lt $deadline -and -not ((Get-Process TaskbarX -ea 0) -and (Get-Process StartMenu -ea 0) -and (Get-Process windhawk -ea 0))) { Start-Sleep 15 }
-    Com ("Processus : TaskbarX={0} StartMenu={1} windhawk={2}" -f [bool](Get-Process TaskbarX -ea 0), [bool](Get-Process StartMenu -ea 0), [bool](Get-Process windhawk -ea 0))
+    while ((Get-Date) -lt $deadline -and -not ((Get-Process TaskbarX -ea 0) -and (Get-Process LiteStart -ea 0) -and (Get-Process windhawk -ea 0))) { Start-Sleep 15 }
+    Com ("Processus : TaskbarX={0} LiteStart={1} windhawk={2}" -f [bool](Get-Process TaskbarX -ea 0), [bool](Get-Process LiteStart -ea 0), [bool](Get-Process windhawk -ea 0))
     # Installer le mod-témoin comme le fait Windhawk (DLL compilée + clé de registre)
     $ini = "$env:ProgramFiles\Windhawk\windhawk.ini"
     if (Test-Path $ini) { Com ("windhawk.ini : " + ((Get-Content $ini) -join ' ; ')) }
@@ -43,7 +43,7 @@ if ($Phase -eq 1) {
     Stop-Transcript | Out-Null
     shutdown.exe /r /t 20 /c "Win10 Lite test phase 2"
 } else {
-    Start-Sleep 300   # laisser démarrer TaskbarX / Open-Shell / Windhawk (Run) sur VM lente
+    Start-Sleep 300   # laisser démarrer TaskbarX / LiteStart / Windhawk sur VM lente
     & powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\Windows\Setup\Scripts\SelfTest.ps1 -Tag phase2 -Serial -ExpectTestMod
     Unregister-ScheduledTask -TaskName 'W10LTest2' -Confirm:$false
     Com 'ALLDONE'

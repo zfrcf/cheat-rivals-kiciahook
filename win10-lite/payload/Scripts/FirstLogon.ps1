@@ -1,6 +1,6 @@
 ﻿# Win10 Lite FR - première ouverture de session (compte administrateur créé à l'installation)
-# Coupe le stockage réservé, active .NET 3.5, installe Windhawk (Open-Shell et TaskbarX sont déjà
-# installés pendant la passe specialize),
+# Coupe le stockage réservé, active .NET 3.5, installe Windhawk (le menu Démarrer LiteStart et TaskbarX
+# sont déjà installés pendant la passe specialize),
 # désactive les tâches planifiées de télémétrie, puis lance les outils d'interface.
 $ErrorActionPreference = 'Continue'
 $dir = 'C:\Windows\Setup\Scripts'

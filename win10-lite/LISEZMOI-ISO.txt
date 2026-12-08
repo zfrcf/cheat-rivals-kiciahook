@@ -11,7 +11,8 @@ Le reste est automatique :
  - Désactivé : publicités/suggestions, applis installées en douce, recherche Bing, télémétrie
    (au minimum de l'édition), Copilot et IA dans Windows et Edge, bascule forcée vers Windows 11.
  - Ajouté : thème sombre, fond d'écran original, barre des tâches centrée avec bouton Démarrer au
-   centre, menu Démarrer Open-Shell skin « Win10 Lite 11 » (sombre, arrondi, centré), Windhawk
+   centre, menu Démarrer LiteStart façon Windows 11 (sombre, arrondi, centré, recherche, épingles,
+   recommandations ; touche Windows et Ctrl+Échap), Windhawk
    préinstallé (serveur de symboles libre, hosts intact), .NET 3.5, Visual C++ 2005-2022,
    DirectX 9/10/11 (juin 2010, en plus des DirectX 11/12 natifs), PhysX.
  - Pilotes à jour (dossier Drivers) : NVIDIA 621.47 (RTX 2060), Intel Wi-Fi 6E AX210, Intel Bluetooth.

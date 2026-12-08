@@ -56,13 +56,36 @@ Check 'Explorateur actif' ([bool]$ex)
 Check 'Theme sombre' ((Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize').SystemUsesLightTheme -eq 0)
 Check 'TaskbarX en cours (icones centrees)' ([bool](Get-Process TaskbarX))
 Check 'TaskbarX au demarrage' ([bool](Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run').TaskbarX)
-Check 'Open-Shell en cours (menu Demarrer)' ([bool](Get-Process StartMenu))
-$skins = (Get-ChildItem "$env:ProgramFiles\Open-Shell\Skins" -Filter *.skin7).BaseName
-Say ("  Skins Open-Shell : " + ($skins -join ', '))
-Check 'Skin Win10 Lite 11 installe et choisi' (($skins -contains 'Win10 Lite 11') -and ((Get-ItemProperty 'HKCU:\Software\OpenShell\StartMenu\Settings').SkinW7 -eq 'Win10 Lite 11'))
-$osk = Get-ItemProperty 'HKCU:\Software\OpenShell\StartMenu\Settings'
-Check 'Menu Demarrer centre (decalage calcule)' ($osk.HorizontalMenuOffset -gt 0) ("decalage {0} px, largeur menu {1} px" -f $osk.HorizontalMenuOffset, $osk.W10L_MenuWidth96)
-Check 'Bouton Demarrer centre epingle' (Test-Path "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Démarrer.lnk")
+# Menu Démarrer LiteStart (style Windows 11)
+$lsp = Get-Process LiteStart
+Check 'LiteStart en cours (menu Demarrer)' ([bool]$lsp) ("{0:N1} Mo en memoire" -f (($lsp | Measure-Object WorkingSet64 -Sum).Sum / 1MB))
+$lsTask = Get-ScheduledTask -TaskPath '\Win10Lite\' -TaskName 'LiteStart'
+Check 'LiteStart lance a l ouverture de session (tache, droits eleves)' ($lsTask -and [string]$lsTask.Principal.RunLevel -eq 'Highest')
+$lsLog = (Get-Content -LiteralPath "$env:TEMP\LiteStart.log" -Encoding UTF8 -Raw) -replace '\s+', ' '
+Say ("  Journal LiteStart : " + $lsLog)
+$nApps = if ($lsLog -match '(\d+) applications') { [int]$Matches[1] } else { 0 }
+Check 'LiteStart : applications listees + touche Windows captee + mode administrateur' (($nApps -ge 20) -and ($lsLog -match 'crochet actif') -and ($lsLog -match 'mode administrateur')) ("$nApps applications")
+Add-Type -Namespace W10L -Name LS -MemberDefinition @'
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern System.IntPtr FindWindow(string c, string w);
+[DllImport("user32.dll")] public static extern bool PostMessage(System.IntPtr h, uint m, System.IntPtr w, System.IntPtr l);
+[DllImport("user32.dll")] public static extern bool IsWindowVisible(System.IntPtr h);
+[DllImport("user32.dll")] public static extern bool GetWindowRect(System.IntPtr h, out RECT r);
+public struct RECT { public int Left, Top, Right, Bottom; }
+'@
+$lsw = [W10L.LS]::FindWindow('LiteStartMenu', $null)
+$shown = $false; $hidden = $false; $geo = ''
+if ($lsw -ne [IntPtr]::Zero) {
+    [void][W10L.LS]::PostMessage($lsw, 0x8002, [IntPtr]::Zero, [IntPtr]::Zero)   # WM_APP+2 : ouvrir
+    for ($i = 0; $i -lt 20 -and -not $shown; $i++) { Start-Sleep -Milliseconds 500; $shown = [W10L.LS]::IsWindowVisible($lsw) }
+    $r = New-Object W10L.LS+RECT; if ([W10L.LS]::GetWindowRect($lsw, [ref]$r)) { $geo = "{0}x{1} en ({2},{3})" -f ($r.Right - $r.Left), ($r.Bottom - $r.Top), $r.Left, $r.Top }
+    if ($Serial) { Say '  MENU-OUVERT (capture)'; Start-Sleep 20 }
+    [void][W10L.LS]::PostMessage($lsw, 0x8003, [IntPtr]::Zero, [IntPtr]::Zero)   # WM_APP+3 : fermer
+    Start-Sleep 2; $hidden = -not [W10L.LS]::IsWindowVisible($lsw)
+}
+Check 'Menu Demarrer s ouvre et se ferme' ($shown -and $hidden) $geo
+$lnkT = (New-Object -ComObject WScript.Shell).CreateShortcut("$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Démarrer.lnk")
+Check 'Bouton Demarrer centre epingle (ouvre LiteStart)' ($lnkT.TargetPath -like '*\LiteStart\LiteStart.exe' -and $lnkT.Arguments -eq '-toggle') ($lnkT.TargetPath + ' ' + $lnkT.Arguments)
+Check 'Open-Shell absent (remplace par LiteStart)' (-not (Test-Path "$env:ProgramFiles\Open-Shell"))
 Check 'Bouton Demarrer d origine masque (TaskbarX -hps=1)' ((Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run').TaskbarX -match '-hps=1')
 
 # --- Compatibilité des applications ---
@@ -108,8 +131,8 @@ Check 'Moteur Windhawk injecte dans explorer.exe' ($whMods.Count -gt 0)
 if ($ExpectTestMod) {
     Check 'Mod de test Windhawk charge dans explorer' (Test-Path 'C:\Windows\Temp\w10lite-windhawk-mod-ok.txt') ((Get-Content 'C:\Windows\Temp\w10lite-windhawk-mod-ok.txt' -Raw) -replace '\s+', ' ')
 }
-$crash = Get-WinEvent -FilterHashtable @{LogName = 'Application'; Id = 1000; StartTime = $os.LastBootUpTime } | Where-Object { $_.Message -match 'explorer\.exe|StartMenu|TaskbarX|windhawk' }
-Check 'Aucun plantage explorer/Open-Shell/TaskbarX/Windhawk' (-not $crash) ($crash | Select-Object -First 1 | ForEach-Object { $_.Message.Split("`n")[0] })
+$crash = Get-WinEvent -FilterHashtable @{LogName = 'Application'; Id = 1000; StartTime = $os.LastBootUpTime } | Where-Object { $_.Message -match 'explorer\.exe|LiteStart|TaskbarX|windhawk' }
+Check 'Aucun plantage explorer/LiteStart/TaskbarX/Windhawk' (-not $crash) ($crash | Select-Object -First 1 | ForEach-Object { $_.Message.Split("`n")[0] })
 
 # Légèreté
 $c = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='C:'"

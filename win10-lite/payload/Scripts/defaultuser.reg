@@ -72,17 +72,6 @@ Windows Registry Editor Version 5.00
 [HKEY_USERS\W10L_DEFAULT\Software\Microsoft\Windows\CurrentVersion\Run]
 "OneDriveSetup"=-
 
-; --- Open-Shell : menu Démarrer épuré façon Windows 11, sans assistant au 1er lancement ---
-[HKEY_USERS\W10L_DEFAULT\Software\OpenShell\StartMenu]
-"ShowedStyle2"=dword:00000001
-[HKEY_USERS\W10L_DEFAULT\Software\OpenShell\StartMenu\Settings]
-"MenuStyle"="Win7"
-"SkinW7"="Win10 Lite 11"
-"StartScreenShortcut"=dword:00000000
-"MenuShadow"=dword:00000001
-"EnableStartButton"=dword:00000000
-"SearchInternet"=dword:00000000
-
 ; --- Jeux : pas d'enregistrement vidéo en arrière-plan (RAM/CPU libérés, la Game Bar reste disponible) ---
 [HKEY_USERS\W10L_DEFAULT\System\GameConfigStore]
 "GameDVR_Enabled"=dword:00000000

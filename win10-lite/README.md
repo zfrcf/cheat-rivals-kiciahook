@@ -11,7 +11,7 @@ allégée, avec une interface inspirée de Windows 11, sans Cortana ni IA, et Wi
 | Éditions | Famille, Famille Langue unique, Professionnel (les autres sont retirées) |
 | Retiré | Cortana, Copilot, Actualités/Météo, Xbox (appli), Skype, Courrier/Calendrier, Cartes, Solitaire, Office Hub, OneNote, Contacts, Mobile connecté, Groove, Paint 3D, 3D Viewer, Réalité mixte, Hub de commentaires, Astuces, Wallet, OneDrive, Internet Explorer, Assistance rapide, Enregistreur d'actions, PowerShell 2.0 |
 | Désactivé | Publicités et suggestions, applis installées en douce, recherche Bing dans Démarrer, télémétrie (minimum autorisé par l'édition), historique d'activité, ID publicitaire, Copilot/IA dans Windows **et** Edge, services DiagTrack/dmwappush/RetailDemo/Maps, tâches planifiées de télémétrie, **bascule forcée vers Windows 11** |
-| Look Windows 11 | Thème sombre (appliqué à chaque nouveau compte), fond d'écran original « bloom », barre des tâches **centrée avec le bouton Démarrer au centre** (icône originale ; bouton d'origine masqué par TaskbarX), menu Démarrer **Open-Shell** avec le skin maison **« Win10 Lite 11 »** (sombre, coins arrondis, liseré fin, sélection translucide) **centré au-dessus de la barre** et décollé de 12 px, Explorateur ouvert sur « Ce PC », extensions visibles |
+| Look Windows 11 | Thème sombre (appliqué à chaque nouveau compte), fond d'écran original « bloom », barre des tâches **centrée avec le bouton Démarrer au centre** (icône originale ; bouton d'origine masqué par TaskbarX), menu Démarrer maison **LiteStart** façon Windows 11 (voir plus bas), Explorateur ouvert sur « Ce PC », extensions visibles |
 | Toutes les applis fonctionnent | **.NET Framework 3.5** (sources du support officiel), **Visual C++ 2005 → 2022** (x86 + x64), **DirectX 12/11 natifs + DirectX 9/10/11 « juin 2010 »** (d3dx9, d3dx11, XInput, XAudio) et **PhysX** préinstallés ; Microsoft Store, App Installer (winget), WordPad, Paint et codecs conservés |
 | Plus de stockage | **Compact OS** (système compressé, 2 à 4 Go), pas de fichier d'hibernation, pas de stockage réservé (~7 Go), installeurs supprimés après usage, Assistant de stockage actif |
 | Pilotes (PC cible) | **NVIDIA 621.47 DCH** (RTX 2060 : affichage, audio HDMI/DP, USB-C ; sans télémétrie ni NVIDIA App — le panneau NVIDIA arrive par le Store), **Intel Wi-Fi 6E AX210 24.70.0.3**, **Intel Bluetooth 24.80.0.2**. Pack `Drivers\drivers.wim` hors install.esd, installé par `pnputil` pendant l'installation. Chipset AMD 760G/SB710, Realtek ALC887 et Atheros QCA8171 : pilotes intégrés à Windows, mis à jour par Windows Update |
@@ -33,15 +33,16 @@ effacement automatique) et nom du compte local. Tout le reste est automatique.
    En démarrage BIOS, Windows exige un disque **MBR** : vérifier sous Linux avec `sudo parted -l` (« Partition Table: msdos »).
    Si c'est « gpt », Windows refusera ce disque sans effacement complet : sauvegarder avant toute conversion.
 2. Démarrer dessus, choisir l'édition correspondant à **votre licence** (aucune activation n'est incluse).
-3. Open-Shell, TaskbarX et les runtimes s'installent pendant l'installation de Windows ; à la première session,
-   le stockage réservé est coupé, .NET Framework 3.5 s'active (quelques minutes) et Windhawk s'installe (hors ligne), puis le menu Démarrer s'ouvre et se referme une fois pour mesurer sa largeur et se centrer.
+3. Le menu Démarrer LiteStart, TaskbarX et les runtimes s'installent pendant l'installation de Windows ; à la
+   première session, le stockage réservé est coupé, .NET Framework 3.5 s'active (quelques minutes) et Windhawk
+   s'installe (hors ligne).
 4. Vérification : `powershell -ExecutionPolicy Bypass -File C:\Windows\Setup\Scripts\SelfTest.ps1`
    (rapport dans `C:\Windows\Setup\Scripts\SelfTest-manuel.txt`).
 
 ## Reconstruire l'ISO (Linux)
 
 ```bash
-sudo apt install wimtools genisoimage python3-pil python3-numpy mtools dosfstools p7zip-full cabextract
+sudo apt install wimtools genisoimage python3-pil python3-numpy mtools dosfstools p7zip-full cabextract xz-utils
 ./build.sh /chemin/travail      # ~30 Go libres, 40-90 min ; sortie : out/Win10Lite_22H2_FR_x64.iso (~5,8 Go)
 ```
 
@@ -50,6 +51,26 @@ Tout est paramétrable sans toucher aux scripts : `config/appx-remove.txt` (appl
 `payload/Scripts/taskbarx-args.txt` (barre des tâches). Les téléchargements sont épinglés par empreinte
 dans `downloads.lock`. Le pack de pilotes est allégé puis contrôlé par `drivers/inf-files.py` : le build
 s'arrête si un fichier déclaré dans un `.inf` manque (sinon `pnputil` refuserait le paquet entier).
+
+## Menu Démarrer LiteStart
+
+Écrit pour ce projet (`startmenu/LiteStart.cpp`, C++ natif Direct2D/DirectWrite, ~500 Ko, ~1 Mo de RAM au
+repos), compilé pendant le build avec LLVM-MinGW. Il reprend la disposition du menu Windows 11 :
+
+- **centré au-dessus de la barre**, sombre, coins arrondis, ombre douce, animation d'ouverture ;
+  s'ouvre sur l'écran où se trouve la souris (adapté à 2 écrans et à la mise à l'échelle) ;
+- **recherche** en haut (tapez directement) : applications, ~25 pages de Paramètres en français
+  (« wifi », « son », « écran »…), et recherche dans vos fichiers ; Entrée lance le premier résultat ;
+- **Épinglé** (grille de 18 applis, plusieurs pages à la molette) ; clic droit : épingler, désépingler,
+  déplacer au début ; **Toutes les applications** (liste alphabétique avec lettres) ;
+- **Recommandé** : vos 6 derniers fichiers ouverts ; en bas : compte (paramètres, verrouiller, se
+  déconnecter), Explorateur, Paramètres, Alimentation (veille, arrêter, redémarrer).
+
+La touche **Windows** seule et **Ctrl+Échap** l'ouvrent ; les raccourcis Windows+lettre restent
+intacts. Il démarre à chaque session par la tâche planifiée `Win10Lite\LiteStart` (droits élevés,
+pour capter la touche Windows même quand une fenêtre administrateur a le focus) ; les applications
+qu'il lance passent par l'Explorateur et s'ouvrent donc **sans** droits administrateur. Épingles :
+`%APPDATA%\LiteStart\epingles.txt`. Arrêter LiteStart (`LiteStart.exe -quit`) rend le menu d'origine.
 
 ## Si Defender bloque un mod Windhawk
 
@@ -67,15 +88,15 @@ La plupart des mods « Windows 11 … Styler » ne fonctionnent **que** sous Win
 
 - **Sécurité** : Windows 10 n'a plus de mises à jour de sécurité grand public depuis octobre 2025
   (programme ESU grand public terminé le 13/10/2026). Pour un poste exposé à Internet, c'est le principal risque.
-- Le « look Windows 11 » est une approximation : pas de coins arrondis ni de Mica (impossible sous le
-  moteur graphique de Windows 10), menu Démarrer Open-Shell (disposition Windows 7 habillée en Windows 11) et non
-  le vrai menu Windows 11 (grille d'applis épinglées + recommandations), qui n'existe pas sous Windows 10.
+- Le « look Windows 11 » est une approximation : pas de coins arrondis ni de Mica sur les fenêtres
+  (impossible sous le moteur graphique de Windows 10). Le menu Démarrer LiteStart reproduit la disposition
+  de Windows 11 mais n'est pas le menu de Microsoft : pas de widgets ni de suggestions en ligne (voulu).
 - Compact OS : quelques % de CPU en plus au chargement des fichiers système ; négligeable sur un PC récent.
   Hibernation coupée = « démarrage rapide » indisponible (démarrage à froid un peu plus long).
 - Pilotes : figés à la date du build (NVIDIA 621.47, Intel 24.70/24.80) ; Windows Update et l'outil NVIDIA
   proposent les suivants. Si la clé est retirée avant la fin, Windows Update installe des pilotes plus anciens.
-- TaskbarX (dernier développement en 2022) et Open-Shell sont des logiciels tiers ; ils se désinstallent
-  normalement depuis « Applications ».
+- TaskbarX (dernier développement en 2022) est un logiciel tiers ; il se désinstalle depuis « Applications ».
+  LiteStart se retire en supprimant la tâche `Win10Lite\LiteStart` et le dossier `C:\Program Files\LiteStart`.
 
 ## Test
 

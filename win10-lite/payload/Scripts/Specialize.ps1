@@ -98,30 +98,33 @@ if ($media) {
 } else { Write-Output 'Pack de pilotes introuvable (support retiré ?) : Windows Update installera les pilotes.' }
 
 # 8) Interface style Windows 11 (installée avant la première session : prête dès le premier bureau)
-#    Open-Shell : menu Démarrer ; TaskbarX : icônes centrées + bouton Démarrer d'origine masqué
-Invoke-Setup "$dir\Apps\OpenShellSetup.exe" '/qn ADDLOCAL=StartMenu'
-Write-Output ("Open-Shell present : " + (Test-Path "$env:ProgramFiles\Open-Shell\StartMenu.exe"))
-Copy-Item -LiteralPath "$dir\Apps\Win10 Lite 11.skin7" -Destination "$env:ProgramFiles\Open-Shell\Skins\" -Force   # skin sombre arrondi
+#    LiteStart : menu Démarrer façon Windows 11 ; TaskbarX : icônes centrées + bouton Démarrer d'origine masqué
+$ls = "$env:ProgramFiles\LiteStart"
+New-Item -ItemType Directory -Path $ls -Force | Out-Null
+Copy-Item -LiteralPath "$dir\Apps\LiteStart.exe" -Destination "$ls\LiteStart.exe" -Force
+# Tâche « à l'ouverture de session » avec les droits les plus élevés : la touche Windows est captée même
+# quand une fenêtre administrateur a le focus (les applis, elles, sont lancées sans droits admin)
+$act = New-ScheduledTaskAction -Execute "$ls\LiteStart.exe" -Argument '-autorun'
+$trg = New-ScheduledTaskTrigger -AtLogOn
+$pri = New-ScheduledTaskPrincipal -GroupId 'S-1-5-32-545' -RunLevel Highest   # tous les utilisateurs
+$set = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew -Priority 4
+Register-ScheduledTask -TaskName 'LiteStart' -TaskPath '\Win10Lite\' -Action $act -Trigger $trg -Principal $pri -Settings $set -Description 'Menu Démarrer Win10 Lite' -Force | Out-Null
+Write-Output ("LiteStart present : " + (Test-Path "$ls\LiteStart.exe") + " ; tache : " + [bool](Get-ScheduledTask -TaskPath '\Win10Lite\' -TaskName 'LiteStart' -ErrorAction SilentlyContinue))
 $tbx = "$env:ProgramFiles\TaskbarX"
 Expand-Archive -LiteralPath "$dir\Apps\TaskbarX_x64.zip" -DestinationPath $tbx -Force
 $tbxArgs = (Get-Content -LiteralPath "$dir\taskbarx-args.txt" -Raw).Trim()
 $run = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run'
 Set-ItemProperty -Path $run -Name 'TaskbarX' -Value ("`"$tbx\TaskbarX.exe`" " + $tbxArgs)
-Set-ItemProperty -Path $run -Name 'Win10Lite-Interface' -Value ("powershell.exe -NoProfile -WindowStyle Hidden " +
-    "-ExecutionPolicy Bypass -File `"$dir\Win11Look.ps1`"")
 Write-Output ("TaskbarX present : " + (Test-Path "$tbx\TaskbarX.exe"))
-$w10l = "$env:ProgramData\Win10Lite"
-New-Item -ItemType Directory -Path $w10l -Force | Out-Null
-Copy-Item -LiteralPath "$dir\demarrer.ico" -Destination "$w10l\demarrer.ico" -Force
 $progs = "$env:ProgramData\Microsoft\Windows\Start Menu\Programs"
 $ws = New-Object -ComObject WScript.Shell
 $lnk = $ws.CreateShortcut("$progs\Démarrer.lnk")   # épinglé au centre de la barre (LayoutModification.xml)
-$lnk.TargetPath = "$env:ProgramFiles\Open-Shell\StartMenu.exe"; $lnk.Arguments = '-toggle'
-$lnk.IconLocation = "$w10l\demarrer.ico,0"; $lnk.Description = 'Menu Démarrer'; $lnk.Save()
+$lnk.TargetPath = "$ls\LiteStart.exe"; $lnk.Arguments = '-toggle'
+$lnk.IconLocation = "$ls\LiteStart.exe,0"; $lnk.Description = 'Menu Démarrer'; $lnk.Save()
 New-Item -ItemType Directory -Path "$progs\TaskbarX" -Force | Out-Null
 $lnk = $ws.CreateShortcut("$progs\TaskbarX\Réglages TaskbarX.lnk")
 $lnk.TargetPath = "$tbx\TaskbarX Configurator.exe"; $lnk.WorkingDirectory = $tbx; $lnk.Save()
-Remove-Item -LiteralPath "$dir\Apps\OpenShellSetup.exe", "$dir\Apps\TaskbarX_x64.zip" -Force
+Remove-Item -LiteralPath "$dir\Apps\LiteStart.exe", "$dir\Apps\TaskbarX_x64.zip" -Force
 
 # 9) Plus de stockage : pas de fichier d'hibernation, système compressé (Compact OS, 2 à 4 Go gagnés ;
 #    sur disque dur, moins de lectures = démarrage aussi rapide). Le stockage réservé est coupé par

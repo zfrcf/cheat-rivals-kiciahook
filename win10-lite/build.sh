@@ -3,7 +3,7 @@
 # à partir des fichiers OFFICIELS Microsoft (catalogue de l'outil de création de média).
 #
 # Prérequis (Ubuntu/Debian) : wimtools genisoimage python3-pil python3-numpy curl iconv mtools dosfstools
-#                             p7zip-full cabextract
+#                             p7zip-full cabextract xz-utils
 # Usage : ./build.sh [dossier_de_travail]      (défaut : ./work ; ~25 Go libres nécessaires)
 # Sortie : <travail>/out/Win10Lite_22H2_FR_x64.iso (+ testkit.img pour la VM de test)
 set -euo pipefail
@@ -48,12 +48,16 @@ cp "$KIT"/config/*.txt "$PAY/Scripts/"
 for r in machine defaultuser; do   # reg.exe exige de l'UTF-16 LE avec BOM et des fins de ligne CRLF
   { printf '\xFF\xFE'; sed 's/$/\r/' "$KIT/payload/Scripts/$r.reg" | iconv -f UTF-8 -t UTF-16LE; } > "$PAY/Scripts/$r.reg"
 done
-cp "$DL/windhawk_setup_offline.exe" "$DL/OpenShellSetup.exe" "$DL/TaskbarX_x64.zip" "$PAY/Scripts/Apps/"
+cp "$DL/windhawk_setup_offline.exe" "$DL/TaskbarX_x64.zip" "$PAY/Scripts/Apps/"
+# Menu Démarrer LiteStart (startmenu/LiteStart.cpp), compilé ici avec LLVM-MinGW
+TC="$WORK/tools/llvm-mingw"
+if [[ ! -x "$TC/bin/x86_64-w64-mingw32-clang++" ]]; then
+  rm -rf "$TC"; mkdir -p "$TC"; tar -xJf "$DL/Tools/llvm-mingw.tar.xz" -C "$TC" --strip-components=1
+fi
+bash "$KIT/startmenu/build.sh" "$PAY/Scripts/Apps/LiteStart.exe" "$TC"
 cp -r "$DL/Runtimes" "$PAY/Scripts/Apps/Runtimes"            # Visual C++ 2005-2022, DirectX 9
 mkdir -p "$PAY/Scripts/sxs"                                   # .NET Framework 3.5 (cabs du support officiel)
 cp "$ISO"/sources/sxs/*[Nn]et[Ff]x3* "$PAY/Scripts/sxs/"
-python3 -I "$KIT/assets/make_starticon.py" "$PAY/Scripts/demarrer.ico"
-cp "$KIT/skins/Win10 Lite 11.skin7" "$PAY/Scripts/Apps/"            # skin du menu Démarrer (skins/build-skin.sh)
 # Fond d'écran : une variante par fichier d'origine (mêmes noms/tailles que Windows)
 mapfile -t WALLS < <(wimlib-imagex dir "$ESD" 9 --path=/Windows/Web/4K/Wallpaper/Windows | grep -oE 'img0_[0-9]+x[0-9]+\.jpg$')
 specs=(img0.jpg=1920x1200 img100.jpg=1920x1080)
