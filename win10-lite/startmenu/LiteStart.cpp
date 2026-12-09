@@ -185,8 +185,7 @@ static bool g_showing;          // activation du menu en cours : désactivations
 static DWORD g_showTick;        // heure d'ouverture
 static int g_retakes;           // premier plan repris depuis l'ouverture
 static size_t g_preloadPos;
-static bool g_winDown, g_winSent, g_escSwallowed;   // touche Windows retenue ; rejouée (raccourci)
-static DWORD g_winVk;
+static bool g_winDown, g_winSent, g_escSwallowed;   // touche Windows enfoncée ; utilisée dans un raccourci
 
 // ------------------------------------------------------------------------------------------------
 // Outils
@@ -1248,28 +1247,22 @@ static void Paste() {
 // ------------------------------------------------------------------------------------------------
 // Touche Windows : un appui seul ouvre LiteStart au lieu du menu de Windows 10
 // ------------------------------------------------------------------------------------------------
+// Relâchement d'un appui seul : touche non attribuée 0xE8 puis relâchement de Windows, injectés dans cet ordre.
+// Pour Windows, l'appui n'est plus « seul » : il n'ouvre ni son menu Démarrer ni la recherche.
+// (Injecter 0xE8 dès l'appui ne marche pas : une touche injectée depuis le crochet est traitée avant l'appui
+// en cours d'examen, Windows voit alors 0xE8 puis Windows seule. Vérifié en VM : son menu s'ouvrait.)
 static void SendMasked(DWORD winVk) {
     INPUT in[3]{};
     for (auto& i : in) { i.type = INPUT_KEYBOARD; i.ki.dwExtraInfo = kMarker; }
-    in[0].ki.wVk = 0xE8;                                          // touche non attribuée : « masque » l'appui seul
+    in[0].ki.wVk = 0xE8;
     in[1].ki.wVk = 0xE8; in[1].ki.dwFlags = KEYEVENTF_KEYUP;
     in[2].ki.wVk = (WORD)winVk; in[2].ki.dwFlags = KEYEVENTF_KEYUP | KEYEVENTF_EXTENDEDKEY;
     SendInput(3, in, sizeof(INPUT));
 }
 
-// Raccourci Windows + touche : l'appui sur Windows, retenu jusque-là, est rejoué juste avant la touche
-static void ReplayWinCombo(DWORD winVk, const KBDLLHOOKSTRUCT* k) {
-    INPUT in[2]{};
-    for (auto& i : in) { i.type = INPUT_KEYBOARD; i.ki.dwExtraInfo = kMarker; }
-    in[0].ki.wVk = (WORD)winVk; in[0].ki.dwFlags = KEYEVENTF_EXTENDEDKEY;
-    in[1].ki.wVk = (WORD)k->vkCode; in[1].ki.wScan = (WORD)k->scanCode;
-    in[1].ki.dwFlags = (k->flags & LLKHF_EXTENDED) ? KEYEVENTF_EXTENDEDKEY : 0;
-    SendInput(2, in, sizeof(INPUT));
-}
-
-// L'appui sur Windows est retenu (Windows ne le voit pas) jusqu'à savoir s'il est seul ou suivi d'une touche :
-// seul, il ouvre LiteStart et Windows ne voit rien ; suivi d'une touche, il est rejoué et le raccourci marche.
-// Si Windows a quand même vu l'appui (crochet trop lent, au démarrage), le relâchement est masqué comme avant.
+// L'appui sur Windows passe tel quel : les raccourcis (Win+D, Win+Q, Win+X, Win+Échap de la Loupe…) restent
+// natifs, y compris pour les outils dont le crochet ignore les touches rejouées. Seul le relâchement d'un
+// appui seul est retenu, remplacé par 0xE8 + relâchement (SendMasked), et LiteStart s'ouvre.
 static LRESULT CALLBACK KeyHook(int code, WPARAM wp, LPARAM lp) {
     if (code == HC_ACTION) {
         auto* k = (KBDLLHOOKSTRUCT*)lp;
@@ -1278,20 +1271,18 @@ static LRESULT CALLBACK KeyHook(int code, WPARAM wp, LPARAM lp) {
             bool down = wp == WM_KEYDOWN || wp == WM_SYSKEYDOWN;
             if (k->vkCode == VK_LWIN || k->vkCode == VK_RWIN) {
                 if (down) {
-                    if (!g_winDown) { g_winDown = true; g_winSent = false; g_winVk = k->vkCode; return 1; }
-                    if (!g_winSent) return 1;            // répétition automatique pendant l'appui retenu
+                    if (!g_winDown) { g_winDown = true; g_winSent = false; }
                 } else if (g_winDown) {
                     g_winDown = false;
                     if (!g_winSent) {
                         DWORD late = GetTickCount() - k->time;
-                        bool seen = (GetAsyncKeyState((int)k->vkCode) & 0x8000) != 0;
-                        if (seen) SendMasked(k->vkCode);
-                        PostMessageW(g_hwnd, WM_APP_TOGGLE, 0, (LPARAM)((late & 0xFFFFFF) | (seen ? 0x40000000 : 0)));
+                        SendMasked(k->vkCode);
+                        PostMessageW(g_hwnd, WM_APP_TOGGLE, 0, (LPARAM)(late & 0xFFFFFF));
                         return 1;
                     }
                 }
             } else {
-                if (down && g_winDown && !g_winSent) { g_winSent = true; ReplayWinCombo(g_winVk, k); return 1; }
+                if (down && g_winDown) g_winSent = true;     // raccourci Windows : tout reste natif
                 if (k->vkCode == VK_ESCAPE) {
                     bool ctrl = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
                     if (down && ctrl && !g_winDown && !(GetAsyncKeyState(VK_MENU) & 0x8000) && !(GetAsyncKeyState(VK_SHIFT) & 0x8000)) {
@@ -1318,7 +1309,6 @@ static __attribute__((noinline)) void LockHookStack() {
 static void LockHookPath() {
     LockPages(reinterpret_cast<const void*>(&KeyHook), 8192);
     LockPages(reinterpret_cast<const void*>(&SendMasked), 4096);
-    LockPages(reinterpret_cast<const void*>(&ReplayWinCombo), 4096);
     LockPages(&g_winDown, 1); LockPages(&g_hook, 1); LockPages(&g_hwnd, 1);
     auto base = (const BYTE*)GetModuleHandleW(nullptr);
     auto nt = (const IMAGE_NT_HEADERS*)(base + ((const IMAGE_DOS_HEADER*)base)->e_lfanew);
@@ -1359,9 +1349,9 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
     case WM_APP_TOGGLE:
         if (g_debug) Log(L"%lu bascule (%ls)", GetTickCount(), g_visible ? L"ouvert" : L"fermé");
-        // Touche Windows traitée en retard ou vue par Windows : noté pour le diagnostic
-        if ((lp & 0xFFFFFF) > 150 || (lp & 0x40000000))
-            Log(L"%lu touche Windows : %lu ms de retard%ls", GetTickCount(), (unsigned long)(lp & 0xFFFFFF), (lp & 0x40000000) ? L", vue par Windows (masquée)" : L"");
+        // Touche Windows traitée en retard : noté pour le diagnostic
+        if ((lp & 0xFFFFFF) > 150)
+            Log(L"%lu touche Windows : %lu ms de retard", GetTickCount(), (unsigned long)(lp & 0xFFFFFF));
         Toggle(wp == 2);
         return 0;
     case WM_APP_SHOW: Show(); return 0;

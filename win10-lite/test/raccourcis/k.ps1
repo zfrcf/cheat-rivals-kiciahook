@@ -76,6 +76,30 @@ public static class W {
   }
 }
 "@
+# Panneaux qui ne créent pas de fenêtre repérable (presse-papiers, emoji, dictée) : l'écran est comparé
+# avant / après sur une grille de points (pas de 20 px, barre des tâches exclue à cause de l'horloge)
+Add-Type @"
+using System; using System.Drawing;
+public static class Ecran {
+  public static int[] Grab() {
+    int w = System.Windows.Forms.Screen.PrimaryScreen.Bounds.Width, h = System.Windows.Forms.Screen.PrimaryScreen.Bounds.Height - 48;
+    using (var b = new Bitmap(w, h)) {
+      using (var g = Graphics.FromImage(b)) g.CopyFromScreen(0, 0, 0, 0, b.Size);
+      int nx = w / 20, ny = h / 20; var r = new int[nx * ny];
+      for (int y = 0; y < ny; y++) for (int x = 0; x < nx; x++) r[y * nx + x] = b.GetPixel(x * 20 + 10, y * 20 + 10).ToArgb();
+      return r;
+    }
+  }
+  public static int Diff(int[] a, int[] b) {
+    int n = 0;
+    for (int i = 0; i < Math.Min(a.Length, b.Length); i++) {
+      int d = Math.Abs(((a[i] >> 16) & 255) - ((b[i] >> 16) & 255)) + Math.Abs(((a[i] >> 8) & 255) - ((b[i] >> 8) & 255)) + Math.Abs((a[i] & 255) - (b[i] & 255));
+      if (d > 40) n++;
+    }
+    return n;
+  }
+}
+"@ -ReferencedAssemblies System.Drawing, System.Windows.Forms
 function Com($s) {
     Add-Content -Path $log -Value $s -Encoding UTF8
     try { $p = New-Object System.IO.Ports.SerialPort 'COM1', 115200; $p.Encoding = [Text.Encoding]::UTF8; $p.Open(); $p.WriteLine("W10L| $s"); $p.Close() } catch {}
@@ -133,7 +157,8 @@ $A = NewNotepad; Normal $A; [void][W]::MoveWindow($A, 300, 180, 640, 420, $true)
 $script:edit = [W]::FindWindowEx($A, (Z), 'Edit', (Z))
 $keep = New-Object System.Collections.Generic.List[IntPtr]
 [System.Windows.Forms.Clipboard]::Clear()
-Com ("AGENT debut {0} admin={1} LiteStart={2} A={3} B={4}" -f (Get-Date -Format s), ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator), (Proc LiteStart), (Desc $A), (Desc $B))
+$lsh = [string](Get-FileHash "$env:ProgramFiles\LiteStart\LiteStart.exe" -ea 0).Hash; if ($lsh.Length -gt 16) { $lsh = $lsh.Substring(0, 16) }
+Com ("AGENT debut {0} admin={1} LiteStart={2} (SHA-256 {5}) A={3} B={4}" -f (Get-Date -Format s), ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator), (Proc LiteStart), (Desc $A), (Desc $B), $lsh)
 
 function Cleanup {
     StopAT
@@ -142,9 +167,9 @@ function Cleanup {
     if (Menu) { Key 'esc' }
     foreach ($h in [W]::Top()) {
         $c = [W]::Cls($h); $t = [W]::Txt($h)
-        if (($c -eq '#32770' -and $t -in 'Exécuter', 'Rechercher', 'Enregistrer sous', 'Arrêter Windows', 'Système', 'Narrateur', 'Loupe') -or ($c -eq 'CabinetWClass' -and -not $keep.Contains($h))) { [void][W]::PostMessage($h, 0x10, (Z), (Z)) }
+        if (($c -eq '#32770' -and $t -in 'Exécuter', 'Rechercher', 'Enregistrer sous', 'Arrêt de Windows', 'Arrêter Windows', 'Système', 'Narrateur', 'Loupe') -or ($c -eq 'CabinetWClass' -and -not $keep.Contains($h))) { [void][W]::PostMessage($h, 0x10, (Z), (Z)) }
     }
-    for ($i = 0; $i -lt 3 -and @(Shown 'ShellExperienceHost', 'SearchApp', 'TextInputHost', 'ScreenClippingHost').Count; $i++) { Key 'esc' 2500 }
+    for ($i = 0; $i -lt 3 -and @(Shown 'ShellExperienceHost', 'StartMenuExperienceHost', 'SearchApp', 'TextInputHost', 'ScreenClippingHost').Count; $i++) { Key 'esc' 2500 }
     $f = Fg
     if ($f -ne $A -and $f -ne $B -and $f -ne $con -and [W]::Cls($f) -notin 'Notepad', 'CabinetWClass') { Key 'esc' 1000 }
     if (-not [W]::IsWindow($B)) { $script:B = NewNotepad; Normal $script:B }
@@ -174,10 +199,13 @@ function Shown([string[]]$procs) { @([W]::Top() | Where-Object { $_ -ne $script:
 # Volet du shell : il prend le premier plan, ou (emoji, presse-papiers) s'affiche sans l'activer
 function Volet($k, [string[]]$procs, [int]$sec = 12, [string]$titre = '*') {
     $avant = Shown $procs
+    $ecran = if ($procs -contains '*') { [Ecran]::Grab() } else { $null }
     Key $k
-    $ok = WaitFor { ((Fg) -ne $A -and (FgProc) -in $procs -and [W]::Txt((Fg)) -like $titre) -or @(Shown $procs | Where-Object { $avant -notcontains $_ -and [W]::Txt($_) -like $titre }).Count -gt 0 } $sec
+    $script:diff = 0
+    $ok = WaitFor { ((Fg) -ne $A -and (FgProc) -in $procs -and [W]::Txt((Fg)) -like $titre) -or @(Shown $procs | Where-Object { $avant -notcontains $_ -and [W]::Txt($_) -like $titre }).Count -gt 0 -or ($ecran -and ($script:diff = [Ecran]::Diff($ecran, [Ecran]::Grab())) -gt 60) } $sec
     $neuves = @(Shown $procs | Where-Object { $avant -notcontains $_ } | ForEach-Object { Desc $_ }) -join ' ; '
-    @($ok, "premier plan : $(Desc (Fg)) ; affichées : $neuves")
+    $e = if ($ecran) { " ; écran modifié : $($script:diff) points sur $($ecran.Length)" } else { '' }
+    @($ok, "premier plan : $(Desc (Fg)) ; affichées : $neuves$e")
 }
 # Narrateur et Loupe : fermés pour de bon (sinon le courtier d'accessibilité les relance au test suivant)
 function StopAT {
@@ -197,10 +225,12 @@ function Retire($k) {
 
 function Suite {
 # ---------------------------------------------------------------- menu Démarrer
-T 'Windows seule ouvre le menu Demarrer' 'Win' { Key 'meta_l'; $o = WaitFor { Menu } 8; Key 'esc'; $f = WaitFor { -not (Menu) } 5; @(($o -and $f), "ouvert=$o, fermé par Échap=$f") }
-T 'Windows 2e appui ferme le menu' 'Win, Win' { Key 'meta_l'; $o = WaitFor { Menu } 8; Key 'meta_l'; $f = WaitFor { -not (Menu) } 5; @(($o -and $f), "ouvert=$o, fermé=$f") }
-T 'Ctrl+Echap ouvre le menu Demarrer' 'Ctrl+Échap' { Key 'ctrl-esc'; $o = WaitFor { Menu } 8; @($o, "ouvert=$o") }
-T 'Windows+1 (bouton Demarrer epingle)' 'Win+1' { Key 'meta_l-1'; $o = WaitFor { Menu } 15; @($o, "menu ouvert=$o") }
+# Le menu Démarrer d'origine (ou la recherche) ne doit jamais s'ouvrir en plus de LiteStart
+function Natif { Start-Sleep -Milliseconds 1500; @(Shown 'StartMenuExperienceHost', 'SearchApp').Count -gt 0 }
+T 'Windows seule ouvre le menu Demarrer' 'Win' { Key 'meta_l'; $o = WaitFor { Menu } 8; $n = Natif; Key 'esc'; $f = WaitFor { -not (Menu) } 5; @(($o -and $f -and -not $n), "ouvert=$o, menu d'origine ou recherche affiché=$n, fermé par Échap=$f") }
+T 'Windows 2e appui ferme le menu' 'Win, Win' { Key 'meta_l'; $o = WaitFor { Menu } 8; Key 'meta_l'; $f = WaitFor { -not (Menu) } 5; $n = Natif; @(($o -and $f -and -not $n), "ouvert=$o, fermé=$f, menu d'origine ou recherche affiché=$n") }
+T 'Ctrl+Echap ouvre le menu Demarrer' 'Ctrl+Échap' { Key 'ctrl-esc'; $o = WaitFor { Menu } 8; $n = Natif; @(($o -and -not $n), "ouvert=$o, menu d'origine ou recherche affiché=$n") }
+T 'Windows+1 (bouton Demarrer epingle)' 'Win+1' { Key 'meta_l-1'; $o = WaitFor { Menu } 15; $n = Natif; @(($o -and -not $n), "menu ouvert=$o, menu d'origine ou recherche affiché=$n") }
 # ---------------------------------------------------------------- lanceurs
 T 'Windows+R Executer' 'Win+R' { Key 'meta_l-r'; $o = WaitFor { @(TopBy '#32770' 'Exécuter').Count -gt 0 } 10; @($o, "Exécuter ouvert=$o") }
 T 'Windows+E Explorateur' 'Win+E' { $n0 = @(TopBy 'CabinetWClass' $null).Count; Key 'meta_l-e'; $o = WaitFor { @(TopBy 'CabinetWClass' $null).Count -gt $n0 } 20; @($o, "fenêtres Explorateur $n0 -> $(@(TopBy 'CabinetWClass' $null).Count)") }
@@ -210,8 +240,20 @@ T 'Windows+U Options d ergonomie' 'Win+U' { Key 'meta_l-u'; $o = WaitFor { Proc 
 T 'Ctrl+Maj+Echap Gestionnaire des taches' 'Ctrl+Maj+Échap' { Key 'ctrl-shift-esc'; $o = WaitFor { @(TopBy 'TaskManagerWindow' $null).Count -gt 0 } 40; @($o, "fenêtre du Gestionnaire des tâches=$o") }
 T 'Windows+X menu Lien rapide' 'Win+X' { Key 'meta_l-x'; $o = WaitFor { @(TopBy '#32768' $null).Count -gt 0 -or ((Fg) -ne $A -and (FgProc) -eq 'explorer') } 10; @($o, "menu visible=$o ; premier plan : $(Desc (Fg))") }
 T 'Windows+Ctrl+O clavier visuel' 'Win+Ctrl+O' { Key 'meta_l-ctrl-o'; $o = WaitFor { Proc osk } 25; @($o, "osk lancé=$o") }
-T 'Windows+Ctrl+Entree Narrateur' 'Win+Ctrl+Entrée' { Key 'meta_l-ctrl-ret'; $o = WaitFor { Proc Narrator } 30; Start-Sleep 4; Key 'meta_l-ctrl-ret' 3000; $f = WaitFor { -not (Proc Narrator) } 15; StopAT; @($o, "Narrateur lancé=$o, refermé par Win+Ctrl+Entrée=$f") }
-T 'Windows++ Loupe puis Windows+Echap' 'Win++, Win+Échap' { Key 'meta_l-equal'; $o = WaitFor { Proc Magnify } 25; Start-Sleep 2; Key 'meta_l-esc'; $f = WaitFor { -not (Proc Magnify) } 15; @(($o -and $f), "Loupe ouverte=$o, fermée par Win+Échap=$f") }
+# Les outils d'accessibilité n'écoutent leurs touches qu'une fois initialisés (lent en émulation) : fenêtre
+# visible + 6 s, puis jusqu'à 3 essais de la touche de fermeture
+T 'Windows+Ctrl+Entree Narrateur' 'Win+Ctrl+Entrée' {
+    Key 'meta_l-ctrl-ret'; $o = WaitFor { Proc Narrator } 30; [void](WaitFor { @(Shown 'Narrator').Count -gt 0 } 30); Start-Sleep 6
+    $f = $false; $i = 0
+    while ($i -lt 3 -and -not $f) { $i++; Key 'meta_l-ctrl-ret' 3000; $f = WaitFor { -not (Proc Narrator) } 12 }
+    StopAT; @(($o -and $f), "Narrateur lancé=$o, refermé par Win+Ctrl+Entrée=$f (essais : $i)")
+}
+T 'Windows++ Loupe puis Windows+Echap' 'Win++, Win+Échap' {
+    Key 'meta_l-equal'; $o = WaitFor { Proc Magnify } 25; [void](WaitFor { @(Shown 'Magnify').Count -gt 0 } 30); Start-Sleep 6
+    $f = $false; $i = 0
+    while ($i -lt 3 -and -not $f) { $i++; Key 'meta_l-esc' 3000; $f = WaitFor { -not (Proc Magnify) } 12 }
+    StopAT; @(($o -and $f), "Loupe ouverte=$o, fermée par Win+Échap=$f (essais : $i)")
+}
 # ---------------------------------------------------------------- volets du shell
 T 'Windows+A Centre de notifications' 'Win+A' { Volet 'meta_l-q' 'ShellExperienceHost' 15 }
 T 'Windows+S Recherche' 'Win+S' { Volet 'meta_l-s' 'SearchApp', 'SearchHost', 'SearchUI' 20 }
@@ -255,7 +297,11 @@ T 'Ctrl+X coupe, Ctrl+V colle, Ctrl+Z annule' 'Ctrl+X, Ctrl+V, Ctrl+Z' {
     [void][W]::SendMessage($script:edit, 0x0C, (Z), 'W10L test'); Key 'ctrl-q'
     Key 'ctrl-x'; $x = WaitFor { (EditTxt) -eq '' -and (ClipTxt) -eq 'W10L test' } 5
     Key 'ctrl-v'; $v = WaitFor { (EditTxt) -eq 'W10L test' } 5
-    Key 'ctrl-w'; $z = WaitFor { (EditTxt) -ne 'W10L test' } 5
+    # Couper puis coller ne forment qu'une seule étape d'annulation (le texte d'origine revient) : Ctrl+Z est
+    # vérifié sur un collage seul dans un champ vide
+    [void][W]::SendMessage($script:edit, 0x0C, (Z), ''); [void][W]::SendMessage($script:edit, 0xCD, (Z), (Z))
+    Key 'ctrl-v'; [void](WaitFor { (EditTxt) -eq 'W10L test' } 5)
+    Key 'ctrl-w'; $z = WaitFor { (EditTxt) -eq '' } 5
     [void][W]::SendMessage($script:edit, 0x0C, (Z), ''); [void][W]::SendMessage($script:edit, 0xB9, (Z), (Z))
     @(($x -and $v -and $z), "couper=$x, coller=$v, annuler=$z")
 }
@@ -284,7 +330,7 @@ T 'Windows+F (Hub de commentaires retire)' 'Win+F' { Retire 'meta_l-f' }
 T 'Windows+W (Windows Ink)' 'Win+W' { Retire 'meta_l-z' }
 T 'Windows+Ctrl+Q (Assistance rapide retiree)' 'Win+Ctrl+Q' { Retire 'meta_l-ctrl-a' }
 # ---------------------------------------------------------------- session
-T 'Alt+F4 sur le bureau (Arreter Windows)' 'Win+D, Alt+F4' { Key 'meta_l-d' 2500; Key 'alt-f4' 2500; $o = WaitFor { @(TopBy '#32770' 'Arrêter Windows').Count -gt 0 } 10; Key 'esc' 1500; $f = WaitFor { @(TopBy '#32770' 'Arrêter Windows').Count -eq 0 } 5; Key 'meta_l-d' 2000; @(($o -and $f), "dialogue=$o, annulé par Échap=$f") }
+T 'Alt+F4 sur le bureau (Arreter Windows)' 'Win+D, Alt+F4' { Key 'meta_l-d' 2500; Key 'alt-f4' 2500; $o = WaitFor { @(TopBy '#32770' 'Arrêt* Windows').Count -gt 0 } 10; Key 'esc' 1500; $f = WaitFor { @(TopBy '#32770' 'Arrêt* Windows').Count -eq 0 } 5; Key 'meta_l-d' 2000; @(($o -and $f), "dialogue=$o, annulé par Échap=$f") }
 T 'Ctrl+Alt+Suppr ecran de securite' 'Ctrl+Alt+Suppr' { Key 'ctrl-alt-delete' 3000; $o = WaitFor { [W]::InputDesk() -ne 'Default' } 15; Key 'esc' 3000; $f = WaitFor { [W]::InputDesk() -eq 'Default' } 20; @(($o -and $f), "écran de sécurité=$o, retour par Échap=$f") }
 T 'Windows+L verrouille' 'Win+L' {
     # Verrouillée tant que LogonUI tourne ou qu'aucune fenêtre n'a le premier plan (l'écran de verrouillage
