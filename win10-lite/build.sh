@@ -67,8 +67,8 @@ python3 -I "$KIT/assets/make_wallpaper.py" "$PAY/wall" "${specs[@]}"
 UPD="$TMP/update.txt"
 {
   echo "add '$PAY/Scripts' '/Windows/Setup/Scripts'"
-  # Épingles de la barre : Windows 10 les affiche dans l'ordre inverse du fichier (Démarrer, listé en dernier,
-  # sort en premier). Pas de commentaire XML dans ce fichier : la partie barre des tâches serait ignorée.
+  # Barre des tâches : seul « Démarrer » est épinglé (Windows 10 place toujours Edge et l'Explorateur en tête
+  # s'ils sont épinglés : vérifié en VM). Pas de commentaire XML dans ce fichier : la partie barre serait ignorée.
   echo "add '$KIT/payload/LayoutModification.xml' '/Users/Default/AppData/Local/Microsoft/Windows/Shell/LayoutModification.xml'"
   echo "add '$PAY/wall/img0.jpg' '/Windows/Web/Wallpaper/Windows/img0.jpg'"
   echo "add '$PAY/wall/img100.jpg' '/Windows/Web/Screen/img100.jpg'"
