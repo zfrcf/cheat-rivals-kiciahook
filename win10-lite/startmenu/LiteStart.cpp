@@ -189,6 +189,7 @@ static bool g_winDown, g_winOther, g_escSwallowed;
 // ------------------------------------------------------------------------------------------------
 template <class T> static void SafeRelease(T*& p) { if (p) { p->Release(); p = nullptr; } }
 
+static bool g_debug;   // -debug : journalise ouvertures/fermetures et fenêtre au premier plan (diagnostic)
 static void Log(const wchar_t* fmt, ...) {
     static int lines = 0;
     if (++lines > 200) return;
@@ -932,6 +933,14 @@ static void ForceForeground(HWND h) {
     if (GetForegroundWindow() != h) SwitchToThisWindow(h, TRUE);
 }
 
+static void DbgFg(const wchar_t* what) {
+    if (!g_debug) return;
+    HWND fg = GetForegroundWindow();
+    wchar_t cls[96] = L"", ttl[96] = L"";
+    if (fg) { GetClassNameW(fg, cls, 96); GetWindowTextW(fg, ttl, 96); }
+    Log(L"%lu %ls : premier plan=%p [%ls] \"%ls\"%ls", GetTickCount(), what, (void*)fg, cls, ttl, fg && IsIconic(fg) ? L" (réduite)" : L"");
+}
+
 static void TrimMemory() { SetProcessWorkingSetSize(GetCurrentProcess(), (SIZE_T)-1, (SIZE_T)-1); }
 
 static void Hide() {
@@ -966,8 +975,10 @@ static void Show() {
     g_animStart = GetTickCount();
     Present(0);
     SetWindowPos(g_hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
+    DbgFg(L"ouverture, avant");
     ForceForeground(g_hwnd);
     g_fgAtShow = GetForegroundWindow();
+    DbgFg(L"ouverture, après");
     SetTimer(g_hwnd, TIMER_ANIM, 10, nullptr);
     SetTimer(g_hwnd, TIMER_WATCH, 250, nullptr);
 }
@@ -1237,7 +1248,7 @@ static LRESULT CALLBACK KeyHook(int code, WPARAM wp, LPARAM lp) {
 // ------------------------------------------------------------------------------------------------
 static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
-    case WM_APP_TOGGLE: Toggle(wp == 2); return 0;
+    case WM_APP_TOGGLE: if (g_debug) Log(L"%lu bascule (%ls)", GetTickCount(), g_visible ? L"ouvert" : L"fermé"); Toggle(wp == 2); return 0;
     case WM_APP_SHOW: Show(); return 0;
     case WM_APP_HIDE: Hide(); return 0;
     case WM_APP_REFRESH: EnumApps(); if ((g_pins.empty() || g_defaultPins) && !LoadPins()) DefaultPins(); return 0;
@@ -1248,7 +1259,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             if (t >= 1.f) { KillTimer(h, TIMER_ANIM); g_animStart = 0; }
         } else if (wp == TIMER_WATCH) {
             HWND fg = GetForegroundWindow();
-            if (g_visible && !g_inMenu && fg != h && fg != g_fgAtShow) Hide();
+            if (g_visible && !g_inMenu && fg != h && fg != g_fgAtShow) { DbgFg(L"fermeture (premier plan changé)"); Hide(); }
         } else if (wp == TIMER_PRELOAD) {
             // Chargement progressif des icônes au démarrage : le premier appui sur Windows est instantané
             if (!EnsureTarget()) { KillTimer(h, TIMER_PRELOAD); return 0; }
@@ -1260,7 +1271,8 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         }
         return 0;
     case WM_ACTIVATE:
-        if (LOWORD(wp) == WA_INACTIVE && g_visible && !g_inMenu) Hide();
+        if (g_debug && g_visible) Log(L"%lu WM_ACTIVATE %u (autre fenêtre %p)", GetTickCount(), (unsigned)LOWORD(wp), (void*)lp);
+        if (LOWORD(wp) == WA_INACTIVE && g_visible && !g_inMenu) { DbgFg(L"fermeture (désactivée)"); Hide(); }
         return 0;
     case WM_MOUSEMOVE: {
         if (!g_tracking) { TRACKMOUSEEVENT tme{sizeof(tme), TME_LEAVE, h, 0}; TrackMouseEvent(&tme); g_tracking = true; }
@@ -1378,6 +1390,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR cmd, int) {
     else if (args.find(L"-hide") != std::wstring::npos) request = WM_APP_HIDE;
     else if (args.find(L"-quit") != std::wstring::npos) request = WM_CLOSE;
     bool autorun = args.find(L"-autorun") != std::wstring::npos;
+    g_debug = args.find(L"-debug") != std::wstring::npos;
 
     HANDLE mtx = CreateMutexW(nullptr, TRUE, L"Local\\LiteStart.Instance");
     DWORD merr = GetLastError();   // ACCESS_DENIED : le mutex appartient à une instance lancée en administrateur
