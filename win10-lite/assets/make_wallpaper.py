@@ -1,14 +1,32 @@
 #!/usr/bin/env python3
-"""Fond d'écran original « bloom » inspiré du style Windows 11 (aucun asset Microsoft).
-Usage : make_wallpaper.py <dossier_sortie>
-Produit wallpaper_master.png (3840x3840) puis les variantes demandées par build.sh."""
+"""Fond d'écran : le « Bloom » sombre officiel de Windows 11 (img19.jpg, tiré du support Windows 11 de
+Microsoft par build.sh) si --source est donné, sinon un bloom original dessiné ici (aucun asset Microsoft).
+Usage : make_wallpaper.py [--source image.jpg] <dossier_sortie> nom=LxH ...
+Produit les variantes demandées par build.sh (recadrage centré, aucun étirement)."""
 import sys, math, os
 import numpy as np
 from PIL import Image, ImageFilter
 
-S = 3840
-out = sys.argv[1]
+args = sys.argv[1:]
+source = None
+if args[:1] == ['--source']:
+    source, args = args[1], args[2:]
+out = args[0]
 os.makedirs(out, exist_ok=True)
+
+if source:
+    im = Image.open(source).convert('RGB')
+    SW, SH = im.size
+    for spec in args[1:]:
+        name, size = spec.split('=')
+        w, h = map(int, size.split('x'))
+        scale = max(w / SW, h / SH)                     # couvre tout l'écran, recadrage centré
+        cw, ch = round(w / scale), round(h / scale)
+        left, top = (SW - cw) // 2, (SH - ch) // 2
+        im.crop((left, top, left + cw, top + ch)).resize((w, h), Image.LANCZOS).save(os.path.join(out, name), quality=92)
+    sys.exit(0)
+
+S = 3840
 
 y, x = np.mgrid[0:S, 0:S].astype(np.float32)
 cx, cy = S * 0.5, S * 0.53
@@ -63,7 +81,7 @@ def variant(w, h, name):
     v = im.crop((left, top, left + cw, top + ch)).resize((w, h), Image.LANCZOS)
     v.save(os.path.join(out, name), quality=92)
 
-for spec in sys.argv[2:]:
+for spec in args[1:]:
     name, size = spec.split('=')
     w, h = map(int, size.split('x'))
     variant(w, h, name)

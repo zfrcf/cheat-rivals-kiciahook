@@ -55,6 +55,10 @@ if [[ ! -x "$TC/bin/x86_64-w64-mingw32-clang++" ]]; then
   rm -rf "$TC"; mkdir -p "$TC"; tar -xJf "$DL/Tools/llvm-mingw.tar.xz" -C "$TC" --strip-components=1
 fi
 bash "$KIT/startmenu/build.sh" "$PAY/Scripts/Apps/LiteStart.exe" "$TC"
+# Apparence Windows 11 (tools/w11assets.sh) : thème aero11, icônes, mod Windhawk Resource Redirect, sons, fond
+W11="$TMP/w11"
+bash "$KIT/tools/w11assets.sh" "$DL/Win11/win11_fr.esd" "$DL/windhawk_setup_offline.exe" "$TC" "$W11"
+cp -r "$W11/Mods" "$PAY/Scripts/Mods"                       # installé dans Windhawk au premier démarrage
 cp -r "$DL/Runtimes" "$PAY/Scripts/Apps/Runtimes"            # Visual C++ 2005-2022, DirectX 9
 mkdir -p "$PAY/Scripts/sxs"                                   # .NET Framework 3.5 (cabs du support officiel)
 cp "$ISO"/sources/sxs/*[Nn]et[Ff]x3* "$PAY/Scripts/sxs/"
@@ -62,7 +66,7 @@ cp "$ISO"/sources/sxs/*[Nn]et[Ff]x3* "$PAY/Scripts/sxs/"
 mapfile -t WALLS < <(wimlib-imagex dir "$ESD" 9 --path=/Windows/Web/4K/Wallpaper/Windows | grep -oE 'img0_[0-9]+x[0-9]+\.jpg$')
 specs=(img0.jpg=1920x1200 img100.jpg=1920x1080)
 for w in "${WALLS[@]}"; do s=${w#img0_}; specs+=("$w=${s%.jpg}"); done
-python3 -I "$KIT/assets/make_wallpaper.py" "$PAY/wall" "${specs[@]}"
+python3 -I "$KIT/assets/make_wallpaper.py" --source "$W11/bloom-sombre.jpg" "$PAY/wall" "${specs[@]}"
 
 UPD="$TMP/update.txt"
 {
@@ -74,6 +78,11 @@ UPD="$TMP/update.txt"
   echo "add '$PAY/wall/img100.jpg' '/Windows/Web/Screen/img100.jpg'"
   for w in "${WALLS[@]}"; do echo "add '$PAY/wall/$w' '/Windows/Web/4K/Wallpaper/Windows/$w'"; done
   echo "add '$KIT/payload/Themes/win10lite.theme' '/Windows/Resources/Themes/win10lite.theme'"
+  echo "add '$W11/aero11' '/Windows/Resources/Themes/aero11'"
+  echo "add '$W11/W11Icons' '/Windows/Resources/W11Icons'"
+  for f in "$W11"/Media/*.wav; do                            # sons de Windows 11, mêmes noms que ceux de Windows 10
+    echo "add '$f' '/Windows/Media/$(basename "$f")'"
+  done
   echo "delete --force '/Windows/SysWOW64/OneDriveSetup.exe'"
 } > "$UPD"
 

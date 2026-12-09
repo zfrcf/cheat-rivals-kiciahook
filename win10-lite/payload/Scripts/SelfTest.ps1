@@ -140,6 +140,13 @@ Check 'Windhawk en cours' ([bool](Get-Process windhawk))
 $whMods = @(); foreach ($e in $ex) { $whMods += $e.Modules | Where-Object { $_.ModuleName -like 'windhawk*' } }
 Say ("  Modules Windhawk dans explorer : " + (($whMods.ModuleName | Sort-Object -Unique) -join ', '))
 Check 'Moteur Windhawk injecte dans explorer.exe' ($whMods.Count -gt 0)
+# Apparence Windows 11 : style visuel aero11, sons et icônes (mod Resource Redirect chargé dans explorer)
+$vs = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ThemeManager' -ErrorAction SilentlyContinue).DllName
+Check 'Style visuel Windows 11 actif (aero11)' ($vs -like '*aero11*') $vs
+$wav = (Get-Item "$env:SystemRoot\Media\Windows Background.wav" -ErrorAction SilentlyContinue).Length
+Check 'Sons de Windows 11 en place' ($wav -ne 213624 -and $wav -gt 0) "Windows Background.wav : $wav octets (Windows 10 : 213624)"
+$rr = @(); foreach ($e in $ex) { $rr += $e.Modules | Where-Object { $_.ModuleName -like 'icon-resource-redirect*' } }
+Check 'Icones Windows 11 (mod Resource Redirect charge dans explorer)' ($rr.Count -gt 0) ((Get-ChildItem "$env:SystemRoot\Resources\W11Icons" -Filter *.dll -ErrorAction SilentlyContinue).Name -join ', ')
 if ($ExpectTestMod) {
     Check 'Mod de test Windhawk charge dans explorer' (Test-Path 'C:\Windows\Temp\w10lite-windhawk-mod-ok.txt') ((Get-Content 'C:\Windows\Temp\w10lite-windhawk-mod-ok.txt' -Raw) -replace '\s+', ' ')
 }

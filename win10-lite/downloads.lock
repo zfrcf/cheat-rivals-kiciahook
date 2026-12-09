@@ -1,5 +1,7 @@
 # fichier  url  sha256 (ou sha1: pour l'ESD, valeur publiée dans le catalogue products.cab de Microsoft)
 win10_fr.esd http://dl.delivery.mp.microsoft.com/filestreamingservice/files/46aa3f45-b934-4249-8b84-60970767fb82/19045.3803.231204-0204.22h2_release_svc_refresh_CLIENTCONSUMER_RET_x64FRE_fr-fr.esd sha1:ff42440eb62695fbabeac9111099a59b561a87f1
+# Apparence Windows 11 (style visuel, icônes, sons, fond Bloom) tirée du support OFFICIEL Windows 11 24H2 fr-fr
+Win11/win11_fr.esd http://dl.delivery.mp.microsoft.com/filestreamingservice/files/b5241abf-858c-4996-a2cb-7e95dbbcb46b/26100.4349.250607-1500.ge_release_svc_refresh_CLIENTCONSUMER_RET_x64FRE_fr-fr.esd sha1:4ef9aa06fc2bacf12d24254fda0258217aa120b1
 windhawk_setup_offline.exe https://github.com/ramensoftware/windhawk/releases/download/v1.7.3/windhawk_setup_offline.exe 4d93016570f982326eebdfc9068e924ff21f6448534ea32672bb4c1d52a8193b
 # Chaîne de compilation LLVM-MinGW (compile le menu Démarrer LiteStart, startmenu/)
 Tools/llvm-mingw.tar.xz https://github.com/mstorsjo/llvm-mingw/releases/download/20251202/llvm-mingw-20251202-ucrt-ubuntu-22.04-x86_64.tar.xz 471d5301c67afda04cc7528bcae1d3142fd797ff9dd611a27c655a1082a55666

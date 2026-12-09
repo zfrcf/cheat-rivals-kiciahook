@@ -28,6 +28,34 @@ if (-not (Test-Path "$env:ProgramFiles\Windhawk\windhawk.exe")) {
 }
 Write-Output ("Windhawk present : " + (Test-Path "$env:ProgramFiles\Windhawk\windhawk.exe"))
 
+# --- Icônes de Windows 11 : mod Windhawk « Resource Redirect » (GPL-3.0, m417z) préinstallé, compilé au build.
+#     Il affiche les icônes de %SystemRoot%\Resources\W11Icons à la place de celles de Windows 10, en mémoire
+#     seulement (aucun fichier système modifié) ; désactivable dans Windhawk. 64 et 32 bits. ---
+$mod = 'icon-resource-redirect'
+$src = Get-ChildItem "$dir\Mods\64\$($mod)_*.dll" -ErrorAction SilentlyContinue | Select-Object -First 1
+if ($src -and (Test-Path "$env:ProgramFiles\Windhawk\windhawk.exe")) {
+    $wd = "$env:ProgramData\Windhawk"
+    foreach ($b in '64', '32') {
+        New-Item -ItemType Directory "$wd\Engine\Mods\$b" -Force | Out-Null
+        Copy-Item "$dir\Mods\$b\$($src.Name)" "$wd\Engine\Mods\$b\" -Force
+    }
+    New-Item -ItemType Directory "$wd\ModsSource" -Force | Out-Null
+    Copy-Item "$dir\Mods\$mod.wh.cpp" "$wd\ModsSource\" -Force
+    $k = "HKLM:\SOFTWARE\Windhawk\Engine\Mods\$mod"
+    New-Item -Path "$k\Settings" -Force | Out-Null
+    $ver = ($src.BaseName -split '_')[1]
+    New-ItemProperty $k -Name LibraryFileName -Value $src.Name -PropertyType String -Force | Out-Null
+    New-ItemProperty $k -Name Disabled -Value 0 -PropertyType DWord -Force | Out-Null
+    New-ItemProperty $k -Name LoggingEnabled -Value 0 -PropertyType DWord -Force | Out-Null
+    New-ItemProperty $k -Name Include -Value @('*') -PropertyType MultiString -Force | Out-Null
+    New-ItemProperty $k -Name Architecture -Value @('x86', 'x86-64') -PropertyType MultiString -Force | Out-Null
+    New-ItemProperty $k -Name Version -Value $ver -PropertyType String -Force | Out-Null
+    New-ItemProperty "$k\Settings" -Name 'themePaths[0]' -Value "$env:SystemRoot\Resources\W11Icons" -PropertyType String -Force | Out-Null
+    New-ItemProperty $k -Name SettingsChangeTime -Value ([int][DateTimeOffset]::UtcNow.ToUnixTimeSeconds()) -PropertyType DWord -Force | Out-Null
+    Write-Output "Mod $mod $ver installe (icones Windows 11)"
+}
+Remove-Item -LiteralPath "$dir\Mods" -Recurse -Force -ErrorAction SilentlyContinue
+
 # --- Tâches planifiées de télémétrie ---
 $tasks = @(
     '\Microsoft\Windows\Application Experience\Microsoft Compatibility Appraiser',

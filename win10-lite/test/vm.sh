@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Pilote la VM de test QEMU (émulation TCG : pas de KVM nécessaire, mais lent).
 #   vm.sh start <iso> <testkit.flp> <dossier>   démarre l'installation non surveillée (UEFI)
+#   vm.sh boot  <cd> <testkit.flp> <dossier>    redémarre la VM installée (disque d'abord, <cd> en lecteur)
 #   vm.sh shot  <dossier> <nom>                 capture d'écran PNG
 #   vm.sh mon   <dossier> "<commande monitor>"   commande QEMU (ex : "sendkey ret", "system_powerdown")
 #   vm.sh log   <dossier>                        lignes de test reçues sur le port série
@@ -16,8 +17,10 @@ try: print(s.recv(65536).decode(errors="replace").splitlines()[-1] if False else
 except Exception: pass
 s.close()' "$1/mon.sock" "$2"; }
 case $cmd in
-start)
+start|boot)
   ISO=$(realpath "$1"); KITIMG=$(realpath "$2"); D=$3; mkdir -p "$D"; D=$(realpath "$D")
+  # boot : redémarre une VM déjà installée sur son disque (le CD passe en second, aucune touche envoyée)
+  if [[ $cmd == boot ]]; then BD=0; BC=1; else BD=1; BC=0; fi
   [[ -f "$D/disk.qcow2" ]] || qemu-img create -q -f qcow2 "$D/disk.qcow2" 48G
   cp --update=none /usr/share/OVMF/OVMF_VARS_4M.fd "$D/vars.fd"
   qemu-system-x86_64 -name w10lite-test -machine pc -accel tcg,thread=multi,tb-size=1024 \
@@ -25,16 +28,16 @@ start)
     -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
     -drive if=pflash,format=raw,file="$D/vars.fd" \
     -drive file="$D/disk.qcow2",if=none,id=d0,format=qcow2,cache=unsafe,discard=unmap \
-    -device ide-hd,drive=d0,bus=ide.0,bootindex=1 \
+    -device ide-hd,drive=d0,bus=ide.0,bootindex=$BD \
     -drive file="$ISO",if=none,id=cd0,media=cdrom,readonly=on \
-    -device ide-cd,drive=cd0,bus=ide.1,bootindex=0 \
+    -device ide-cd,drive=cd0,bus=ide.1,bootindex=$BC \
     -usb -device usb-tablet \
     -drive file="$KITIMG",if=floppy,index=0,format=raw \
     -nic none -vga std -display none \
     -monitor unix:"$D/mon.sock",server,nowait -serial file:"$D/serial.log" \
     -pidfile "$D/qemu.pid" -daemonize
   # Appuyer sur une touche pour l'invite UEFI « Press any key to boot from CD or DVD »
-  for i in $(seq 1 40); do sleep 1; monitor "$D" "sendkey ret" || true; done
+  [[ $cmd == boot ]] || for i in $(seq 1 40); do sleep 1; monitor "$D" "sendkey ret" || true; done
   echo "VM démarrée (pid $(cat "$D/qemu.pid"))" ;;
 shot) D=$(realpath "$1"); monitor "$D" "screendump $D/$2.ppm"; sleep 1; convert "$D/$2.ppm" "$D/$2.png" && rm -f "$D/$2.ppm"; echo "$D/$2.png" ;;
 mon) monitor "$1" "$2"; echo ;;
