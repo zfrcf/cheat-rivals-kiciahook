@@ -41,7 +41,7 @@ WallpaperStyle=10
 Pattern=
 
 [VisualStyles]
-Path=%ResourceDir%\Themes\Aero\Aero.msstyles
+Path=%ResourceDir%\Themes\aero11\aero11.msstyles
 ColorStyle=NormalColor
 Size=NormalSize
 AutoColorization=0

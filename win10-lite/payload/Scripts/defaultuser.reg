@@ -32,6 +32,9 @@ Windows Registry Editor Version 5.00
 "SystemUsesLightTheme"=dword:00000000
 "EnableTransparency"=dword:00000001
 "ColorPrevalence"=dword:00000000
+; Explorateur : ruban replié par défaut (plus proche de la barre de commandes de Windows 11 ; un clic le déplie)
+[HKEY_USERS\W10L_DEFAULT\Software\Microsoft\Windows\CurrentVersion\Explorer\Ribbon]
+"MinimizedStateTabletModeOff"=dword:00000001
 
 ; --- Zéro publicité, suggestion ou appli installée en douce ---
 [HKEY_USERS\W10L_DEFAULT\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager]

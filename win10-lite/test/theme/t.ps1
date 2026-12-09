@@ -108,8 +108,8 @@ New-Item -Path "$k\Settings" -Force | Out-Null
 New-ItemProperty $k -Name LibraryFileName -Value 'icon-resource-redirect_1.3_100001.dll' -PropertyType String -Force | Out-Null
 New-ItemProperty $k -Name Disabled -Value 0 -PropertyType DWord -Force | Out-Null
 New-ItemProperty $k -Name LoggingEnabled -Value 0 -PropertyType DWord -Force | Out-Null
-New-ItemProperty $k -Name Include -Value @('*') -PropertyType MultiString -Force | Out-Null
-New-ItemProperty $k -Name Architecture -Value @('x86', 'x86-64') -PropertyType MultiString -Force | Out-Null
+New-ItemProperty $k -Name Include -Value '*' -PropertyType String -Force | Out-Null
+New-ItemProperty $k -Name Architecture -Value 'x86|x86-64' -PropertyType String -Force | Out-Null
 New-ItemProperty $k -Name Version -Value '1.3' -PropertyType String -Force | Out-Null
 New-ItemProperty "$k\Settings" -Name 'themePaths[0]' -Value $id -PropertyType String -Force | Out-Null
 New-ItemProperty "$k\Settings" -Name 'disableThumbnails' -Value 0 -PropertyType DWord -Force | Out-Null

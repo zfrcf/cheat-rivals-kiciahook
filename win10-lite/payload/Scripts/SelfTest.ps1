@@ -56,6 +56,7 @@ Check 'Explorateur actif' ([bool]$ex)
 Check 'Theme sombre' ((Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize').SystemUsesLightTheme -eq 0)
 Check 'TaskbarX en cours (icones centrees)' ([bool](Get-Process TaskbarX))
 Check 'TaskbarX au demarrage' ([bool](Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run').TaskbarX)
+Check 'TaskbarX relancable apres redemarrage de l Explorateur (tache)' ([bool](Get-ScheduledTask -TaskPath '\Win10Lite\' -TaskName 'TaskbarX' -ErrorAction SilentlyContinue))
 # Menu Démarrer LiteStart (style Windows 11)
 $lsp = Get-Process LiteStart
 Check 'LiteStart en cours (menu Demarrer)' ([bool]$lsp) ("{0:N1} Mo en memoire" -f (($lsp | Measure-Object WorkingSet64 -Sum).Sum / 1MB))
@@ -148,6 +149,9 @@ Check 'Moteur Windhawk injecte dans explorer.exe' ($whMods.Count -gt 0)
 # Apparence Windows 11 : style visuel aero11, sons et icônes (mod Resource Redirect chargé dans explorer)
 $vs = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ThemeManager' -ErrorAction SilentlyContinue).DllName
 Check 'Style visuel Windows 11 actif (aero11)' ($vs -like '*aero11*') $vs
+Add-Type -Namespace W10L -Name Dwm -MemberDefinition '[DllImport("dwmapi.dll", EntryPoint = "#127")] public static extern int Get(uint[] p);'
+$cp = New-Object uint32[] 7; [void][W10L.Dwm]::Get($cp)
+Check 'Barres de titre neutres facon Windows 11 (LiteStart)' ($cp[0] -eq [uint32]4280295456 -or $cp[0] -eq [uint32]4294177779) ('colorisation {0:X8}' -f $cp[0])
 $wav = (Get-Item "$env:SystemRoot\Media\Windows Background.wav" -ErrorAction SilentlyContinue).Length
 Check 'Sons de Windows 11 en place' ($wav -ne 213624 -and $wav -gt 0) "Windows Background.wav : $wav octets (Windows 10 : 213624)"
 $rr = @(); foreach ($e in $ex) { $rr += $e.Modules | Where-Object { $_.ModuleName -like 'icon-resource-redirect*' } }

@@ -115,7 +115,11 @@ Expand-Archive -LiteralPath "$dir\Apps\TaskbarX_x64.zip" -DestinationPath $tbx -
 $tbxArgs = (Get-Content -LiteralPath "$dir\taskbarx-args.txt" -Raw).Trim()
 $run = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run'
 Set-ItemProperty -Path $run -Name 'TaskbarX' -Value ("`"$tbx\TaskbarX.exe`" " + $tbxArgs)
-Write-Output ("TaskbarX present : " + (Test-Path "$tbx\TaskbarX.exe"))
+# Tâche « à la demande » : si l'Explorateur redémarre, LiteStart relance TaskbarX par elle (sans droits admin)
+$act = New-ScheduledTaskAction -Execute "$tbx\TaskbarX.exe" -Argument $tbxArgs -WorkingDirectory $tbx
+$pri = New-ScheduledTaskPrincipal -GroupId 'S-1-5-32-545' -RunLevel Limited
+Register-ScheduledTask -TaskName 'TaskbarX' -TaskPath '\Win10Lite\' -Action $act -Principal $pri -Settings $set -Description 'TaskbarX (relance après redémarrage de l Explorateur)' -Force | Out-Null
+Write-Output ("TaskbarX present : " + (Test-Path "$tbx\TaskbarX.exe") + " ; tache : " + [bool](Get-ScheduledTask -TaskPath '\Win10Lite\' -TaskName 'TaskbarX' -ErrorAction SilentlyContinue))
 $progs = "$env:ProgramData\Microsoft\Windows\Start Menu\Programs"
 $ws = New-Object -ComObject WScript.Shell
 $lnk = $ws.CreateShortcut("$progs\Démarrer.lnk")   # épinglé au centre de la barre (LayoutModification.xml)

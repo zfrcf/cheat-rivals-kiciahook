@@ -41,6 +41,8 @@
 #include <security.h>
 #include <shellscalingapi.h>
 #include <exdisp.h>
+#include <tlhelp32.h>
+#include <uxtheme.h>
 #include <shldisp.h>
 #include <string>
 #include <vector>
@@ -54,7 +56,7 @@
 static const wchar_t* kClass = L"LiteStartMenu";
 static const ULONG_PTR kMarker = 0x4C535452;   // marque nos propres frappes simulées
 enum { WM_APP_TOGGLE = WM_APP + 1, WM_APP_SHOW, WM_APP_HIDE, WM_APP_REFRESH, WM_APP_RETAKE };
-enum { TIMER_ANIM = 1, TIMER_PRELOAD = 2, TIMER_WATCH = 3, TIMER_REFRESH = 4 };
+enum { TIMER_ANIM = 1, TIMER_PRELOAD = 2, TIMER_WATCH = 3, TIMER_REFRESH = 4, TIMER_TITLE = 5, TIMER_SHELL = 6 };
 
 // Dimensions en pixels logiques (96 ppp), proches du menu Démarrer de Windows 11
 static const float MW = 642, MH = 726;   // menu
@@ -1343,6 +1345,88 @@ static DWORD WINAPI HookThread(LPVOID) {
 }
 
 // ------------------------------------------------------------------------------------------------
+// Barres de titre et barre des tâches
+// ------------------------------------------------------------------------------------------------
+// Avec le style visuel de Windows 11 (aero11), Windows 10 peint toutes les barres de titre avec la couleur de
+// colorisation, qu'il remplit avec la couleur d'accent à chaque ouverture de session. Comme sous Windows 11, les
+// barres restent neutres (gris foncé en mode sombre, gris clair en mode clair), sauf si « Afficher la couleur
+// d'accentuation sur les barres de titre » est coché. Réglage en mémoire de DWM seulement, rien d'autre ne change.
+struct DwmColorParams { UINT color, afterglow, colorBalance, afterglowBalance, blurBalance, glassReflection, opaqueBlend; };
+typedef HRESULT (WINAPI *DwmGetColorParams_t)(DwmColorParams*);
+typedef HRESULT (WINAPI *DwmSetColorParams_t)(DwmColorParams*, UINT);
+static const UINT kTitleDark = 0xFF202020, kTitleLight = 0xFFF3F3F3;
+static UINT g_msgTaskbarCreated;
+
+static DWORD RegDword(const wchar_t* key, const wchar_t* name, DWORD def) {
+    DWORD v = 0, sz = sizeof(v);
+    return RegGetValueW(HKEY_CURRENT_USER, key, name, RRF_RT_REG_DWORD, nullptr, &v, &sz) == ERROR_SUCCESS ? v : def;
+}
+
+static void FixTitleColors() {
+    static HMODULE dwm = LoadLibraryExW(L"dwmapi.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    static auto get = dwm ? (DwmGetColorParams_t)(void*)GetProcAddress(dwm, MAKEINTRESOURCEA(127)) : nullptr;
+    static auto set = dwm ? (DwmSetColorParams_t)(void*)GetProcAddress(dwm, MAKEINTRESOURCEA(131)) : nullptr;
+    wchar_t style[MAX_PATH] = L"";
+    if (!get || !set || FAILED(GetCurrentThemeName(style, MAX_PATH, nullptr, 0, nullptr, 0)) || !StrStrIW(style, L"aero11")) return;
+    DwmColorParams p{};
+    if (FAILED(get(&p))) return;
+    DwmColorParams w = p;
+    bool ours = (p.color == kTitleDark || p.color == kTitleLight) && p.colorBalance == 100;
+    if (RegDword(L"Software\\Microsoft\\Windows\\DWM", L"ColorPrevalence", 0)) {
+        if (!ours) return;   // couleur d'accent voulue et déjà en place
+        DWORD abgr = RegDword(L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Accent", L"AccentColorMenu", 0xFFD77800);
+        w.color = w.afterglow = 0xC4000000 | (abgr & 0xFF) << 16 | (abgr & 0xFF00) | (abgr >> 16 & 0xFF);
+        w.colorBalance = 89; w.afterglowBalance = 10; w.blurBalance = 1;
+    } else {
+        bool light = RegDword(L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", L"AppsUseLightTheme", 1) != 0;
+        w.color = w.afterglow = light ? kTitleLight : kTitleDark;
+        w.colorBalance = 100; w.afterglowBalance = 0; w.blurBalance = 0;
+        if (w.color == p.color && w.afterglow == p.afterglow && p.colorBalance == 100 && p.afterglowBalance == 0 && p.blurBalance == 0) return;
+    }
+    HRESULT hr = set(&w, 0);
+    Log(L"%lu barres de titre : %08X -> %08X (%08lX)", GetTickCount(), p.color, w.color, (unsigned long)hr);
+}
+
+static ULONGLONG ProcessStart(DWORD pid) {
+    ULONGLONG t = 0;
+    if (HANDLE hp = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid)) {
+        FILETIME c, e, k, u;
+        if (GetProcessTimes(hp, &c, &e, &k, &u)) t = (ULONGLONG)c.dwHighDateTime << 32 | c.dwLowDateTime;
+        CloseHandle(hp);
+    }
+    return t;
+}
+
+// Explorateur relancé (plantage, mise à jour…) : TaskbarX, démarré avant lui, ne recentre plus la barre et le
+// bouton Démarrer d'origine réapparaît. On le relance via sa tâche planifiée, donc sans droits administrateur.
+static void RestartStaleTaskbarX() {
+    DWORD shellPid = 0;
+    if (HWND tray = FindWindowW(L"Shell_TrayWnd", nullptr)) GetWindowThreadProcessId(tray, &shellPid);
+    ULONGLONG shellStart = shellPid ? ProcessStart(shellPid) : 0;
+    if (!shellStart) return;
+    int stale = 0;
+    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (snap == INVALID_HANDLE_VALUE) return;
+    PROCESSENTRY32W pe{sizeof(pe)};
+    for (BOOL ok = Process32FirstW(snap, &pe); ok; ok = Process32NextW(snap, &pe)) {
+        if (_wcsicmp(pe.szExeFile, L"TaskbarX.exe")) continue;
+        ULONGLONG t = ProcessStart(pe.th32ProcessID);
+        if (!t || t >= shellStart) continue;   // lancé après l'Explorateur actuel : il fonctionne
+        if (HANDLE hp = OpenProcess(PROCESS_TERMINATE | SYNCHRONIZE, FALSE, pe.th32ProcessID)) {
+            TerminateProcess(hp, 0); WaitForSingleObject(hp, 3000); CloseHandle(hp); stale++;
+        }
+    }
+    CloseHandle(snap);
+    if (!stale) return;
+    wchar_t sys[MAX_PATH]; GetSystemDirectoryW(sys, MAX_PATH);
+    std::wstring cmd = L"\"" + std::wstring(sys) + L"\\schtasks.exe\" /run /tn \\Win10Lite\\TaskbarX";
+    STARTUPINFOW si{sizeof(si)}; PROCESS_INFORMATION pi{};
+    BOOL ok = CreateProcessW(nullptr, &cmd[0], nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi);
+    if (ok) { CloseHandle(pi.hThread); CloseHandle(pi.hProcess); }
+    Log(L"%lu Explorateur relancé : TaskbarX relancé (%ls)", GetTickCount(), ok ? L"ok" : L"échec");
+}
+
+// ------------------------------------------------------------------------------------------------
 // Fenêtre
 // ------------------------------------------------------------------------------------------------
 static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
@@ -1384,6 +1468,15 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             // (chaque minute les 10 premières minutes, puis tous les quarts d'heure)
             DWORD every = GetTickCount() - g_startTick < 600000 ? 60000 : 900000;
             if (!g_visible && GetTickCount() - g_enumTick > every) PostMessageW(h, WM_APP_REFRESH, 0, 0);
+            FixTitleColors();
+        } else if (wp == TIMER_TITLE) {
+            // Ouverture de session : Windows remet la couleur d'accent un peu après le démarrage de LiteStart
+            FixTitleColors();
+            if (GetTickCount() - g_startTick > 180000) KillTimer(h, TIMER_TITLE);
+        } else if (wp == TIMER_SHELL) {
+            KillTimer(h, TIMER_SHELL);
+            RestartStaleTaskbarX();
+            FixTitleColors();
         } else if (wp == TIMER_PRELOAD) {
             if (g_visible) return 0;   // menu ouvert : les icônes affichées se chargent à la demande
             // Chargement progressif des icônes au démarrage : le premier appui sur Windows est instantané
@@ -1490,10 +1583,17 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
         }
         break;
+    case WM_DWMCOLORIZATIONCOLORCHANGED:
+        FixTitleColors();
+        return 0;
+    case WM_SETTINGCHANGE:
+        if (lp && !lstrcmpiW((const wchar_t*)lp, L"ImmersiveColorSet")) FixTitleColors();
+        break;
     case WM_DESTROY:
         PostQuitMessage(0);
         return 0;
     }
+    if (msg == g_msgTaskbarCreated && g_msgTaskbarCreated) { SetTimer(h, TIMER_SHELL, 8000, nullptr); return 0; }
     return DefWindowProcW(h, msg, wp, lp);
 }
 
@@ -1560,7 +1660,10 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR cmd, int) {
     if (!g_hwnd) return 1;
     g_elevated = IsElevated();
     // Les demandes du bouton Démarrer (processus non administrateur) doivent passer l'isolation UIPI
-    for (UINT m : {(UINT)WM_APP_TOGGLE, (UINT)WM_APP_SHOW, (UINT)WM_APP_HIDE, (UINT)WM_APP_REFRESH, (UINT)WM_CLOSE})
+    // (de même pour les annonces de l'Explorateur et du système : barre des tâches recréée, couleurs changées)
+    g_msgTaskbarCreated = RegisterWindowMessageW(L"TaskbarCreated");
+    for (UINT m : {(UINT)WM_APP_TOGGLE, (UINT)WM_APP_SHOW, (UINT)WM_APP_HIDE, (UINT)WM_APP_REFRESH, (UINT)WM_CLOSE,
+                   g_msgTaskbarCreated, (UINT)WM_SETTINGCHANGE, (UINT)WM_DWMCOLORIZATIONCOLORCHANGED})
         ChangeWindowMessageFilterEx(g_hwnd, m, MSGFLT_ALLOW, nullptr);
 
     g_hookReady = CreateEventW(nullptr, TRUE, FALSE, nullptr);
@@ -1577,6 +1680,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR cmd, int) {
     SetTimer(g_hwnd, TIMER_PRELOAD, 30, nullptr);
     g_startTick = GetTickCount();
     SetTimer(g_hwnd, TIMER_REFRESH, 20000, nullptr);
+    FixTitleColors();
+    SetTimer(g_hwnd, TIMER_TITLE, 3000, nullptr);
     Log(L"LiteStart prêt : %u applications, %u épinglées, crochet %ls, mode %ls", (unsigned)g_apps.size(), (unsigned)VisiblePins().size(),
         g_hook ? L"actif" : L"absent", g_elevated ? L"administrateur" : L"standard");
     if (request) PostMessageW(g_hwnd, request, 0, 0);
