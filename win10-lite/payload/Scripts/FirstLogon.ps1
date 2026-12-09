@@ -80,4 +80,5 @@ Start-Process -FilePath powershell.exe -WindowStyle Hidden -ArgumentList @(
 
 Remove-Item -LiteralPath "$dir\Apps" -Recurse -Force -ErrorAction SilentlyContinue   # installeurs : place libérée
 Write-Output 'FirstLogon termine.'
+Set-Content -LiteralPath "$dir\FirstLogon.ok" -Value (Get-Date -Format s)   # témoin de fin (sinon seconde tentative)
 Stop-Transcript | Out-Null

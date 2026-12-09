@@ -137,4 +137,6 @@ Remove-Item -LiteralPath "$dir\Apps\LiteStart.exe", "$dir\Apps\TaskbarX_x64.zip"
 & compact.exe /CompactOS:always 2>&1 | Select-Object -Last 3 | Write-Output
 
 Write-Output 'Specialize termine.'
+# Témoin de fin : sans lui, le fichier de réponses relance ce script une fois (plantage de PowerShell au démarrage)
+Set-Content -LiteralPath "$dir\Specialize.ok" -Value (Get-Date -Format s)
 Stop-Transcript | Out-Null

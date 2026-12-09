@@ -26,7 +26,7 @@ s = s.replace('<!--W10L:OOBE-EXTRA-->', '''<UserAccounts><LocalAccounts><LocalAc
         <Password><Value>Test1234!</Value><PlainText>true</PlainText></Password></LocalAccount></LocalAccounts></UserAccounts>
       <AutoLogon><Username>Testeur</Username><Enabled>true</Enabled><LogonCount>5</LogonCount>
         <Password><Value>Test1234!</Value><PlainText>true</PlainText></Password></AutoLogon>''')
-s = s.replace('<!--W10L:FIRSTLOGON-EXTRA-->', '''<SynchronousCommand wcm:action="add"><Order>2</Order>
+s = s.replace('<!--W10L:FIRSTLOGON-EXTRA-->', '''<SynchronousCommand wcm:action="add"><Order>3</Order>
           <CommandLine>cmd.exe /c for %d in (A B D E F G H I J K L) do @if exist %d:\\TestPhase.ps1 start "" powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Minimized -File %d:\\TestPhase.ps1 -Phase 1</CommandLine>
           <Description>Test VM phase 1</Description></SynchronousCommand>''')
 assert s.count('W10L:') == 0

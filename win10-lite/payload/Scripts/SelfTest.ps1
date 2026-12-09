@@ -23,6 +23,7 @@ Say "=== Win10 Lite FR - auto-test '$Tag' - $(Get-Date -Format s) ==="
 $langs = [string]::Join(',', [string[]]$os.MUILanguages)
 Say ("Systeme : {0} build {1} ({2})" -f $os.Caption, $os.BuildNumber, $langs)
 Check 'Windows 10 22H2 (build 19045)' ($os.BuildNumber -eq '19045')
+Check 'Scripts d installation termines (specialize + 1re session)' ((Test-Path 'C:\Windows\Setup\Scripts\Specialize.ok') -and (Test-Path 'C:\Windows\Setup\Scripts\FirstLogon.ok')) ((Get-ChildItem 'C:\Windows\Setup\Scripts' -Filter *.ok -ErrorAction SilentlyContinue).Name -join ', ')
 
 # Applications retirées
 $appx = Get-Content "$dir\appx-remove.txt" -Encoding UTF8 | ForEach-Object { $_.Trim() } | Where-Object { $_ -and -not $_.StartsWith('#') }

@@ -26,6 +26,11 @@
           <Order>1</Order>
           <Path>powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\Windows\Setup\Scripts\Specialize.ps1</Path>
         </RunSynchronousCommand>
+        <RunSynchronousCommand wcm:action="add">
+          <Order>2</Order>
+          <Path>cmd.exe /c if not exist C:\Windows\Setup\Scripts\Specialize.ok powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\Windows\Setup\Scripts\Specialize.ps1</Path>
+          <Description>Seconde tentative si la premiere n'a pas abouti</Description>
+        </RunSynchronousCommand>
       </RunSynchronous>
     </component>
     <component name="Microsoft-Windows-Shell-Setup" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS">
@@ -53,6 +58,11 @@
           <Order>1</Order>
           <CommandLine>powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\Windows\Setup\Scripts\FirstLogon.ps1</CommandLine>
           <Description>Win10 Lite FR - installation des outils</Description>
+        </SynchronousCommand>
+        <SynchronousCommand wcm:action="add">
+          <Order>2</Order>
+          <CommandLine>cmd.exe /c if not exist C:\Windows\Setup\Scripts\FirstLogon.ok powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\Windows\Setup\Scripts\FirstLogon.ps1</CommandLine>
+          <Description>Win10 Lite FR - seconde tentative si la premiere n'a pas abouti</Description>
         </SynchronousCommand>
         <!--W10L:FIRSTLOGON-EXTRA-->
       </FirstLogonCommands>
