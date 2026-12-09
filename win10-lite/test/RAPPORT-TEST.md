@@ -64,6 +64,52 @@ graphique et ses services ne tournent pas dans la VM.
 - **Autotest** : faux échec corrigé (en PowerShell, `$null` passé à un paramètre `string` de P/Invoke
   devient `""`, donc `FindWindow` ne trouvait rien).
 
+## Raccourcis clavier de Windows : 54 testés, 54 OK
+
+Banc : VM installée, LiteStart à jour, agent `test/raccourcis/k.ps1` dans la VM qui demande chaque
+touche à l'hôte (`host.py`, QEMU `sendkey`) puis vérifie le résultat (fenêtre ouverte, premier plan,
+presse-papiers, position des fenêtres, comparaison d'écran pour les panneaux sans fenêtre). Lancé en
+début de session, comme un utilisateur. Une 2ᵉ passe sans LiteStart sert de référence.
+
+- **Menu Démarrer** : Windows seul, 2ᵉ appui, Ctrl+Échap, Windows+1 ouvrent/ferment LiteStart ; le menu
+  d'origine et la recherche ne s'ouvrent jamais en plus.
+- **Raccourcis système** : Windows+R, E, I, Pause, U, X, A, S, Q, Tab, P, K, V, point (emoji), H (dictée),
+  T, B, 2, Maj+S, Ctrl+O (clavier visuel), Ctrl+Entrée (Narrateur), + / Échap (Loupe),
+  Ctrl+Maj+Échap, Ctrl+Alt+Suppr, Windows+L (verrouillage puis déverrouillage).
+- **Captures** : Impr. écran, Alt+Impr. écran, Windows+Impr. écran (fichier dans Images\Captures d'écran).
+- **Fenêtres** : Windows+D, M / Maj+M, Début, Gauche, Droite, Haut, Bas, Maj+Haut, Alt+Tab, Alt+Espace,
+  Alt+F4, bureaux virtuels (Windows+Ctrl+D / Gauche / Droite / F4).
+- **Édition** : Ctrl+A, C, X, V, Z, F, S (Bloc-notes) ; Explorateur Ctrl+Maj+N, Ctrl+N, Alt+Haut.
+- **Fonctions retirées volontairement** (Cortana, Hub de commentaires, Assistance rapide, Windows Ink,
+  Game Bar) : Windows+C, F, Ctrl+Q, W, G n'ouvrent rien, sans erreur.
+
+Corrigé pendant ce test : l'ancien crochet de LiteStart retenait l'appui sur Windows puis le rejouait, ce
+qui cassait Windows+Q. Désormais l'appui passe tel quel à Windows ; seul le relâchement d'un appui *seul*
+est remplacé par une touche neutre, ce qui ouvre LiteStart sans le menu d'origine. Piège prouvé en VM :
+une touche injectée depuis le crochet est traitée **avant** l'événement en cours, d'où ce choix.
+
+## Apparence Windows 11 dans les applications
+
+- **Style visuel de Windows 11** (`aero11.msstyles`, le `aero.msstyles` signé de Windows 11 24H2, accepté
+  tel quel par Windows 10) : boutons, champs de saisie, cases, onglets, barres de défilement arrondis dans
+  toutes les applications classiques (Explorateur, Panneau de configuration, boîtes de dialogue, Bloc-notes…).
+- **Icônes de Windows 11** partout (dossiers, lecteurs, Panneau de configuration, boîtes « Enregistrer
+  sous ») via le mod Windhawk *Resource Redirect* : en mémoire seulement, aucun fichier système modifié.
+  Corrigé : Windhawk lit les réglages Include/Architecture d'un mod en texte séparé par « | » ; écrits en
+  liste multi-chaînes, le mod ne se chargeait nulle part. Chargé ensuite dans 17 processus, explorer
+  compris, sans coût mémoire mesurable.
+- **Barres de titre** : avec ce style, Windows 10 les peint toutes avec la couleur d'accent (bleu) et la
+  remet à chaque ouverture de session. LiteStart les remet en **gris foncé** (#202020, gris clair en mode
+  clair) comme sous Windows 11, et laisse l'accent si « Afficher la couleur d'accentuation sur les barres
+  de titre » est coché. Vérifié : bleu forcé → gris en moins de 8 s.
+- **Barre des tâches robuste** : si l'Explorateur redémarre, TaskbarX ne recentrait plus la barre et le
+  bouton Démarrer de Windows 10 réapparaissait ; LiteStart relance désormais TaskbarX (tâche
+  `\Win10Lite\TaskbarX`, sans droits admin). Vérifié en VM.
+- **Ruban de l'Explorateur** replié par défaut (plus proche de la barre de commandes de Windows 11).
+- **Limites honnêtes** : pas de coins arrondis ni d'effet Mica sur les fenêtres (gérés par le DWM de
+  Windows 11 seulement) ; les applis modernes (Paramètres, Store, Calculatrice…) gardent leur dessin
+  Windows 10 ; barre de titre inactive en gris clair ; le ruban reste un ruban.
+
 ## Ce que la VM ne peut pas prouver
 
 - Le fonctionnement réel des pilotes sur le matériel : la VM n'a ni RTX 2060 ni AX210. Le test vérifie
