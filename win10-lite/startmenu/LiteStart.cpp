@@ -53,7 +53,7 @@
 // ------------------------------------------------------------------------------------------------
 static const wchar_t* kClass = L"LiteStartMenu";
 static const ULONG_PTR kMarker = 0x4C535452;   // marque nos propres frappes simulées
-enum { WM_APP_TOGGLE = WM_APP + 1, WM_APP_SHOW, WM_APP_HIDE, WM_APP_REFRESH };
+enum { WM_APP_TOGGLE = WM_APP + 1, WM_APP_SHOW, WM_APP_HIDE, WM_APP_REFRESH, WM_APP_RETAKE };
 enum { TIMER_ANIM = 1, TIMER_PRELOAD = 2, TIMER_WATCH = 3, TIMER_REFRESH = 4 };
 
 // Dimensions en pixels logiques (96 ppp), proches du menu Démarrer de Windows 11
@@ -181,6 +181,9 @@ static bool g_visible, g_inMenu, g_tracking;
 static DWORD g_hideTick, g_enumTick, g_animStart, g_startTick;
 static int g_winX, g_winY;      // position finale de la fenêtre (pixels)
 static HWND g_fgAtShow, g_prevFg;
+static bool g_showing;          // activation du menu en cours : désactivations transitoires ignorées
+static DWORD g_showTick;        // heure d'ouverture
+static int g_retakes;           // premier plan repris depuis l'ouverture
 static size_t g_preloadPos;
 static bool g_winDown, g_winSent, g_escSwallowed;   // touche Windows retenue ; rejouée (raccourci)
 static DWORD g_winVk;
@@ -971,6 +974,25 @@ static void HideRestore() {
     if (back) SetForegroundWindow(back);
 }
 
+// Juste après l'ouverture, la fenêtre d'avant (souvent l'Explorateur, occupé au début de session) peut reprendre
+// le premier plan d'elle-même : le menu le reprend alors au lieu de se fermer. Pas si l'utilisateur a agi
+// (clic, touche) depuis l'ouverture, ni pour une autre fenêtre que celle d'avant, le Bureau ou la barre des tâches.
+static bool IsShellWindow(HWND w) {
+    wchar_t cls[64] = L"";
+    GetClassNameW(w, cls, 64);
+    return !wcscmp(cls, L"Progman") || !wcscmp(cls, L"WorkerW") || !wcscmp(cls, L"Shell_TrayWnd") || !wcscmp(cls, L"Shell_SecondaryTrayWnd");
+}
+static bool MaybeRetake(HWND fg) {
+    if (GetTickCount() - g_showTick > 2500 || g_retakes >= 4) return false;
+    LASTINPUTINFO li{sizeof(li)};
+    if (GetLastInputInfo(&li) && (int)(li.dwTime - g_showTick) > 300) return false;
+    if (fg && fg != g_hwnd && fg != g_prevFg && !IsShellWindow(fg)) return false;
+    g_retakes++;
+    DbgFg(L"premier plan repris", true);
+    PostMessageW(g_hwnd, WM_APP_RETAKE, 0, 0);
+    return true;
+}
+
 static void Show() {
     if (g_visible) return;
     // Fenêtre à qui rendre le clavier à la fermeture (avant que le menu ne prenne le premier plan)
@@ -992,12 +1014,16 @@ static void Show() {
     g_winX = mi.rcWork.left + (wW - (int)std::lround(MW * g_scale)) / 2 - (int)std::lround(SH * g_scale);
     g_winY = mi.rcWork.bottom - (int)std::lround((MH + GAP + SH) * g_scale);
     g_visible = true;
-    g_animStart = GetTickCount();
+    g_animStart = g_showTick = GetTickCount();
+    g_retakes = 0;
     Present(0);
+    g_showing = true;
     SetWindowPos(g_hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
     ForceForeground(g_hwnd);
+    g_showing = false;
     g_fgAtShow = GetForegroundWindow();
     DbgFg(L"ouverture, après");
+    if (g_fgAtShow != g_hwnd) MaybeRetake(g_fgAtShow);
     SetTimer(g_hwnd, TIMER_ANIM, 10, nullptr);
     SetTimer(g_hwnd, TIMER_WATCH, 250, nullptr);
 }
@@ -1338,6 +1364,15 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     case WM_APP_SHOW: Show(); return 0;
     case WM_APP_HIDE: Hide(); return 0;
+    case WM_APP_RETAKE:
+        if (g_visible && GetForegroundWindow() != h) {
+            g_showing = true;
+            ForceForeground(h);
+            g_showing = false;
+            if (GetForegroundWindow() == h) g_fgAtShow = h;
+            DbgFg(L"après reprise");
+        }
+        return 0;
     case WM_APP_REFRESH:
         if (g_visible) { g_enumTick = 0; return 0; }   // refait à la fermeture
         EnumApps();
@@ -1351,7 +1386,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             if (t >= 1.f) { KillTimer(h, TIMER_ANIM); g_animStart = 0; }
         } else if (wp == TIMER_WATCH) {
             HWND fg = GetForegroundWindow();
-            if (g_visible && !g_inMenu && fg != h && fg != g_fgAtShow) { DbgFg(L"fermeture (premier plan changé)", true); Hide(); }
+            if (g_visible && !g_inMenu && fg != h && fg != g_fgAtShow && !MaybeRetake(fg)) { DbgFg(L"fermeture (premier plan changé)", true); Hide(); }
         } else if (wp == TIMER_REFRESH) {
             // Applis installées ou enregistrées plus tard (1re session, Store) : liste à jour sans ralentir l'ouverture
             // (chaque minute les 10 premières minutes, puis tous les quarts d'heure)
@@ -1370,7 +1405,10 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     case WM_ACTIVATE:
         if (g_debug && g_visible) Log(L"%lu WM_ACTIVATE %u (autre fenêtre %p)", GetTickCount(), (unsigned)LOWORD(wp), (void*)lp);
-        if (LOWORD(wp) == WA_INACTIVE && g_visible && !g_inMenu) { DbgFg(L"fermeture (désactivée)", true); Hide(); }
+        if (LOWORD(wp) == WA_INACTIVE && g_visible && !g_inMenu && !g_showing && !MaybeRetake(GetForegroundWindow())) {
+            DbgFg(L"fermeture (désactivée)", true);
+            Hide();
+        }
         return 0;
     case WM_MOUSEMOVE: {
         if (!g_tracking) { TRACKMOUSEEVENT tme{sizeof(tme), TME_LEAVE, h, 0}; TrackMouseEvent(&tme); g_tracking = true; }
