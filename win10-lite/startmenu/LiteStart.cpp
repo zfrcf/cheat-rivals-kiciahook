@@ -54,7 +54,7 @@
 static const wchar_t* kClass = L"LiteStartMenu";
 static const ULONG_PTR kMarker = 0x4C535452;   // marque nos propres frappes simulées
 enum { WM_APP_TOGGLE = WM_APP + 1, WM_APP_SHOW, WM_APP_HIDE, WM_APP_REFRESH };
-enum { TIMER_ANIM = 1, TIMER_PRELOAD = 2, TIMER_WATCH = 3 };
+enum { TIMER_ANIM = 1, TIMER_PRELOAD = 2, TIMER_WATCH = 3, TIMER_REFRESH = 4 };
 
 // Dimensions en pixels logiques (96 ppp), proches du menu Démarrer de Windows 11
 static const float MW = 642, MH = 726;   // menu
@@ -178,9 +178,9 @@ static int g_sel = 0, g_page = 0;
 static float g_scroll = 0, g_scrollMax = 0;
 static int g_hoverKind = H_NONE, g_hoverIdx = -1, g_downKind = H_NONE, g_downIdx = -1;
 static bool g_visible, g_inMenu, g_tracking;
-static DWORD g_hideTick, g_enumTick, g_animStart;
+static DWORD g_hideTick, g_enumTick, g_animStart, g_startTick;
 static int g_winX, g_winY;      // position finale de la fenêtre (pixels)
-static HWND g_fgAtShow;
+static HWND g_fgAtShow, g_prevFg;
 static size_t g_preloadPos;
 static bool g_winDown, g_winOther, g_escSwallowed;
 
@@ -189,20 +189,24 @@ static bool g_winDown, g_winOther, g_escSwallowed;
 // ------------------------------------------------------------------------------------------------
 template <class T> static void SafeRelease(T*& p) { if (p) { p->Release(); p = nullptr; } }
 
-static bool g_debug;   // -debug : journalise ouvertures/fermetures et fenêtre au premier plan (diagnostic)
+static bool g_debug;   // -debug : journalise aussi chaque ouverture et le premier plan (diagnostic)
+static std::wstring LogPath() {
+    wchar_t path[MAX_PATH];
+    if (!GetTempPathW(MAX_PATH, path)) return L"";
+    return std::wstring(path) + L"LiteStart.log";
+}
 static void Log(const wchar_t* fmt, ...) {
     static int lines = 0;
     if (++lines > 200) return;
-    wchar_t path[MAX_PATH];
-    if (!GetTempPathW(MAX_PATH, path)) return;
-    wcscat_s(path, L"LiteStart.log");
+    std::wstring path = LogPath();
+    if (path.empty()) return;
     wchar_t buf[1024];
     va_list ap; va_start(ap, fmt); _vsnwprintf_s(buf, _countof(buf), _TRUNCATE, fmt, ap); va_end(ap);
     char out[3072];
     int n = WideCharToMultiByte(CP_UTF8, 0, buf, -1, out, sizeof(out) - 2, nullptr, nullptr);
     if (n <= 0) return;
     out[n - 1] = '\n';
-    HANDLE f = CreateFileW(path, FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_ALWAYS, 0, nullptr);
+    HANDLE f = CreateFileW(path.c_str(), FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_ALWAYS, 0, nullptr);
     if (f == INVALID_HANDLE_VALUE) return;
     DWORD w; WriteFile(f, out, n, &w, nullptr); CloseHandle(f);
 }
@@ -933,8 +937,8 @@ static void ForceForeground(HWND h) {
     if (GetForegroundWindow() != h) SwitchToThisWindow(h, TRUE);
 }
 
-static void DbgFg(const wchar_t* what) {
-    if (!g_debug) return;
+static void DbgFg(const wchar_t* what, bool always = false) {
+    if (!g_debug && !always) return;
     HWND fg = GetForegroundWindow();
     wchar_t cls[96] = L"", ttl[96] = L"";
     if (fg) { GetClassNameW(fg, cls, 96); GetWindowTextW(fg, ttl, 96); }
@@ -951,7 +955,19 @@ static void Hide() {
     KillTimer(g_hwnd, TIMER_WATCH);
     ShowWindow(g_hwnd, SW_HIDE);
     g_query.clear(); g_view = V_HOME; g_results.clear();
-    TrimMemory();
+    // Liste des applis rafraîchie menu fermé : l'ouverture suivante reste instantanée
+    if (GetTickCount() - g_enumTick > 30000) PostMessageW(g_hwnd, WM_APP_REFRESH, 0, 0);
+    else TrimMemory();
+}
+
+// Fermeture demandée (touche Windows, bouton Démarrer, Échap) : le clavier revient à la fenêtre d'avant, comme sous Windows 11
+static void HideRestore() {
+    bool mine = GetForegroundWindow() == g_hwnd;
+    Hide();
+    if (!mine) return;
+    HWND back = g_prevFg;
+    if (!back || !IsWindow(back) || !IsWindowVisible(back) || IsIconic(back)) back = FindWindowW(L"Shell_TrayWnd", nullptr);
+    if (back) SetForegroundWindow(back);
 }
 
 static void Show() {
@@ -962,7 +978,7 @@ static void Show() {
     UINT dx = 96, dy = 96;
     if (FAILED(GetDpiForMonitor(mon, MDT_EFFECTIVE_DPI, &dx, &dy))) dx = 96;
     g_scale = dx / 96.f;
-    if (g_apps.empty() || GetTickCount() - g_enumTick > 30000) EnumApps();
+    if (g_apps.empty()) EnumApps();
     if ((g_pins.empty() || g_defaultPins) && !LoadPins()) DefaultPins();
     LoadRecent();
     g_view = V_HOME; g_query.clear(); g_page = 0; g_scroll = 0; g_sel = 0;
@@ -976,6 +992,7 @@ static void Show() {
     Present(0);
     SetWindowPos(g_hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
     DbgFg(L"ouverture, avant");
+    { HWND pf = GetForegroundWindow(); g_prevFg = (pf && pf != g_hwnd) ? pf : nullptr; }
     ForceForeground(g_hwnd);
     g_fgAtShow = GetForegroundWindow();
     DbgFg(L"ouverture, après");
@@ -984,7 +1001,7 @@ static void Show() {
 }
 
 static void Toggle(bool fromLauncher) {
-    if (g_visible) { Hide(); return; }
+    if (g_visible) { HideRestore(); return; }
     // Clic sur le bouton Démarrer alors que le menu était ouvert : le clic l'a déjà fermé
     if (fromLauncher && GetTickCount() - g_hideTick < 700) return;
     Show();
@@ -1243,6 +1260,22 @@ static LRESULT CALLBACK KeyHook(int code, WPARAM wp, LPARAM lp) {
     return CallNextHookEx(g_hook, code, wp, lp);
 }
 
+// Fil dédié au crochet clavier : Windows retire sans prévenir un crochet qui répond trop lentement,
+// ce qui arriverait si l'interface est occupée (icônes, disque dur lent au démarrage)
+static HANDLE g_hookReady;
+static DWORD WINAPI HookThread(LPVOID) {
+    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
+    MSG m;
+    PeekMessageW(&m, nullptr, 0, 0, PM_NOREMOVE);   // crée la file de messages du fil
+    g_hook = SetWindowsHookExW(WH_KEYBOARD_LL, KeyHook, GetModuleHandleW(nullptr), 0);
+    DWORD err = GetLastError();
+    SetEvent(g_hookReady);
+    if (!g_hook) { Log(L"Crochet clavier impossible (%lu)", err); return 0; }
+    while (GetMessageW(&m, nullptr, 0, 0) > 0) {}
+    UnhookWindowsHookEx(g_hook);
+    return 0;
+}
+
 // ------------------------------------------------------------------------------------------------
 // Fenêtre
 // ------------------------------------------------------------------------------------------------
@@ -1251,7 +1284,12 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_APP_TOGGLE: if (g_debug) Log(L"%lu bascule (%ls)", GetTickCount(), g_visible ? L"ouvert" : L"fermé"); Toggle(wp == 2); return 0;
     case WM_APP_SHOW: Show(); return 0;
     case WM_APP_HIDE: Hide(); return 0;
-    case WM_APP_REFRESH: EnumApps(); if ((g_pins.empty() || g_defaultPins) && !LoadPins()) DefaultPins(); return 0;
+    case WM_APP_REFRESH:
+        if (g_visible) { g_enumTick = 0; return 0; }   // refait à la fermeture
+        EnumApps();
+        if ((g_pins.empty() || g_defaultPins) && !LoadPins()) DefaultPins();
+        SetTimer(h, TIMER_PRELOAD, 30, nullptr);
+        return 0;
     case WM_TIMER:
         if (wp == TIMER_ANIM) {
             float t = (GetTickCount() - g_animStart) / 190.f;
@@ -1259,8 +1297,14 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             if (t >= 1.f) { KillTimer(h, TIMER_ANIM); g_animStart = 0; }
         } else if (wp == TIMER_WATCH) {
             HWND fg = GetForegroundWindow();
-            if (g_visible && !g_inMenu && fg != h && fg != g_fgAtShow) { DbgFg(L"fermeture (premier plan changé)"); Hide(); }
+            if (g_visible && !g_inMenu && fg != h && fg != g_fgAtShow) { DbgFg(L"fermeture (premier plan changé)", true); Hide(); }
+        } else if (wp == TIMER_REFRESH) {
+            // Applis installées ou enregistrées plus tard (1re session, Store) : liste à jour sans ralentir l'ouverture
+            // (chaque minute les 10 premières minutes, puis tous les quarts d'heure)
+            DWORD every = GetTickCount() - g_startTick < 600000 ? 60000 : 900000;
+            if (!g_visible && GetTickCount() - g_enumTick > every) PostMessageW(h, WM_APP_REFRESH, 0, 0);
         } else if (wp == TIMER_PRELOAD) {
+            if (g_visible) return 0;   // menu ouvert : les icônes affichées se chargent à la demande
             // Chargement progressif des icônes au démarrage : le premier appui sur Windows est instantané
             if (!EnsureTarget()) { KillTimer(h, TIMER_PRELOAD); return 0; }
             std::vector<int> pins = VisiblePins();
@@ -1272,7 +1316,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     case WM_ACTIVATE:
         if (g_debug && g_visible) Log(L"%lu WM_ACTIVATE %u (autre fenêtre %p)", GetTickCount(), (unsigned)LOWORD(wp), (void*)lp);
-        if (LOWORD(wp) == WA_INACTIVE && g_visible && !g_inMenu) { DbgFg(L"fermeture (désactivée)"); Hide(); }
+        if (LOWORD(wp) == WA_INACTIVE && g_visible && !g_inMenu) { DbgFg(L"fermeture (désactivée)", true); Hide(); }
         return 0;
     case WM_MOUSEMOVE: {
         if (!g_tracking) { TRACKMOUSEEVENT tme{sizeof(tme), TME_LEAVE, h, 0}; TrackMouseEvent(&tme); g_tracking = true; }
@@ -1337,7 +1381,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         switch (wp) {
         case VK_ESCAPE:   // comme Windows 11 : Échap referme le menu (retour à l'accueil depuis « Toutes les applications »)
             if (g_view == V_ALL) { g_view = V_HOME; Redraw(); }
-            else Hide();
+            else HideRestore();
             return 0;
         case VK_RETURN:
             if (g_view == V_SEARCH) ExecResult(g_sel);
@@ -1409,6 +1453,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR cmd, int) {
         return 0;
     }
     if (request == WM_CLOSE || request == WM_APP_HIDE) return 0;
+    DeleteFileW(LogPath().c_str());
 
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
     if (FAILED(D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, &g_d2d)) ||
@@ -1434,8 +1479,10 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR cmd, int) {
     for (UINT m : {(UINT)WM_APP_TOGGLE, (UINT)WM_APP_SHOW, (UINT)WM_APP_HIDE, (UINT)WM_APP_REFRESH, (UINT)WM_CLOSE})
         ChangeWindowMessageFilterEx(g_hwnd, m, MSGFLT_ALLOW, nullptr);
 
-    g_hook = SetWindowsHookExW(WH_KEYBOARD_LL, KeyHook, inst, 0);
-    if (!g_hook) Log(L"Crochet clavier impossible (%lu)", GetLastError());
+    g_hookReady = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    DWORD hookTid = 0;
+    HANDLE hookThread = CreateThread(nullptr, 0, HookThread, nullptr, 0, &hookTid);
+    if (hookThread) WaitForSingleObject(g_hookReady, 5000);
     LoadUser();
     EnumApps();
     if (!LoadPins()) DefaultPins();
@@ -1444,13 +1491,15 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR cmd, int) {
     UINT dx = 96, dy = 96;
     if (SUCCEEDED(GetDpiForMonitor(mon, MDT_EFFECTIVE_DPI, &dx, &dy))) g_scale = dx / 96.f;
     SetTimer(g_hwnd, TIMER_PRELOAD, 30, nullptr);
+    g_startTick = GetTickCount();
+    SetTimer(g_hwnd, TIMER_REFRESH, 20000, nullptr);
     Log(L"LiteStart prêt : %u applications, %u épinglées, crochet %ls, mode %ls", (unsigned)g_apps.size(), (unsigned)VisiblePins().size(),
         g_hook ? L"actif" : L"absent", g_elevated ? L"administrateur" : L"standard");
     if (request) PostMessageW(g_hwnd, request, 0, 0);
 
     MSG m;
     while (GetMessageW(&m, nullptr, 0, 0) > 0) { TranslateMessage(&m); DispatchMessageW(&m); }
-    if (g_hook) UnhookWindowsHookEx(g_hook);
+    if (hookThread) { PostThreadMessageW(hookTid, WM_QUIT, 0, 0); WaitForSingleObject(hookThread, 2000); }
     ReleaseMutex(mtx);
     CoUninitialize();
     return 0;

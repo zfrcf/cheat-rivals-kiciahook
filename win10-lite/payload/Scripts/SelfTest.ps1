@@ -75,16 +75,20 @@ public static void WinKey() { keybd_event(0x5B, 0, 0, System.UIntPtr.Zero); Syst
 public struct RECT { public int Left, Top, Right, Bottom; }
 '@
 $lsw = [W10L.LS]::FindWindow('LiteStartMenu', [IntPtr]::Zero)   # $null deviendrait "" (titre vide) : passer un pointeur nul
-$shown = $false; $hidden = $false; $geo = ''
+$shown = $false; $hidden = $false; $geo = ''; $seq = ''; $stays = $false
 if ($lsw -ne [IntPtr]::Zero) {
     [W10L.LS]::WinKey()   # vrai appui sur la touche Windows (crochet clavier de LiteStart), comme un utilisateur
     for ($i = 0; $i -lt 20 -and -not $shown; $i++) { Start-Sleep -Milliseconds 500; $shown = [W10L.LS]::IsWindowVisible($lsw) }
+    if ($Serial) { Say '  MENU-OUVERT (capture)' }
+    # Le menu doit rester ouvert (12 s, relevé toutes les 0,5 s) et finir son animation d'ouverture
+    for ($i = 0; $i -lt 24; $i++) { Start-Sleep -Milliseconds 500; $seq += [string][int][W10L.LS]::IsWindowVisible($lsw) }
+    $stays = $shown -and ($seq -notmatch '0')
     $r = New-Object W10L.LS+RECT; if ([W10L.LS]::GetWindowRect($lsw, [ref]$r)) { $geo = "{0}x{1} en ({2},{3})" -f ($r.Right - $r.Left), ($r.Bottom - $r.Top), $r.Left, $r.Top }
-    if ($Serial) { Say '  MENU-OUVERT (capture)'; Start-Sleep 20 }
     [W10L.LS]::WinKey()   # second appui : referme le menu
     for ($i = 0; $i -lt 10 -and -not $hidden; $i++) { Start-Sleep -Milliseconds 500; $hidden = -not [W10L.LS]::IsWindowVisible($lsw) }
 }
-Check 'Menu Demarrer s ouvre et se ferme (touche Windows)' ($shown -and $hidden) $geo
+Check 'Menu Demarrer s ouvre, reste ouvert et se ferme (touche Windows)' ($shown -and $stays -and $hidden) ("$geo, visible : $seq")
+if (-not ($shown -and $stays -and $hidden)) { Say ('  Journal LiteStart (fin) : ' + ((Get-Content -LiteralPath "$env:TEMP\LiteStart.log" -Encoding UTF8 -Tail 8) -join ' | ')) }
 $lnkT = (New-Object -ComObject WScript.Shell).CreateShortcut("$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Démarrer.lnk")
 Check 'Bouton Demarrer centre epingle (ouvre LiteStart)' ($lnkT.TargetPath -like '*\LiteStart\LiteStart.exe' -and $lnkT.Arguments -eq '-toggle') ($lnkT.TargetPath + ' ' + $lnkT.Arguments)
 # Épingle réellement posée par LayoutModification.xml (copie du raccourci et/ou liste Taskband de l'utilisateur)
