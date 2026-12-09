@@ -182,7 +182,8 @@ static DWORD g_hideTick, g_enumTick, g_animStart, g_startTick;
 static int g_winX, g_winY;      // position finale de la fenêtre (pixels)
 static HWND g_fgAtShow, g_prevFg;
 static size_t g_preloadPos;
-static bool g_winDown, g_winOther, g_escSwallowed;
+static bool g_winDown, g_winSent, g_escSwallowed;   // touche Windows retenue ; rejouée (raccourci)
+static DWORD g_winVk;
 
 // ------------------------------------------------------------------------------------------------
 // Outils
@@ -1228,6 +1229,19 @@ static void SendMasked(DWORD winVk) {
     SendInput(3, in, sizeof(INPUT));
 }
 
+// Raccourci Windows + touche : l'appui sur Windows, retenu jusque-là, est rejoué juste avant la touche
+static void ReplayWinCombo(DWORD winVk, const KBDLLHOOKSTRUCT* k) {
+    INPUT in[2]{};
+    for (auto& i : in) { i.type = INPUT_KEYBOARD; i.ki.dwExtraInfo = kMarker; }
+    in[0].ki.wVk = (WORD)winVk; in[0].ki.dwFlags = KEYEVENTF_EXTENDEDKEY;
+    in[1].ki.wVk = (WORD)k->vkCode; in[1].ki.wScan = (WORD)k->scanCode;
+    in[1].ki.dwFlags = (k->flags & LLKHF_EXTENDED) ? KEYEVENTF_EXTENDEDKEY : 0;
+    SendInput(2, in, sizeof(INPUT));
+}
+
+// L'appui sur Windows est retenu (Windows ne le voit pas) jusqu'à savoir s'il est seul ou suivi d'une touche :
+// seul, il ouvre LiteStart et Windows ne voit rien ; suivi d'une touche, il est rejoué et le raccourci marche.
+// Si Windows a quand même vu l'appui (crochet trop lent, au démarrage), le relâchement est masqué comme avant.
 static LRESULT CALLBACK KeyHook(int code, WPARAM wp, LPARAM lp) {
     if (code == HC_ACTION) {
         auto* k = (KBDLLHOOKSTRUCT*)lp;
@@ -1235,17 +1249,21 @@ static LRESULT CALLBACK KeyHook(int code, WPARAM wp, LPARAM lp) {
         if (!ours) {
             bool down = wp == WM_KEYDOWN || wp == WM_SYSKEYDOWN;
             if (k->vkCode == VK_LWIN || k->vkCode == VK_RWIN) {
-                if (down) { if (!g_winDown) { g_winDown = true; g_winOther = false; } }
-                else if (g_winDown) {
+                if (down) {
+                    if (!g_winDown) { g_winDown = true; g_winSent = false; g_winVk = k->vkCode; return 1; }
+                    if (!g_winSent) return 1;            // répétition automatique pendant l'appui retenu
+                } else if (g_winDown) {
                     g_winDown = false;
-                    if (!g_winOther) {
-                        SendMasked(k->vkCode);
-                        PostMessageW(g_hwnd, WM_APP_TOGGLE, 0, 0);
-                        return 1;   // le relâchement réel est remplacé par la séquence masquée
+                    if (!g_winSent) {
+                        DWORD late = GetTickCount() - k->time;
+                        bool seen = (GetAsyncKeyState((int)k->vkCode) & 0x8000) != 0;
+                        if (seen) SendMasked(k->vkCode);
+                        PostMessageW(g_hwnd, WM_APP_TOGGLE, 0, (LPARAM)((late & 0xFFFFFF) | (seen ? 0x40000000 : 0)));
+                        return 1;
                     }
                 }
             } else {
-                if (down && g_winDown) g_winOther = true;
+                if (down && g_winDown && !g_winSent) { g_winSent = true; ReplayWinCombo(g_winVk, k); return 1; }
                 if (k->vkCode == VK_ESCAPE) {
                     bool ctrl = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
                     if (down && ctrl && !g_winDown && !(GetAsyncKeyState(VK_MENU) & 0x8000) && !(GetAsyncKeyState(VK_SHIFT) & 0x8000)) {
@@ -1261,18 +1279,47 @@ static LRESULT CALLBACK KeyHook(int code, WPARAM wp, LPARAM lp) {
     return CallNextHookEx(g_hook, code, wp, lp);
 }
 
-// Fil dédié au crochet clavier : Windows retire sans prévenir un crochet qui répond trop lentement,
-// ce qui arriverait si l'interface est occupée (icônes, disque dur lent au démarrage)
+// Le chemin du crochet reste en mémoire vive : après un vidage de la mémoire de travail, le premier appui au
+// démarrage (disque occupé) pourrait sinon attendre la relecture de ces pages et dépasser le délai de Windows
+static void LockPages(const void* p, SIZE_T n) { VirtualLock(const_cast<void*>(p), n); }
+static __attribute__((noinline)) void LockHookStack() {
+    volatile char buf[24576];
+    for (SIZE_T i = 0; i < sizeof buf; i += 4096) buf[i] = 0;
+    LockPages((const void*)buf, sizeof buf);
+}
+static void LockHookPath() {
+    LockPages(reinterpret_cast<const void*>(&KeyHook), 8192);
+    LockPages(reinterpret_cast<const void*>(&SendMasked), 4096);
+    LockPages(reinterpret_cast<const void*>(&ReplayWinCombo), 4096);
+    LockPages(&g_winDown, 1); LockPages(&g_hook, 1); LockPages(&g_hwnd, 1);
+    auto base = (const BYTE*)GetModuleHandleW(nullptr);
+    auto nt = (const IMAGE_NT_HEADERS*)(base + ((const IMAGE_DOS_HEADER*)base)->e_lfanew);
+    const auto& iat = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IAT];
+    if (iat.Size) LockPages(base + iat.VirtualAddress, iat.Size);
+    LockHookStack();
+}
+
+// Fil dédié au crochet clavier : Windows retire sans prévenir un crochet qui a répondu trop lentement une fois ;
+// il est donc reposé toutes les 15 s (touche Windows relâchée), ce qui ne coûte rien
 static HANDLE g_hookReady;
 static DWORD WINAPI HookThread(LPVOID) {
     SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
     MSG m;
     PeekMessageW(&m, nullptr, 0, 0, PM_NOREMOVE);   // crée la file de messages du fil
-    g_hook = SetWindowsHookExW(WH_KEYBOARD_LL, KeyHook, GetModuleHandleW(nullptr), 0);
+    LockHookPath();
+    HMODULE self = GetModuleHandleW(nullptr);
+    g_hook = SetWindowsHookExW(WH_KEYBOARD_LL, KeyHook, self, 0);
     DWORD err = GetLastError();
     SetEvent(g_hookReady);
     if (!g_hook) { Log(L"Crochet clavier impossible (%lu)", err); return 0; }
-    while (GetMessageW(&m, nullptr, 0, 0) > 0) {}
+    SetTimer(nullptr, 0, 15000, nullptr);
+    while (GetMessageW(&m, nullptr, 0, 0) > 0) {
+        if (m.message == WM_TIMER && !g_winDown) {
+            UnhookWindowsHookEx(g_hook);
+            HHOOK h = SetWindowsHookExW(WH_KEYBOARD_LL, KeyHook, self, 0);
+            if (h) g_hook = h;
+        }
+    }
     UnhookWindowsHookEx(g_hook);
     return 0;
 }
@@ -1282,7 +1329,13 @@ static DWORD WINAPI HookThread(LPVOID) {
 // ------------------------------------------------------------------------------------------------
 static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
-    case WM_APP_TOGGLE: if (g_debug) Log(L"%lu bascule (%ls)", GetTickCount(), g_visible ? L"ouvert" : L"fermé"); Toggle(wp == 2); return 0;
+    case WM_APP_TOGGLE:
+        if (g_debug) Log(L"%lu bascule (%ls)", GetTickCount(), g_visible ? L"ouvert" : L"fermé");
+        // Touche Windows traitée en retard ou vue par Windows : noté pour le diagnostic
+        if ((lp & 0xFFFFFF) > 150 || (lp & 0x40000000))
+            Log(L"%lu touche Windows : %lu ms de retard%ls", GetTickCount(), (unsigned long)(lp & 0xFFFFFF), (lp & 0x40000000) ? L", vue par Windows (masquée)" : L"");
+        Toggle(wp == 2);
+        return 0;
     case WM_APP_SHOW: Show(); return 0;
     case WM_APP_HIDE: Hide(); return 0;
     case WM_APP_REFRESH:
