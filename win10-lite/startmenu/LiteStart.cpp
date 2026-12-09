@@ -972,6 +972,9 @@ static void HideRestore() {
 
 static void Show() {
     if (g_visible) return;
+    // Fenêtre à qui rendre le clavier à la fermeture (avant que le menu ne prenne le premier plan)
+    DbgFg(L"ouverture, avant");
+    { HWND pf = GetForegroundWindow(); g_prevFg = (pf && pf != g_hwnd) ? pf : nullptr; }
     POINT cur; GetCursorPos(&cur);
     HMONITOR mon = MonitorFromPoint(cur, MONITOR_DEFAULTTOPRIMARY);
     MONITORINFO mi{sizeof(mi)}; GetMonitorInfoW(mon, &mi);
@@ -991,8 +994,6 @@ static void Show() {
     g_animStart = GetTickCount();
     Present(0);
     SetWindowPos(g_hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
-    DbgFg(L"ouverture, avant");
-    { HWND pf = GetForegroundWindow(); g_prevFg = (pf && pf != g_hwnd) ? pf : nullptr; }
     ForceForeground(g_hwnd);
     g_fgAtShow = GetForegroundWindow();
     DbgFg(L"ouverture, après");
