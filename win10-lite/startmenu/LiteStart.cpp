@@ -996,6 +996,7 @@ static bool MaybeRetake(HWND fg) {
 static void Show() {
     if (g_visible) return;
     // Fenêtre à qui rendre le clavier à la fermeture (avant que le menu ne prenne le premier plan)
+    DWORD t0 = GetTickCount();
     DbgFg(L"ouverture, avant");
     { HWND pf = GetForegroundWindow(); g_prevFg = (pf && pf != g_hwnd) ? pf : nullptr; }
     POINT cur; GetCursorPos(&cur);
@@ -1024,6 +1025,7 @@ static void Show() {
     g_fgAtShow = GetForegroundWindow();
     DbgFg(L"ouverture, après");
     if (g_fgAtShow != g_hwnd) MaybeRetake(g_fgAtShow);
+    if (GetTickCount() - t0 > 1000) Log(L"%lu ouverture lente : %lu ms (affichage à %lu ms)", GetTickCount(), GetTickCount() - t0, g_showTick - t0);
     SetTimer(g_hwnd, TIMER_ANIM, 10, nullptr);
     SetTimer(g_hwnd, TIMER_WATCH, 250, nullptr);
 }
@@ -1370,7 +1372,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             ForceForeground(h);
             g_showing = false;
             if (GetForegroundWindow() == h) g_fgAtShow = h;
-            DbgFg(L"après reprise");
+            DbgFg(L"après reprise", true);
         }
         return 0;
     case WM_APP_REFRESH:
