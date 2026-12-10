@@ -116,9 +116,13 @@ cp "$KIT/unattend/autounattend.xml" "$ISO/autounattend.xml"
 sed 's/$/\r/' "$KIT/LISEZMOI-ISO.txt" > "$ISO/LISEZMOI.txt"
 
 log "7/7 Création de l'ISO (UEFI + BIOS, UDF)"
-genisoimage -quiet -b boot/etfsboot.com -no-emul-boot -boot-load-size 8 -boot-info-table \
+# Pas de -boot-info-table : il écrit 56 octets DANS etfsboot.com (prévu pour isolinux) et casse
+# l'amorçage en BIOS hérité (écran noir après « Booting from DVD/CD »). Contrôlé juste après.
+cp "$ISO/boot/etfsboot.com" "$TMP/etfsboot.ref"
+genisoimage -quiet -b boot/etfsboot.com -no-emul-boot -boot-load-size 8 \
   -eltorito-alt-boot -e efi/microsoft/boot/efisys.bin -no-emul-boot \
   -udf -iso-level 3 -allow-limited-size -hide '*' -V "$LABEL" -o "$OUT/$ISO_NAME.tmp" "$ISO"
+python3 -I "$KIT/tools/eltorito.py" check "$OUT/$ISO_NAME.tmp" "$TMP/etfsboot.ref"
 mv -f "$OUT/$ISO_NAME.tmp" "$OUT/$ISO_NAME"   # remplacement atomique (une VM peut lire l'ancienne)
 ( cd "$OUT" && sha256sum "$ISO_NAME" > "$ISO_NAME.sha256" )
 
