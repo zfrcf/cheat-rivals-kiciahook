@@ -5,6 +5,7 @@
 #   vm.sh shot  <dossier> <nom>                 capture d'écran PNG
 #   vm.sh mon   <dossier> "<commande monitor>"   commande QEMU (ex : "sendkey ret", "system_powerdown")
 #   vm.sh log   <dossier>                        lignes de test reçues sur le port série
+# VM_FW=bios : BIOS hérité (SeaBIOS) au lieu de l'UEFI, comme l'ASUS M5A78L-M LX3 (prendre testkit-bios.flp)
 # VM_SMP=n : processeurs virtuels (3 par défaut : en émulation TCG, laisser un cœur libre à QEMU
 #            évite les plantages « redémarrage inattendu » de Windows sur une machine à 4 cœurs)
 set -euo pipefail
@@ -22,11 +23,14 @@ start|boot)
   # boot : redémarre une VM déjà installée sur son disque (le CD passe en second, aucune touche envoyée)
   if [[ $cmd == boot ]]; then BD=0; BC=1; else BD=1; BC=0; fi
   [[ -f "$D/disk.qcow2" ]] || qemu-img create -q -f qcow2 "$D/disk.qcow2" 48G
-  cp --update=none /usr/share/OVMF/OVMF_VARS_4M.fd "$D/vars.fd"
+  FW=()
+  if [[ ${VM_FW:-uefi} != bios ]]; then
+    cp --update=none /usr/share/OVMF/OVMF_VARS_4M.fd "$D/vars.fd"
+    FW=(-drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd -drive if=pflash,format=raw,file="$D/vars.fd")
+  fi
   qemu-system-x86_64 -name w10lite-test -machine pc -accel tcg,thread=multi,tb-size=1024 \
     -cpu qemu64,+ssse3,+sse4.1,+sse4.2,+popcnt,+3dnowprefetch -smp "${VM_SMP:-3}" -m 4096 -rtc base=localtime \
-    -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
-    -drive if=pflash,format=raw,file="$D/vars.fd" \
+    "${FW[@]}" \
     -drive file="$D/disk.qcow2",if=none,id=d0,format=qcow2,cache=unsafe,discard=unmap \
     -device ide-hd,drive=d0,bus=ide.0,bootindex=$BD \
     -drive file="$ISO",if=none,id=cd0,media=cdrom,readonly=on \
@@ -36,7 +40,7 @@ start|boot)
     -nic none -vga std -display none \
     -monitor unix:"$D/mon.sock",server,nowait -serial file:"$D/serial.log" \
     -pidfile "$D/qemu.pid" -daemonize
-  # Appuyer sur une touche pour l'invite UEFI « Press any key to boot from CD or DVD »
+  # Appuyer sur une touche pour l'invite « Press any key to boot from CD or DVD »
   [[ $cmd == boot ]] || for i in $(seq 1 40); do sleep 1; monitor "$D" "sendkey ret" || true; done
   echo "VM démarrée (pid $(cat "$D/qemu.pid"))" ;;
 shot) D=$(realpath "$1"); monitor "$D" "screendump $D/$2.ppm"; sleep 1; convert "$D/$2.ppm" "$D/$2.png" && rm -f "$D/$2.ppm"; echo "$D/$2.png" ;;

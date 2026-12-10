@@ -6,6 +6,9 @@ New-Item -ItemType Directory -Path $work -Force | Out-Null
 function Com($s) { try { $p = New-Object System.IO.Ports.SerialPort 'COM1', 115200; $p.Encoding = [Text.Encoding]::UTF8; $p.Open(); $p.WriteLine("W10L| $s"); $p.Close() } catch {} }
 Start-Transcript -Path "$work\phase$Phase.log" -Append | Out-Null
 Com "PHASE$Phase debut $(Get-Date -Format s)"
+$disk = Get-Partition -DriveLetter C -ea 0 | Get-Disk -ea 0
+Com ("Amorcage : micrologiciel={0} disque={1} partitions={2}" -f $env:firmware_type, $disk.PartitionStyle,
+    ((Get-Partition -DiskNumber $disk.Number -ea 0 | ForEach-Object { '{0}:{1}Mo{2}{3}' -f $_.PartitionNumber, [int]($_.Size/1MB), $(if ($_.IsActive) {'*actif'}), $(if ($_.DriveLetter) {'(' + $_.DriveLetter + ':)'}) }) -join ' '))
 
 if ($Phase -eq 1) {
     Copy-Item -Path "$PSScriptRoot\*" -Destination $work -Recurse -Force
