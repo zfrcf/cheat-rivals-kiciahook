@@ -1,20 +1,22 @@
 # Rapport du dernier test — Win10 Lite FR
 
-- **ISO testée** : `Win10Lite_22H2_FR_x64.iso`, 5 840 005 120 octets,
-  SHA-256 `fabe47a19efaa2efcc5fb90275b669091ff205693b6247276ba9226edd3c583f` (commit `0530d55`).
+- **ISO testée** : `Win10Lite_22H2_FR_x64.iso`, 5 865 392 128 octets,
+  SHA-256 `0c6ca844c763e17570838271362fb5a1284c94118534a3f31704b736adf682cf` (commit `8e92bf7`).
 - **Banc** : QEMU en émulation (TCG, sans KVM), UEFI, 3 processeurs virtuels, 4 Go de RAM, disque virtuel vierge,
   fichier de réponses 100 % automatique du kit de test (`test/build-testkit.sh`).
 - **Déroulé** : installation complète depuis l'ISO → passe *specialize* (applis, réglages, runtimes, pilotes,
   **LiteStart**, TaskbarX, Compact OS) → OOBE → 1ʳᵉ session (stockage réservé, .NET 3.5, Windhawk) →
   **phase 1** (auto-test) → redémarrage → **phase 2** (auto-test + mod Windhawk témoin).
-- **Date** : 9 décembre 2026 ; amorçage à 13 h 09, 1ʳᵉ session à 15 h 56 (≈ 2 h 50 en émulation), fin à 16 h 21.
+- **Date** : 10 décembre 2026 (heures UTC) ; amorçage à 00 h 20, 1ʳᵉ session à 2 h 49 (≈ 2 h 30 en
+  émulation), fin à 3 h 10. Passage complet sans intervention ni interruption (un 1ᵉʳ essai avait été
+  coupé par un redémarrage du serveur de test, sans lien avec l'ISO : refait de zéro sur disque vierge).
 
 ## Résultat : 0 échec
 
 | Phase | Contrôles réussis | Échecs |
 |---|---|---|
-| Phase 1 (1ʳᵉ session) | 54 | 0 |
-| Phase 2 (après redémarrage) | 55 (dont le mod Windhawk témoin) | 0 |
+| Phase 1 (1ʳᵉ session) | 60 | 0 |
+| Phase 2 (après redémarrage) | 61 (dont le mod Windhawk témoin) | 0 |
 
 Contrôles couverts : build 19045, applis inutiles retirées, Cortana absente et coupée, recherche Bing,
 Copilot (machine, utilisateur, Edge), applis sponsorisées, Actualités/Météo, pas de bascule vers
@@ -27,22 +29,35 @@ pilotes NVIDIA (affichage, audio HDMI, USB-C), Intel AX210 Wi-Fi et Bluetooth pr
 de pilotes, PhysX, Microsoft Store, hibernation coupée, **Compact OS**, **stockage réservé désactivé**,
 SysMain actif, fond d'écran, Windhawk installé et lancé, **moteur Windhawk injecté dans explorer.exe**,
 **mod témoin chargé et fonction interceptée** (`hook=OK`), aucun plantage
-(explorer, LiteStart, TaskbarX, Windhawk).
+(explorer, LiteStart, TaskbarX, Windhawk). Nouveaux contrôles **apparence Windows 11** : style visuel
+`aero11` actif, barres de titre neutres (#202020), sons de Windows 11, icônes de Windows 11 (mod
+*Resource Redirect* chargé dans explorer), TaskbarX relançable après un redémarrage de l'Explorateur,
+scripts d'installation allés jusqu'au bout (témoins `Specialize.ok` et `FirstLogon.ok`).
 
-Captures : menu à la 1ʳᵉ session (phase 1), menu après redémarrage (phase 2), bureau final.
+Captures (livrées à part) de l'installation testée (après la phase 2) : bureau, menu Démarrer LiteStart, Explorateur
+(icônes et barre de titre de Windows 11).
 
 ## Mesures (VM, 4 Go de RAM)
 
 | | Phase 1 | Phase 2 |
 |---|---|---|
-| Disque C: utilisé | 12,9 Go | 12,9 Go |
-| RAM utilisée au repos | 1,73 Go | 1,20 Go |
-| Processus | 112 | 102 |
-| Services actifs | 78 | 77 |
-| Mémoire de LiteStart | 4,5 Mo | 2,7 Mo |
+| Disque C: utilisé | 13,0 Go | 13,0 Go |
+| RAM utilisée au repos | 1,63 Go | 1,34 Go |
+| Processus | 115 | 105 |
+| Services actifs | 80 | 76 |
+| Mémoire de LiteStart | 5,6 Mo | 0,8 Mo |
 
 Sur le vrai PC (16 Go, pilotes NVIDIA actifs), la RAM au repos sera un peu plus haute : le pilote
 graphique et ses services ne tournent pas dans la VM.
+
+## Corrigé dans cette version
+
+- **Installation sans rien d'installé** : au test complet précédent, `powershell.exe` avait planté
+  (0xc0000005, avant la 1ʳᵉ ligne du script) pendant la passe *specialize* : aucune appli retirée, aucun
+  réglage, 37 échecs. Le script était sain. Parade : `Specialize.ps1` et `FirstLogon.ps1` écrivent un
+  témoin `.ok` à la fin, et le fichier de réponses les relance une fois si le témoin manque ; l'autotest
+  vérifie les deux témoins. Plantage vu sous émulation seulement, jamais sur les tests précédents, mais
+  la parade ne coûte rien sur un vrai PC.
 
 ## Corrigé depuis la v1 (Open-Shell → LiteStart)
 
@@ -121,8 +136,7 @@ une touche injectée depuis le crochet est traitée **avant** l'événement en c
 
 ## Points relevés (non bloquants)
 
-- À la toute 1ʳᵉ session, LiteStart démarre avant que toutes les applis soient enregistrées (48 applis
-  au lancement) ; sa liste se rafraîchit menu fermé, d'où 15 épingles à la 1ʳᵉ ouverture et 16 après
-  redémarrage (Windhawk en plus).
+- À la toute 1ʳᵉ session, LiteStart démarre avant que toutes les applis soient enregistrées (60 applis,
+  15 épingles) ; après redémarrage : 61 applis et 16 épingles (Windhawk en plus).
 - La position Y relevée par l'autotest (−6) inclut la marge d'ombre de 28 px de la fenêtre : c'est normal.
 - La section « Recommandé » reste vide sur un compte neuf (« Vos fichiers récents s'afficheront ici »).
