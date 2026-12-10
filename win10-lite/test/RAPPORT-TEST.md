@@ -1,17 +1,24 @@
 # Rapport du dernier test — Win10 Lite FR
 
-- **ISO testée** : `Win10Lite_22H2_FR_x64.iso`, 5 865 392 128 octets,
-  SHA-256 `0c6ca844c763e17570838271362fb5a1284c94118534a3f31704b736adf682cf` (commit `8e92bf7`).
-- **Banc** : QEMU en émulation (TCG, sans KVM), UEFI, 3 processeurs virtuels, 4 Go de RAM, disque virtuel vierge,
-  fichier de réponses 100 % automatique du kit de test (`test/build-testkit.sh`).
+- **ISO livrée** : `Win10Lite_22H2_FR_x64.iso`, 5 865 392 128 octets,
+  SHA-256 `1f31468f4cb653a0518b76ef859f4fda000204a3ad146185afba3e7adacccb74` (commit `8e92bf7`,
+  secteur d'amorçage BIOS réparé, voir plus bas). C'est l'ISO `0c6ca844…82cf` testée en UEFI le
+  10/12, dont seuls les 56 octets du programme d'amorçage BIOS (`etfsboot.com`) ont changé.
+- **Deux tests complets**, chacun en partant d'un disque virtuel vierge :
+  1. **UEFI + disque GPT** (ISO `0c6ca844`) : 0 échec en phase 1 (60 contrôles) et en phase 2 (61).
+  2. **BIOS hérité + disque MBR**, comme l'ASUS M5A78L-M LX3 (ISO `1f31468f`) : 0 échec en phase 1
+     (60) et en phase 2 (61). Détails dans la section « Test en BIOS hérité ».
+- **Banc** : QEMU en émulation (TCG, sans KVM), 3 processeurs virtuels, 4 Go de RAM, disque virtuel vierge,
+  fichier de réponses 100 % automatique du kit de test (`test/build-testkit.sh`), UEFI (OVMF) ou
+  BIOS hérité (SeaBIOS, `VM_FW=bios`).
 - **Déroulé** : installation complète depuis l'ISO → passe *specialize* (applis, réglages, runtimes, pilotes,
   **LiteStart**, TaskbarX, Compact OS) → OOBE → 1ʳᵉ session (stockage réservé, .NET 3.5, Windhawk) →
   **phase 1** (auto-test) → redémarrage → **phase 2** (auto-test + mod Windhawk témoin).
-- **Date** : 10 décembre 2026 (heures UTC) ; amorçage à 00 h 20, 1ʳᵉ session à 2 h 49 (≈ 2 h 30 en
+- **Date (UEFI)** : 10 décembre 2026 (heures UTC) ; amorçage à 00 h 20, 1ʳᵉ session à 2 h 49 (≈ 2 h 30 en
   émulation), fin à 3 h 10. Passage complet sans intervention ni interruption (un 1ᵉʳ essai avait été
   coupé par un redémarrage du serveur de test, sans lien avec l'ISO : refait de zéro sur disque vierge).
 
-## Résultat : 0 échec
+## Résultat (UEFI) : 0 échec
 
 | Phase | Contrôles réussis | Échecs |
 |---|---|---|
@@ -125,12 +132,44 @@ une touche injectée depuis le crochet est traitée **avant** l'événement en c
   Windows 11 seulement) ; les applis modernes (Paramètres, Store, Calculatrice…) gardent leur dessin
   Windows 10 ; barre de titre inactive en gris clair ; le ruban reste un ruban.
 
+## Test en BIOS hérité + disque MBR (comme l'ASUS M5A78L-M LX3)
+
+- **Banc** : le même, avec SeaBIOS au lieu de l'UEFI (`VM_FW=bios bash test/vm.sh start …`) et un kit
+  qui partitionne le disque en **MBR** : « Réservé au système » 500 Mo **active** + Windows (C:).
+- **Résultat** : **0 échec** en phase 1 (60 contrôles) et en phase 2 (61, mod Windhawk témoin compris),
+  les mêmes contrôles qu'en UEFI. Les deux phases relèvent
+  `Amorcage : micrologiciel=Legacy disque=MBR partitions=1:500Mo*actif 2:48650Mo(C:)`.
+  Mesures en phase 2 : C: 13,0 Go, RAM au repos 1,24 Go, 108 processus, 78 services.
+- **Bug réel trouvé et corrigé : l'ISO ne démarrait pas en BIOS hérité.** Toutes les ISO précédentes
+  restaient bloquées sur « Booting from DVD/CD » (12 Ko lus) quand elles étaient lues en BIOS depuis
+  un DVD gravé ou une copie brute (`dd`). Cause : `genisoimage -boot-info-table` écrivait 56 octets
+  (octets 8 à 63) dans `etfsboot.com`, le programme d'amorçage BIOS de Microsoft. Une clé faite avec
+  Rufus en MBR n'était pas touchée (Rufus n'utilise pas `etfsboot.com`), l'UEFI non plus.
+  Corrigé dans `build.sh` (commit `1218e5b`) : option retirée, et `tools/eltorito.py check` contrôle
+  le secteur d'amorçage après chaque build. `tools/eltorito.py fix <iso> <etfsboot.com>` répare une
+  ISO déjà construite (c'est ce qui a donné `1f31468f…`).
+- **OOBE lente en émulation** : sur les 2 installations BIOS allées jusque-là, le 1ᵉʳ passage de l'OOBE a
+  échoué. Le premier essai a dépassé le délai de 60 s de la page `OobeLanguageAutoPilot`, le
+  second celui du chargement des modules JavaScript de *CloudExperienceHost*. Windows a ensuite
+  affiché l'écran « Pourquoi mon PC a-t-il redémarré ? ». Un clic sur **Suivant** a relancé l'OOBE,
+  qui est alors allée au bout toute seule, et le test a enchaîné sans autre intervention. Les 3
+  installations UEFI n'ont pas eu ce problème avec la même image. Cause la plus probable :
+  l'émulation est 10 à 50 fois plus lente qu'un vrai PC et ces délais sont comptés en temps réel ;
+  rien ne montre un lien avec le BIOS lui-même, mais ce n'est pas prouvé. **Sur le vrai PC, si cet
+  écran apparaît, cliquer sur Suivant.**
+- **Robustesse du banc** : le conteneur de test a redémarré deux fois pendant les essais BIOS (essais
+  perdus en pleine installation). `vm.sh save` prend désormais un point de reprise (disque + mémoire)
+  toutes les 15 min et `VM_LOADVM=chkA|chkB` reprend la VM là où elle était (commit `d7b1aff`).
+- **Différence vue** : un raccourci Microsoft Edge est apparu sur le bureau en BIOS, pas en UEFI
+  (cosmétique, à supprimer à la main ; cause probable : l'ordre des tâches de 1ʳᵉ session a changé
+  avec la relance de l'OOBE).
+
 ## Ce que la VM ne peut pas prouver
 
 - Le fonctionnement réel des pilotes sur le matériel : la VM n'a ni RTX 2060 ni AX210. Le test vérifie
   qu'ils sont installés dans le magasin de pilotes, pas qu'ils pilotent le matériel.
-- Le démarrage en BIOS hérité (MBR) de l'ASUS M5A78L-M LX3 : la VM démarre en UEFI. L'ISO est bien
-  amorçable en BIOS et en UEFI.
+- Le BIOS réel de l'ASUS M5A78L-M LX3 : la VM utilise SeaBIOS. Le démarrage en BIOS hérité sur disque
+  MBR est prouvé en VM (voir la section « Test en BIOS hérité »), pas sur la carte elle-même.
 - Le comportement sur un disque dur à côté de Linux (choix de la partition, GRUB) : voir le README.
 - Les performances : l'émulation est 10 à 50 fois plus lente qu'un vrai PC.
 

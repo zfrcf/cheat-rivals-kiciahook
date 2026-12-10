@@ -32,7 +32,11 @@ effacement automatique) et nom du compte local. Tout le reste est automatique.
    Windows remplacera le chargeur GRUB : le réinstaller ensuite depuis une clé Linux pour garder le double démarrage.
    En démarrage BIOS, Windows exige un disque **MBR** : vérifier sous Linux avec `sudo parted -l` (« Partition Table: msdos »).
    Si c'est « gpt », Windows refusera ce disque sans effacement complet : sauvegarder avant toute conversion.
+   Un DVD gravé ou une copie brute (`dd`) démarre aussi en BIOS depuis l'ISO `1f31468f…` (les ISO antérieures au
+   commit `1218e5b` restaient bloquées sur « Booting from DVD/CD » ; une clé Rufus n'était pas touchée).
 2. Démarrer dessus, choisir l'édition correspondant à **votre licence** (aucune activation n'est incluse).
+   Si l'écran « Pourquoi mon PC a-t-il redémarré ? » apparaît avant la 1ʳᵉ session, cliquer sur **Suivant** :
+   l'accueil de Windows reprend et va au bout (vu seulement dans la VM d'émulation, très lente, en BIOS).
 3. Le menu Démarrer LiteStart, TaskbarX et les runtimes s'installent pendant l'installation de Windows ; à la
    première session, le stockage réservé est coupé, .NET Framework 3.5 s'active (quelques minutes) et Windhawk
    s'installe (hors ligne).
