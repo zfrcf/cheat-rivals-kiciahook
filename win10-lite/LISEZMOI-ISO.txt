@@ -15,10 +15,17 @@ Le reste est automatique :
    recommandations ; touche Windows et Ctrl+Échap), Windhawk
    préinstallé (serveur de symboles libre, hosts intact), .NET 3.5, Visual C++ 2005-2022,
    DirectX 9/10/11 (juin 2010, en plus des DirectX 11/12 natifs), PhysX.
+ - Outils et applis (dossier Apps, installeurs officiels, empreintes dans Apps\win10lite-apps.txt) :
+   Python 3.15, Java 25 (par défaut) + Java 21 (JAVA21_HOME), Gradle 9.9, Steam (en français),
+   Spotify + Spicetify et son Marketplace, Claude Code (commande « claude »).
+   Spotify, Spicetify et Claude Code sont installés pour le PREMIER compte, sans droits administrateur.
+   Après une mise à jour de Spotify, relancez « spicetify backup apply » si les thèmes disparaissent.
  - Pilotes à jour (dossier Drivers) : NVIDIA 621.47 (RTX 2060), Intel Wi-Fi 6E AX210, Intel Bluetooth.
-   LAISSEZ LA CLÉ BRANCHÉE jusqu'au bureau : ils sont installés depuis la clé.
+   LAISSEZ LA CLÉ BRANCHÉE jusqu'au bureau : pilotes et applis sont installés depuis la clé.
+ - Bureau épuré : ni corbeille ni raccourci Edge ou Steam (tout reste dans le menu Démarrer).
+ - Double démarrage Linux : horloge matérielle en UTC (plus de décalage d'heure entre les deux).
  - Optimisé : système compressé (Compact OS), sans hibernation ni stockage réservé, services inutiles
-   coupés (Insider, Fax), indexation en manuel. SysMain gardé (accélère les disques durs).
+   coupés (Insider, Fax, suivi de liens, cartes hors ligne), indexation en manuel. SysMain gardé (accélère les disques durs).
 
 ATTENTION disque partagé avec Linux : ne supprimez/formatez que la partition destinée à Windows.
 

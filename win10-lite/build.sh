@@ -3,7 +3,7 @@
 # à partir des fichiers OFFICIELS Microsoft (catalogue de l'outil de création de média).
 #
 # Prérequis (Ubuntu/Debian) : wimtools genisoimage python3-pil python3-numpy curl iconv mtools dosfstools
-#                             p7zip-full cabextract xz-utils
+#                             p7zip-full cabextract xz-utils zip git golang nodejs (+ pnpm)
 # Usage : ./build.sh [dossier_de_travail]      (défaut : ./work ; ~25 Go libres nécessaires)
 # Sortie : <travail>/out/Win10Lite_22H2_FR_x64.iso (+ testkit.img pour la VM de test)
 set -euo pipefail
@@ -31,6 +31,7 @@ grep -vE '^\s*(#|$)' "$KIT/downloads.lock" | while read -r name url sum; do
   echo "  ok $name"
 done
 ESD="$DL/win10_fr.esd"
+bash "$KIT/tools/build-spicetify.sh" "$DL/Apps" "$WORK/src"   # Spicetify + Marketplace depuis les sources
 
 # ---------------------------------------------------------------------------------------------
 log "2/7 Arborescence du support d'installation + boot.wim"
@@ -110,8 +111,12 @@ sz=$(stat -c %s "$ISO/sources/install.esd")
 echo "  install.esd : $((sz / 1048576)) Mio (limite FAT32 respectée)"
 
 # ---------------------------------------------------------------------------------------------
-log "6/7 Pack de pilotes, fichier de réponses + LISEZMOI"
+log "6/7 Pack de pilotes, outils et applis, fichier de réponses + LISEZMOI"
 bash "$KIT/drivers/build-drivers.sh" "$DL" "$ISO" "$TMP"
+# Outils de développement et applis : dossier Apps du support (installés par Specialize.ps1 et FirstLogon.ps1)
+mkdir -p "$ISO/Apps"; cp "$DL"/Apps/*.exe "$DL"/Apps/*.msi "$DL"/Apps/*.zip "$ISO/Apps/"
+( cd "$ISO/Apps" && { echo "Win10 Lite FR - installeurs officiels (SHA-256), installés automatiquement"; \
+  sha256sum -- *.exe *.msi *.zip; } | sed 's/$/\r/' > win10lite-apps.txt )
 cp "$KIT/unattend/autounattend.xml" "$ISO/autounattend.xml"
 sed 's/$/\r/' "$KIT/LISEZMOI-ISO.txt" > "$ISO/LISEZMOI.txt"
 

@@ -112,6 +112,65 @@ if ($media) {
     Remove-Item -LiteralPath $drv -Recurse -Force
 } else { Write-Output 'Pack de pilotes introuvable (support retiré ?) : Windows Update installera les pilotes.' }
 
+# 7c) Outils de développement et applis : dossier Apps du support (hors install.esd, qui frôle la limite
+#     FAT32 de 4 Gio). Pour tous les comptes : Python, JDK 21 et JDK 25 (Java par défaut), Gradle, Steam.
+#     Spotify (+ Spicetify) et Claude Code s'installent par utilisateur et SANS droits administrateur :
+#     copiés ici, installés à la première session (FirstLogon.ps1 -> UserApps.ps1).
+function Add-MachinePath($entry) {   # garde les %VARIABLES% du PATH système (REG_EXPAND_SZ)
+    $k = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey('SYSTEM\CurrentControlSet\Control\Session Manager\Environment', $true)
+    $cur = [string]$k.GetValue('Path', '', 'DoNotExpandEnvironmentNames')
+    if (($cur -split ';') -notcontains $entry) { $k.SetValue('Path', ($cur.TrimEnd(';') + ';' + $entry), 'ExpandString') }
+    $k.Close()
+}
+$am = Get-PSDrive -PSProvider FileSystem -ErrorAction SilentlyContinue |
+    Where-Object { Test-Path -LiteralPath "$($_.Root)Apps\win10lite-apps.txt" } | Select-Object -First 1
+if ($am) {
+    $A = "$($am.Root)Apps"
+    function Find-App($pattern) {
+        Get-ChildItem -LiteralPath $A -Filter $pattern -ErrorAction SilentlyContinue | Sort-Object Name |
+            Select-Object -Last 1 -ExpandProperty FullName
+    }
+    $py = Find-App 'python-*-amd64.exe'
+    if ($py) { Invoke-Setup $py '/quiet InstallAllUsers=1 PrependPath=1 Include_launcher=1 InstallLauncherAllUsers=1 Include_test=0 AssociateFiles=1 Shortcuts=1' 25 }
+    $msi = "$env:SystemRoot\System32\msiexec.exe"
+    $j21 = Find-App 'microsoft-jdk-21*-windows-x64.msi'
+    $j25 = Find-App 'microsoft-jdk-25*-windows-x64.msi'
+    # JDK 21 sans PATH ni JAVA_HOME, puis JDK 25 avec : « java » et JAVA_HOME = Java 25
+    if ($j21) { Invoke-Setup $msi "/i `"$j21`" ADDLOCAL=FeatureMain /quiet /norestart /le `"$dir\jdk21-msi.log`"" 25 }
+    if ($j25) { Invoke-Setup $msi "/i `"$j25`" ADDLOCAL=FeatureMain,FeatureEnvironment,FeatureJarFileRunWith,FeatureJavaHome /quiet /norestart /le `"$dir\jdk25-msi.log`"" 25 }
+    foreach ($m in '21', '25') {   # JAVA21_HOME / JAVA25_HOME : passer de l'un à l'autre facilement
+        $jd = Get-ChildItem "$env:ProgramFiles\Microsoft" -Directory -Filter "jdk-$m.*" -ErrorAction SilentlyContinue |
+            Sort-Object Name | Select-Object -Last 1
+        if ($jd) { [Environment]::SetEnvironmentVariable("JAVA${m}_HOME", $jd.FullName, 'Machine') }
+        Write-Output ("JDK $m : " + $(if ($jd) { $jd.FullName } else { 'absent' }))
+    }
+    $gz = Find-App 'gradle-*-bin.zip'
+    if ($gz) {
+        $gd = "$env:ProgramFiles\Gradle"
+        New-Item -ItemType Directory -Path $gd -Force | Out-Null
+        & "$env:SystemRoot\System32\tar.exe" -xf $gz -C $gd 2>&1 | Write-Output
+        $gh = Get-ChildItem $gd -Directory -Filter 'gradle-*' | Sort-Object Name | Select-Object -Last 1
+        if ($gh) {
+            [Environment]::SetEnvironmentVariable('GRADLE_HOME', $gh.FullName, 'Machine')
+            Add-MachinePath '%GRADLE_HOME%\bin'
+        }
+        Write-Output ("Gradle : " + $(if ($gh) { $gh.FullName } else { 'echec extraction' }))
+    }
+    $st = Find-App 'SteamSetup.exe'
+    if ($st) {
+        Invoke-Setup $st '/S' 15
+        Get-Process steam -ErrorAction SilentlyContinue | Stop-Process -Force   # jamais lancé en SYSTEM
+        Remove-Item -LiteralPath "$env:PUBLIC\Desktop\Steam.lnk" -Force -ErrorAction SilentlyContinue   # bureau épuré
+        Write-Output ("Steam present : " + (Test-Path "${env:ProgramFiles(x86)}\Steam\steam.exe"))
+    }
+    $ua = "$dir\Apps\User"
+    New-Item -ItemType Directory -Path $ua -Force | Out-Null
+    foreach ($p in 'SpotifyFullSetup*.exe', 'spicetify-*.zip', 'claude-*-win32-x64.exe') {
+        Get-ChildItem -LiteralPath $A -Filter $p -ErrorAction SilentlyContinue | Copy-Item -Destination $ua -Force
+    }
+    Write-Output ("Applis par utilisateur preparees : " + ((Get-ChildItem $ua).Name -join ', '))
+} else { Write-Output 'Dossier Apps introuvable sur le support : outils de developpement non installes.' }
+
 # 8) Interface style Windows 11 (installée avant la première session : prête dès le premier bureau)
 #    LiteStart : menu Démarrer façon Windows 11 ; TaskbarX : icônes centrées + bouton Démarrer d'origine masqué
 $ls = "$env:ProgramFiles\LiteStart"

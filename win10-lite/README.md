@@ -17,6 +17,8 @@ allégée, avec une interface inspirée de Windows 11, sans Cortana ni IA, et Wi
 | Pilotes (PC cible) | **NVIDIA 621.47 DCH** (RTX 2060 : affichage, audio HDMI/DP, USB-C ; sans télémétrie ni NVIDIA App — le panneau NVIDIA arrive par le Store), **Intel Wi-Fi 6E AX210 24.70.0.3**, **Intel Bluetooth 24.80.0.2**. Pack `Drivers\drivers.wim` hors install.esd, installé par `pnputil` pendant l'installation. Chipset AMD 760G/SB710, Realtek ALC887 et Atheros QCA8171 : pilotes intégrés à Windows, mis à jour par Windows Update |
 | Plus de RAM | Windows Insider, Fax, suivi des liens distribués et Cartes hors ligne désactivés (SysMain **conservé** : sur disque dur il accélère l'ouverture des applis et n'occupe que de la mémoire cache libérable), indexation Windows Search en manuel, Edge sans démarrage anticipé ni arrière-plan, pas d'enregistrement vidéo de jeu en tâche de fond |
 | Double démarrage Linux | Horloge matérielle lue en **UTC** comme sous Linux (plus de décalage d'1 h à chaque changement de système). Côté Linux, `timedatectl` doit afficher « RTC in local TZ: no » (sinon `sudo timedatectl set-local-rtc 0`). Pas de démarrage rapide (hibernation coupée) : la partition Windows reste lisible proprement depuis Linux |
+| Outils de développement | **Python 3.15** (`python` et lanceur `py`, PATH système), **Java 25** par défaut (`java`, `javac`, `JAVA_HOME`) + **Java 21** (`JAVA21_HOME` ; `JAVA25_HOME` aussi défini) — Microsoft Build of OpenJDK, **Gradle 9.9** (`gradle`, `GRADLE_HOME`), **Claude Code** (`claude`, installation native officielle dans `%USERPROFILE%\.local\bin`, mises à jour automatiques ; sans Git for Windows il utilise PowerShell, Git s'ajoute avec `winget install Git.Git`) |
+| Applis | **Steam** (pour tous les comptes, en français, pas d'icône sur le bureau ; le client se met à jour au 1ᵉʳ lancement), **Spotify** + **Spicetify** et son **Marketplace** (thèmes et extensions depuis Spotify ; Spotify ne se lance pas au démarrage de Windows, réactivable dans ses paramètres) |
 | Windhawk | Installé à la 1ʳᵉ session, démarré en icône de notification, **fichier hosts intact** (le serveur de symboles `msdl.microsoft.com` dont dépendent les mods reste joignable), explorer/Start/ShellExperienceHost non modifiés |
 | Conservé | Windows Update, Microsoft Store, Edge, Defender, Photos, Calculatrice, Capture d'écran, Pense-bêtes, Films & TV, Xbox Game Bar et composants Xbox nécessaires aux jeux |
 
@@ -25,9 +27,9 @@ effacement automatique) et nom du compte local. Tout le reste est automatique.
 
 ## Installer
 
-1. Copier l'ISO sur une clé USB **de 8 Go minimum** avec [Rufus](https://rufus.ie) ou [Ventoy](https://ventoy.net).
+1. Copier l'ISO sur une clé USB **de 8 Go minimum** (l'ISO fait ~7 Go) avec [Rufus](https://rufus.ie) ou [Ventoy](https://ventoy.net).
    Carte mère ASUS M5A78L-M LX3 (BIOS AMI, sans UEFI) : dans Rufus, choisir **MBR / BIOS (ou UEFI-CSM)**.
-   **Laisser la clé branchée** jusqu'au bureau : les pilotes sont lus dessus pendant l'installation.
+   **Laisser la clé branchée** jusqu'au bureau : pilotes, outils et applis sont lus dessus pendant l'installation.
    ⚠️ **Disque unique avec Linux** : à l'étape « Où installer Windows ? », ne supprimez/formatez QUE la partition
    prévue pour Windows (réduire la partition ext4 au préalable depuis Linux avec GParted, après sauvegarde).
    Windows remplacera le chargeur GRUB : le réinstaller ensuite depuis une clé Linux pour garder le double démarrage.
@@ -39,16 +41,19 @@ effacement automatique) et nom du compte local. Tout le reste est automatique.
    Si l'écran « Pourquoi mon PC a-t-il redémarré ? » apparaît avant la 1ʳᵉ session, cliquer sur **Suivant** :
    l'accueil de Windows reprend et va au bout (vu seulement dans la VM d'émulation, très lente, en BIOS).
 3. Le menu Démarrer LiteStart, TaskbarX et les runtimes s'installent pendant l'installation de Windows ; à la
-   première session, le stockage réservé est coupé, .NET Framework 3.5 s'active (quelques minutes) et Windhawk
-   s'installe (hors ligne).
+   première session, le stockage réservé est coupé, .NET Framework 3.5 s'active (quelques minutes), Windhawk
+   s'installe (hors ligne), puis Spotify + Spicetify et Claude Code s'installent **pour ce premier compte**, sans
+   droits administrateur (Spotify et Spicetify les refusent). Python, Java, Gradle et Steam sont déjà là
+   (installés pendant l'installation de Windows, pour tous les comptes).
 4. Vérification : `powershell -ExecutionPolicy Bypass -File C:\Windows\Setup\Scripts\SelfTest.ps1`
    (rapport dans `C:\Windows\Setup\Scripts\SelfTest-manuel.txt`).
 
 ## Reconstruire l'ISO (Linux)
 
 ```bash
-sudo apt install wimtools genisoimage python3-pil python3-numpy mtools dosfstools p7zip-full cabextract xz-utils
-./build.sh /chemin/travail      # ~30 Go libres, 40-90 min ; sortie : out/Win10Lite_22H2_FR_x64.iso (~5,8 Go)
+sudo apt install wimtools genisoimage python3-pil python3-numpy mtools dosfstools p7zip-full cabextract xz-utils \
+                 zip git golang nodejs   # + pnpm (corepack enable) : Spicetify est compilé depuis ses sources
+./build.sh /chemin/travail      # ~30 Go libres, 40-90 min ; sortie : out/Win10Lite_22H2_FR_x64.iso (~7 Go)
 ```
 
 Tout est paramétrable sans toucher aux scripts : `config/appx-remove.txt` (applis retirées),
@@ -56,6 +61,13 @@ Tout est paramétrable sans toucher aux scripts : `config/appx-remove.txt` (appl
 `payload/Scripts/taskbarx-args.txt` (barre des tâches). Les téléchargements sont épinglés par empreinte
 dans `downloads.lock`. Le pack de pilotes est allégé puis contrôlé par `drivers/inf-files.py` : le build
 s'arrête si un fichier déclaré dans un `.inf` manque (sinon `pnputil` refuserait le paquet entier).
+Les outils et applis vont dans le dossier `Apps` du support, **hors install.esd** (qui frôle déjà la limite FAT32
+de 4 Gio). Spotify et Steam n'ont pas d'adresse de téléchargement versionnée : quand ils publient une nouvelle
+version, le build s'arrête sur l'empreinte ; reprendre la nouvelle dans les manifestes winget
+(`microsoft/winget-pkgs`, dossiers `manifests/s/Spotify/Spotify` et `manifests/v/Valve/Steam`).
+Spicetify et son Marketplace sont compilés depuis leurs sources officielles (version et commit épinglés,
+même recette que leur publication officielle) par `tools/build-spicetify.sh` : le binaire obtenu est identique
+d'un build à l'autre, mais n'est pas signé par ses auteurs.
 
 ## Menu Démarrer LiteStart
 
@@ -100,6 +112,11 @@ La plupart des mods « Windows 11 … Styler » ne fonctionnent **que** sous Win
   Hibernation coupée = « démarrage rapide » indisponible (démarrage à froid un peu plus long).
 - Pilotes : figés à la date du build (NVIDIA 621.47, Intel 24.70/24.80) ; Windows Update et l'outil NVIDIA
   proposent les suivants. Si la clé est retirée avant la fin, Windows Update installe des pilotes plus anciens.
+- Spotify se met à jour seul ; après une mise à jour, si les thèmes ou le Marketplace disparaissent :
+  `spicetify backup apply` (ou `spicetify restore backup apply` en cas d'erreur).
+- Spotify, Spicetify et Claude Code ne sont installés que pour le premier compte ; pour un autre compte :
+  installeurs officiels (ou `winget install Spotify.Spotify`, puis Spicetify et Claude Code depuis leurs sites).
+- Le support fait ~7 Go : il faut une clé de 8 Go (un DVD simple couche de 4,7 Go ne suffit plus).
 - TaskbarX (dernier développement en 2022) est un logiciel tiers ; il se désinstalle depuis « Applications ».
   LiteStart se retire en supprimant la tâche `Win10Lite\LiteStart` et le dossier `C:\Program Files\LiteStart`.
 

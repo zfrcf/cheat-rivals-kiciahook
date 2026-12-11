@@ -1,7 +1,7 @@
 ﻿# Win10 Lite FR - première ouverture de session (compte administrateur créé à l'installation)
 # Coupe le stockage réservé, active .NET 3.5, installe Windhawk (le menu Démarrer LiteStart et TaskbarX
-# sont déjà installés pendant la passe specialize),
-# désactive les tâches planifiées de télémétrie, puis lance les outils d'interface.
+# sont déjà installés pendant la passe specialize), désactive les tâches planifiées de télémétrie,
+# installe les applis par utilisateur (Spotify + Spicetify, Claude Code), puis lance les outils d'interface.
 $ErrorActionPreference = 'Continue'
 $dir = 'C:\Windows\Setup\Scripts'
 Start-Transcript -Path "$dir\FirstLogon.log" -Append | Out-Null
@@ -72,6 +72,31 @@ $tasks = @(
 foreach ($t in $tasks) {
     $path = ($t.Substring(0, $t.LastIndexOf('\') + 1)); $name = $t.Substring($t.LastIndexOf('\') + 1)
     Disable-ScheduledTask -TaskPath $path -TaskName $name -ErrorAction SilentlyContinue | Out-Null
+}
+
+# --- Applis par utilisateur : Spotify + Spicetify (+ Marketplace) et Claude Code. Installées SANS droits
+#     administrateur (Spotify et Spicetify le refusent) par une tâche planifiée au nom de ce compte, qui se
+#     relance à chaque ouverture de session tant qu'elle n'a pas réussi, puis expire et s'efface (7 jours). ---
+$ua = "$dir\Apps\User"
+if (Test-Path -Path "$ua\*") {
+    $dst = "$env:LOCALAPPDATA\Win10Lite\Installation"   # copie (pas déplacement) : droits hérités du profil
+    New-Item -ItemType Directory -Path $dst -Force | Out-Null
+    Copy-Item -Path "$ua\*" -Destination $dst -Force
+    $fin = "$env:LOCALAPPDATA\Win10Lite\UserApps.fin"
+    Remove-Item -LiteralPath $fin -Force -ErrorAction SilentlyContinue
+    $act = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$dir\UserApps.ps1`""
+    $trg = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
+    $trg.EndBoundary = (Get-Date).AddDays(7).ToString('s')
+    $pri = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Limited
+    $set = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew `
+        -ExecutionTimeLimit (New-TimeSpan -Hours 2) -DeleteExpiredTaskAfter (New-TimeSpan -Seconds 0)
+    Register-ScheduledTask -TaskName 'Applis utilisateur' -TaskPath '\Win10Lite\' -Action $act -Trigger $trg -Principal $pri -Settings $set `
+        -Description 'Win10 Lite : Spotify, Spicetify et Claude Code pour ce compte (sans droits administrateur)' -Force | Out-Null
+    Start-ScheduledTask -TaskPath '\Win10Lite\' -TaskName 'Applis utilisateur'
+    $end = (Get-Date).AddMinutes(30)   # quelques minutes sur un vrai PC
+    while ((Get-Date) -lt $end -and -not (Test-Path -LiteralPath $fin)) { Start-Sleep 5 }
+    Write-Output ("Applis utilisateur : " + $(if (Test-Path -LiteralPath $fin) { 'terminees' } else { 'toujours en cours, on continue' }))
+    Get-Content -LiteralPath "$env:LOCALAPPDATA\Win10Lite\UserApps.log" -Tail 40 -ErrorAction SilentlyContinue | Write-Output
 }
 
 # --- Lancer l'interface dès que le bureau est prêt (sans attendre la prochaine session) ---

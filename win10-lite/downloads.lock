@@ -25,3 +25,16 @@ Drivers/nvidia_621.47.exe https://us.download.nvidia.com/Windows/621.47/621.47-d
 Drivers/intel_wifi_24.70.0.3.cab https://catalog.s.download.windowsupdate.com/d/msdownload/update/driver/drvs/2026/08/6be0cd42-ff38-4935-8303-c8a05b5d8537_504f637d63eec71ca35526881acfe2d672b2411c.cab d3f562330f3068b70f467c1ac9d28d2e9f2c30af11c1a456f923e03e7bfacb28
 Drivers/intel_bt_24.80.0.2.cab https://catalog.s.download.windowsupdate.com/d/msdownload/update/driver/drvs/2026/09/b6762a08-23ad-4830-8273-81985bf1453e_5f302506d5edccd460fd25d74839734800788a02.cab 1c96bc1608adf9e344bc6134f1835629287fef2cda4020b89b50f93cbff6307b
 Drivers/physx_9.23.1019.exe https://us.download.nvidia.com/Windows/9.23.1019/PhysX_9.23.1019_SystemSoftware.exe 9b42b84e881769d681e09f62a1b51532616b2e6a2d5d99d0ccae6eb5fbbc208c
+# Outils de développement et applis -> <iso>\Apps (hors install.esd, qui frôle déjà la limite FAT32 de 4 Gio).
+# Empreintes vérifiées sur les valeurs publiées par chaque éditeur (python.org, Microsoft, gradle.org, manifeste
+# de Claude Code) ; Spotify et Steam n'en publient pas : contrôlées avec les manifestes winget (microsoft/winget-pkgs).
+# Spotify et Steam n'ont PAS d'adresse versionnée : à leur prochaine version, l'empreinte change et le build
+# s'arrête ; reprendre alors la nouvelle empreinte dans manifests/s/Spotify/Spotify et manifests/v/Valve/Steam.
+# Spicetify (CLI + Marketplace) est compilé depuis ses sources épinglées : tools/build-spicetify.sh.
+Apps/python-3.15.3-amd64.exe https://www.python.org/ftp/python/3.15.3/python-3.15.3-amd64.exe fe13ff24929b14629d05df373260205465162c847e940ecd00afe7a30b182403
+Apps/microsoft-jdk-25.0.5.1-windows-x64.msi https://download.visualstudio.microsoft.com/download/pr/b06e42d9-c16f-439b-b399-bd37144ef051/08e588201623f5ba203c39e13fe5413c/microsoft-jdk-25.0.5.1-windows-x64.msi d6930af2043602701cee23552d805a8afa55dea15e8d0fd7ed82b5a81c568913
+Apps/microsoft-jdk-21.0.13.1-windows-x64.msi https://download.visualstudio.microsoft.com/download/pr/8655481c-e073-4a0f-9299-24a100f77097/f6509de51f1ebd0d848f22434c6078af/microsoft-jdk-21.0.13.1-windows-x64.msi 31ac22ac46b5f64266a5e09903d678093db3a2942d057413ce18cbdac46aafdc
+Apps/gradle-9.9.4-bin.zip https://services.gradle.org/distributions/gradle-9.9.4-bin.zip b2e9488498a2495d12f499d55c9a16fc48b1961ef051d384e13276e333de9f9b
+Apps/claude-2.1.332-win32-x64.exe https://downloads.claude.ai/claude-code-releases/2.1.332/win32-x64/claude.exe e6652f9170a07df45f1db3e0520f1df0f7b385181ff74f70f49398a67b5fd320
+Apps/SteamSetup.exe https://cdn.cloudflare.steamstatic.com/client/installer/SteamSetup.exe 7d3654531c32d941b8cae81c4137fc542172bfa9635f169cb392f245a0a12bcb
+Apps/SpotifyFullSetupX64.exe https://download.scdn.co/SpotifyFullSetupX64.exe 49fb0ec5e27213234b7dc03df294420229b919c7d5b5bae2a437d3ff9a4ee6f1

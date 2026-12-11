@@ -150,6 +150,33 @@ Check 'Horloge materielle en UTC (double demarrage Linux)' ($rtu -eq 1) ("fuseau
 $svcOff = @('TrkWks', 'MapsBroker' | Where-Object { (Get-Service $_ -ErrorAction SilentlyContinue).StartType -ne 'Disabled' })
 Check 'Services inutiles coupes (TrkWks, MapsBroker)' ($svcOff.Count -eq 0) ($svcOff -join ', ')
 
+# --- Outils de développement et applis (dossier Apps du support) ---
+# PATH et variables relus dans le registre : ceux de ce processus datent d'avant les installations par utilisateur
+foreach ($v in 'JAVA_HOME', 'JAVA21_HOME', 'JAVA25_HOME', 'GRADLE_HOME') { Set-Item "env:$v" ([Environment]::GetEnvironmentVariable($v, 'Machine')) }
+$env:Path = [Environment]::ExpandEnvironmentVariables([Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User'))
+function Ver($cmdLine) { ((& cmd.exe /d /c "$cmdLine 2>&1") | Out-String).Trim() -replace '\s+', ' ' }
+$pyV = Ver 'python --version'; $pyL = Ver 'py --version'
+Check 'Python (python + lanceur py, PATH systeme)' (($pyV -match '^Python 3\.\d+') -and ($pyL -match '^Python 3\.\d+')) "$pyV / py : $pyL"
+$jv = Ver 'java -version'; $jc = Ver 'javac -version'
+Check 'Java 25 par defaut (java, javac, JAVA_HOME)' (($jv -match 'version "25') -and ($jc -match '^javac 25') -and ($env:JAVA_HOME -like '*jdk-25*')) "$($jv.Substring(0, [Math]::Min(70, $jv.Length))) ; JAVA_HOME=$env:JAVA_HOME"
+$j21 = ((& "$env:JAVA21_HOME\bin\java.exe" -version 2>&1) | ForEach-Object { "$_" }) -join ' '
+Check 'JDK 21 installe (JAVA21_HOME)' ($j21 -match 'version "21') "$env:JAVA21_HOME"
+$gv = Ver 'gradle --version'
+Check 'Gradle (PATH systeme, GRADLE_HOME)' ($gv -match 'Gradle \d+\.\d+') ([regex]::Match($gv, 'Gradle [\d.]+').Value + " ; $env:GRADLE_HOME")
+$steam = "${env:ProgramFiles(x86)}\Steam\steam.exe"
+Check 'Steam installe (menu Demarrer, pas sur le bureau)' ((Test-Path -LiteralPath $steam) -and -not (Test-Path "$env:PUBLIC\Desktop\Steam.lnk")) $steam
+Check 'Steam en francais au premier lancement' ((Get-ItemProperty 'HKCU:\Software\Valve\Steam' -ErrorAction SilentlyContinue).Language -eq 'french')
+$uaOk = Test-Path "$env:LOCALAPPDATA\Win10Lite\UserApps.ok"
+Check 'Applis par utilisateur installees sans droits admin (tache)' $uaOk (Get-Content "$env:LOCALAPPDATA\Win10Lite\UserApps.ok" -ErrorAction SilentlyContinue)
+if (-not $uaOk) { Get-Content "$env:LOCALAPPDATA\Win10Lite\UserApps.log" -Tail 25 -ErrorAction SilentlyContinue | ForEach-Object { Say "  | $_" } }
+Check 'Spotify installe (par utilisateur, pas de lancement au demarrage)' ((Test-Path "$env:APPDATA\Spotify\Spotify.exe") -and -not (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -ErrorAction SilentlyContinue).Spotify) ([regex]::Match((Get-Content "$env:APPDATA\Spotify\prefs" -Raw -ErrorAction SilentlyContinue), 'app\.last-launched-version="?[\d.]+').Value)
+$spCfg = Get-Content "$env:APPDATA\spicetify\config-xpui.ini" -Raw -ErrorAction SilentlyContinue
+Check 'Spicetify applique a Spotify (commande dans le PATH)' ((Test-Path "$env:APPDATA\Spotify\Apps\xpui\spicetify-config.json") -and ((Get-Command spicetify -ErrorAction SilentlyContinue).Source -like '*\spicetify\spicetify.exe')) ([regex]::Match($spCfg, 'version\s*=\s*\S+').Value)
+Check 'Marketplace Spicetify active' (($spCfg -match 'custom_apps\s*=.*marketplace') -and (Test-Path "$env:APPDATA\spicetify\CustomApps\marketplace\index.js")) ([regex]::Match($spCfg, 'current_theme\s*=\s*\S+').Value)
+$cv = Ver 'claude --version'
+Check 'Claude Code (commande claude dans le PATH)' ($cv -match '\d+\.\d+\.\d+.*Claude Code') "$cv ; $((Get-Command claude -ErrorAction SilentlyContinue).Source)"
+Check 'Installeurs supprimes apres usage' (-not (Test-Path "$dir\Apps") -and -not (Test-Path "$env:LOCALAPPDATA\Win10Lite\Installation"))
+
 # Windhawk
 Check 'Windhawk installe' (Test-Path "$env:ProgramFiles\Windhawk\windhawk.exe")
 Check 'Windhawk en cours' ([bool](Get-Process windhawk))

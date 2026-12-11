@@ -96,3 +96,7 @@ Windows Registry Editor Version 5.00
 "{645FF040-5081-101B-9F08-00AA002F954E}"=dword:00000001
 [HKEY_USERS\W10L_DEFAULT\Software\Microsoft\Windows\CurrentVersion\Explorer\HideDesktopIcons\ClassicStartMenu]
 "{645FF040-5081-101B-9F08-00AA002F954E}"=dword:00000001
+
+; Steam en français dès son premier lancement (chaque nouveau compte)
+[HKEY_USERS\W10L_DEFAULT\Software\Valve\Steam]
+"Language"="french"
