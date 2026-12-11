@@ -178,7 +178,9 @@ Check 'Marketplace Spicetify active' (($spCfg -match 'custom_apps\s*=.*marketpla
 $cv = Ver 'claude --version'
 $ccNat = $(if (Test-Path "$env:LOCALAPPDATA\Win10Lite\claude-setup.exe") { 'installation native en attente d Internet' } else { 'installation native faite' })
 Check 'Claude Code (commande claude dans le PATH)' ($cv -match '\d+\.\d+\.\d+.*Claude Code') "$cv ; $((Get-Command claude -ErrorAction SilentlyContinue).Source) ; $ccNat"
-if (Test-Path "$env:LOCALAPPDATA\Win10Lite\claude-install.err") { Get-Content "$env:LOCALAPPDATA\Win10Lite\claude-install.log", "$env:LOCALAPPDATA\Win10Lite\claude-install.err" -ErrorAction SilentlyContinue | Select-Object -Last 4 | ForEach-Object { Say "  claude install | $_" } }
+$ccCodes = @(Get-Content "$env:LOCALAPPDATA\Win10Lite\UserApps.log" -ErrorAction SilentlyContinue | Where-Object { $_ -match 'claude install.*-> code' })
+Check 'Code de retour de claude install releve' ($ccCodes.Count -gt 0 -and -not ($ccCodes | Where-Object { $_ -notmatch '-> code (-?\d+|trop long)\s*$' })) (($ccCodes | ForEach-Object { ($_ -split '-> ')[-1] }) -join ', ')
+if (Test-Path "$env:LOCALAPPDATA\Win10Lite\claude-install.err") { Get-Content "$env:LOCALAPPDATA\Win10Lite\claude-install.log", "$env:LOCALAPPDATA\Win10Lite\claude-install.err" -Encoding UTF8 -ErrorAction SilentlyContinue | Select-Object -Last 4 | ForEach-Object { Say "  claude install | $_" } }
 Check 'Installeurs supprimes apres usage' (-not (Test-Path "$dir\Apps") -and -not (Test-Path "$env:LOCALAPPDATA\Win10Lite\Installation"))
 
 # Windhawk

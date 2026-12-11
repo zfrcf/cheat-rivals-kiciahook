@@ -17,12 +17,16 @@ function Add-UserPath($entry) {   # comme les installeurs officiels : PATH de l'
 }
 function Wait-Setup($file, $argList, $min) {   # attend au plus $min minutes ; renvoie le code de sortie
     $pr = Start-Process -FilePath $file -ArgumentList $argList -PassThru -WindowStyle Hidden
+    $null = $pr.Handle   # garde le processus ouvert : sinon ExitCode peut être vide une fois le processus fini
     if ($pr.WaitForExit($min * 60000)) { return $pr.ExitCode }
     $pr | Stop-Process -Force -ErrorAction SilentlyContinue; return 'trop long'
 }
 function Install-ClaudeNative($exe) {   # « claude install » officiel : télécharge la version stable (Internet requis)
     $pr = Start-Process -FilePath $exe -ArgumentList 'install', '--force' -PassThru `
         -RedirectStandardOutput "$base\claude-install.log" -RedirectStandardError "$base\claude-install.err"
+    # Avec une redirection, Windows PowerShell rend un processus sans handle : ExitCode serait vide à la fin
+    # (vu en VM : « -> code » sans valeur). Lire Handle tout de suite le garde ouvert.
+    $null = $pr.Handle
     if ($pr.WaitForExit(600000)) { return $pr.ExitCode }
     $pr | Stop-Process -Force -ErrorAction SilentlyContinue; return 'trop long'
 }
@@ -117,7 +121,7 @@ $cl = "$env:USERPROFILE\.local\bin\claude.exe"
 if ($cc -and -not (Test-Path -LiteralPath $cl)) {
     $c = Install-ClaudeNative $cc.FullName
     Write-Output "Claude Code : claude install -> code $c"
-    Get-Content -LiteralPath "$base\claude-install.log", "$base\claude-install.err" -ErrorAction SilentlyContinue |
+    Get-Content -LiteralPath "$base\claude-install.log", "$base\claude-install.err" -Encoding UTF8 -ErrorAction SilentlyContinue |
         Select-Object -Last 6 | ForEach-Object { "  | $_" } | Write-Output
     if ($c -ne 0) { Copy-Item -LiteralPath $cc.FullName -Destination $pend -Force }   # nouvel essai aux sessions suivantes
 }
