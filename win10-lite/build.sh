@@ -4,6 +4,7 @@
 #
 # Prérequis (Ubuntu/Debian) : wimtools genisoimage python3-pil python3-numpy curl iconv mtools dosfstools
 #                             p7zip-full cabextract xz-utils zip git golang nodejs (+ pnpm)
+#   (aria2 conseillé : téléchargements en 16 connexions, bien plus rapides)
 # Usage : ./build.sh [dossier_de_travail]      (défaut : ./work ; ~25 Go libres nécessaires)
 # Sortie : <travail>/out/Win10Lite_22H2_FR_x64.iso (+ testkit.img pour la VM de test)
 set -euo pipefail
@@ -25,7 +26,12 @@ grep -vE '^\s*(#|$)' "$KIT/downloads.lock" | while read -r name url sum; do
   if [[ "$sum" == sha1:* ]]; then algo=sha1sum; sum=${sum#sha1:}; else algo=sha256sum; fi
   if [[ -f "$f" ]] && [[ "$($algo "$f" | cut -d' ' -f1)" == "$sum" ]]; then echo "  ok (cache) $name"; continue; fi
   echo "  téléchargement $name"
-  curl -fL --retry 5 -C - -o "$f" "$url"
+  if command -v aria2c >/dev/null; then   # 16 connexions : l'ESD de 4,4 Go passe de ~3 h à < 1 min
+    aria2c -q -x 16 -s 16 -k 16M --file-allocation=none --max-tries=5 --retry-wait=5 \
+      --allow-overwrite=true -d "$(dirname "$f")" -o "$(basename "$f")" "$url"
+  else
+    curl -fL --retry 5 -C - -o "$f" "$url"
+  fi
   got="$($algo "$f" | cut -d' ' -f1)"
   [[ "$got" == "$sum" ]] || { echo "EMPREINTE INVALIDE pour $name : $got" >&2; exit 1; }
   echo "  ok $name"
