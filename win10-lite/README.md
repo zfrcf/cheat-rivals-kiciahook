@@ -52,14 +52,15 @@ effacement automatique) et nom du compte local. Tout le reste est automatique.
 
 ```bash
 sudo apt install wimtools genisoimage python3-pil python3-numpy mtools dosfstools p7zip-full cabextract xz-utils \
-                 zip git golang nodejs   # + pnpm (corepack enable) : Spicetify est compilé depuis ses sources
+                 zip git golang nodejs aria2   # + pnpm (corepack enable) : Spicetify est compilé depuis ses sources
 ./build.sh /chemin/travail      # ~30 Go libres, 40-90 min ; sortie : out/Win10Lite_22H2_FR_x64.iso (~7 Go)
 ```
 
 Tout est paramétrable sans toucher aux scripts : `config/appx-remove.txt` (applis retirées),
 `config/capabilities-remove.txt`, `payload/Scripts/machine.reg` et `defaultuser.reg` (réglages),
 `payload/Scripts/taskbarx-args.txt` (barre des tâches). Les téléchargements sont épinglés par empreinte
-dans `downloads.lock`. Le pack de pilotes est allégé puis contrôlé par `drivers/inf-files.py` : le build
+dans `downloads.lock` (avec `aria2`, 16 connexions en parallèle : l'image Windows 11 de 4,4 Go
+arrive en moins d'une minute au lieu de ~3 h avec `curl`). Le pack de pilotes est allégé puis contrôlé par `drivers/inf-files.py` : le build
 s'arrête si un fichier déclaré dans un `.inf` manque (sinon `pnputil` refuserait le paquet entier).
 Les outils et applis vont dans le dossier `Apps` du support, **hors install.esd** (qui frôle déjà la limite FAT32
 de 4 Gio). Spotify et Steam n'ont pas d'adresse de téléchargement versionnée : quand ils publient une nouvelle
