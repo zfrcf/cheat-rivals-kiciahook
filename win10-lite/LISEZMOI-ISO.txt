@@ -19,10 +19,12 @@ Le reste est automatique :
    Python 3.15, Java 25 (par défaut) + Java 21 (JAVA21_HOME), Gradle 9.9, Steam (en français),
    Spotify + Spicetify et son Marketplace, Claude Code (commande « claude »).
    Spotify, Spicetify et Claude Code sont installés pour le PREMIER compte, sans droits administrateur.
+   Claude Code : sans Internet à la première session, son installation native (mises à jour
+   automatiques) se refait seule aux sessions suivantes ; sinon lancer « claude install ».
    Après une mise à jour de Spotify, relancez « spicetify backup apply » si les thèmes disparaissent.
  - Pilotes à jour (dossier Drivers) : NVIDIA 621.47 (RTX 2060), Intel Wi-Fi 6E AX210, Intel Bluetooth.
    LAISSEZ LA CLÉ BRANCHÉE jusqu'au bureau : pilotes et applis sont installés depuis la clé.
- - Bureau épuré : ni corbeille ni raccourci Edge ou Steam (tout reste dans le menu Démarrer).
+ - Bureau épuré : ni corbeille ni raccourci Edge, Steam ou Spotify (tout reste dans le menu Démarrer).
  - Double démarrage Linux : horloge matérielle en UTC (plus de décalage d'heure entre les deux).
  - Optimisé : système compressé (Compact OS), sans hibernation ni stockage réservé, services inutiles
    coupés (Insider, Fax, suivi de liens, cartes hors ligne), indexation en manuel. SysMain gardé (accélère les disques durs).

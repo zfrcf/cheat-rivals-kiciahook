@@ -143,8 +143,9 @@ Check 'Fond d ecran Win10 Lite en place' ((Get-Item "$env:SystemRoot\Web\Wallpap
 # Bureau épuré : ni corbeille ni raccourci Edge
 $hide = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\HideDesktopIcons\NewStartPanel' -ErrorAction SilentlyContinue).'{645FF040-5081-101B-9F08-00AA002F954E}'
 Check 'Corbeille masquee sur le bureau' ($hide -eq 1)
-$edgeLnk = @([Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('CommonDesktopDirectory') | ForEach-Object { Join-Path $_ 'Microsoft Edge.lnk' } | Where-Object { Test-Path -LiteralPath $_ })
-Check 'Pas de raccourci Edge sur le bureau' ($edgeLnk.Count -eq 0) ($edgeLnk -join ', ')
+$deskLnk = @(foreach ($d in [Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('CommonDesktopDirectory')) {
+    foreach ($n in 'Microsoft Edge.lnk', 'Spotify.lnk', 'Steam.lnk') { Join-Path $d $n } }) | Where-Object { Test-Path -LiteralPath $_ }
+Check 'Pas de raccourci Edge, Spotify ou Steam sur le bureau' (@($deskLnk).Count -eq 0) ($deskLnk -join ', ')
 $rtu = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\TimeZoneInformation' -ErrorAction SilentlyContinue).RealTimeIsUniversal
 Check 'Horloge materielle en UTC (double demarrage Linux)' ($rtu -eq 1) ("fuseau : " + (Get-TimeZone).Id)
 $svcOff = @('TrkWks', 'MapsBroker' | Where-Object { (Get-Service $_ -ErrorAction SilentlyContinue).StartType -ne 'Disabled' })
@@ -175,7 +176,9 @@ $spCfg = Get-Content "$env:APPDATA\spicetify\config-xpui.ini" -Raw -ErrorAction 
 Check 'Spicetify applique a Spotify (commande dans le PATH)' ((Test-Path "$env:APPDATA\Spotify\Apps\xpui\spicetify-config.json") -and ((Get-Command spicetify -ErrorAction SilentlyContinue).Source -like '*\spicetify\spicetify.exe')) ([regex]::Match($spCfg, 'version\s*=\s*\S+').Value)
 Check 'Marketplace Spicetify active' (($spCfg -match 'custom_apps\s*=.*marketplace') -and (Test-Path "$env:APPDATA\spicetify\CustomApps\marketplace\index.js")) ([regex]::Match($spCfg, 'current_theme\s*=\s*\S+').Value)
 $cv = Ver 'claude --version'
-Check 'Claude Code (commande claude dans le PATH)' ($cv -match '\d+\.\d+\.\d+.*Claude Code') "$cv ; $((Get-Command claude -ErrorAction SilentlyContinue).Source)"
+$ccNat = $(if (Test-Path "$env:LOCALAPPDATA\Win10Lite\claude-setup.exe") { 'installation native en attente d Internet' } else { 'installation native faite' })
+Check 'Claude Code (commande claude dans le PATH)' ($cv -match '\d+\.\d+\.\d+.*Claude Code') "$cv ; $((Get-Command claude -ErrorAction SilentlyContinue).Source) ; $ccNat"
+if (Test-Path "$env:LOCALAPPDATA\Win10Lite\claude-install.err") { Get-Content "$env:LOCALAPPDATA\Win10Lite\claude-install.log", "$env:LOCALAPPDATA\Win10Lite\claude-install.err" -ErrorAction SilentlyContinue | Select-Object -Last 4 | ForEach-Object { Say "  claude install | $_" } }
 Check 'Installeurs supprimes apres usage' (-not (Test-Path "$dir\Apps") -and -not (Test-Path "$env:LOCALAPPDATA\Win10Lite\Installation"))
 
 # Windhawk

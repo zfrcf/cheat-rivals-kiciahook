@@ -5,10 +5,7 @@
 $ErrorActionPreference = 'Continue'
 $base = "$env:LOCALAPPDATA\Win10Lite"
 $src = "$base\Installation"
-if (Test-Path -LiteralPath "$base\UserApps.ok") { exit 0 }
-New-Item -ItemType Directory -Path $base -Force | Out-Null
-Remove-Item -LiteralPath "$base\UserApps.fin" -Force -ErrorAction SilentlyContinue
-Start-Transcript -Path "$base\UserApps.log" -Append | Out-Null
+$pend = "$base\claude-setup.exe"   # installation native de Claude Code en attente d'Internet
 $utf8 = New-Object System.Text.UTF8Encoding $false
 $okAll = $true
 
@@ -23,6 +20,12 @@ function Wait-Setup($file, $argList, $min) {   # attend au plus $min minutes ; r
     if ($pr.WaitForExit($min * 60000)) { return $pr.ExitCode }
     $pr | Stop-Process -Force -ErrorAction SilentlyContinue; return 'trop long'
 }
+function Install-ClaudeNative($exe) {   # « claude install » officiel : télécharge la version stable (Internet requis)
+    $pr = Start-Process -FilePath $exe -ArgumentList 'install', '--force' -PassThru `
+        -RedirectStandardOutput "$base\claude-install.log" -RedirectStandardError "$base\claude-install.err"
+    if ($pr.WaitForExit(600000)) { return $pr.ExitCode }
+    $pr | Stop-Process -Force -ErrorAction SilentlyContinue; return 'trop long'
+}
 function Get-Pref($prefs, $key) {
     if (-not (Test-Path -LiteralPath $prefs)) { return $null }
     $l = Select-String -LiteralPath $prefs -Pattern ('^' + [regex]::Escape($key) + '=') | Select-Object -First 1
@@ -34,6 +37,21 @@ function Set-Pref($prefs, $key, $value) {   # fichier « prefs » de Spotify : l
     [IO.File]::WriteAllText($prefs, (($lines -join "`n") + "`n"), $utf8)   # fins de ligne de Spotify (LF)
 }
 
+# Déjà fait : seulement le nouvel essai de l'installation native de Claude Code (mises à jour automatiques)
+if (Test-Path -LiteralPath "$base\UserApps.ok") {
+    if (Test-Path -LiteralPath $pend) {
+        $c = Install-ClaudeNative $pend
+        Add-Content -LiteralPath "$base\UserApps.log" -Value "$(Get-Date -Format s) Claude Code : claude install (nouvel essai) -> code $c"
+        if ($c -eq 0 -or (Get-Item -LiteralPath $pend).CreationTime -lt (Get-Date).AddDays(-8)) {
+            Remove-Item -LiteralPath $pend -Force -ErrorAction SilentlyContinue
+        }
+    }
+    exit 0
+}
+New-Item -ItemType Directory -Path $base -Force | Out-Null
+Remove-Item -LiteralPath "$base\UserApps.fin" -Force -ErrorAction SilentlyContinue
+Start-Transcript -Path "$base\UserApps.log" -Append | Out-Null
+
 # --- 1) Spotify : installeur officiel complet, par utilisateur (%APPDATA%\Spotify) ---
 $sp = "$env:APPDATA\Spotify\Spotify.exe"
 $prefs = "$env:APPDATA\Spotify\prefs"
@@ -41,6 +59,7 @@ $setup = Get-ChildItem -LiteralPath $src -Filter 'SpotifyFullSetup*.exe' -ErrorA
 if (-not (Test-Path -LiteralPath $sp) -and $setup) {
     Write-Output ("Spotify : installeur -> code " + (Wait-Setup $setup.FullName '/silent /skip-app-launch' 15))
 }
+Remove-Item -LiteralPath (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Spotify.lnk') -Force -ErrorAction SilentlyContinue   # bureau épuré
 Write-Output ("Spotify present : " + (Test-Path -LiteralPath $sp))
 if (Test-Path -LiteralPath $sp) {
     # Spicetify lit la version de Spotify dans « prefs », écrit au premier lancement : lancement bref
@@ -86,7 +105,8 @@ if ((Test-Path -LiteralPath $exe) -and (Test-Path -LiteralPath $sp)) {
         & $exe config custom_apps marketplace 2>&1 | Write-Output
         & $exe config inject_css 1 replace_colors 1 current_theme marketplace 2>&1 | Write-Output
     }
-    & $exe -n backup apply 2>&1 | Write-Output   # -n : ne pas relancer Spotify
+    # -n : ne pas relancer Spotify ; seules les lignes de bilan sont gardées (pas les animations de progression)
+    & $exe -n backup apply 2>&1 | ForEach-Object { "$_" } | Where-Object { $_ -match 'success|error|warning' } | Write-Output
     Write-Output "spicetify backup apply -> code $LASTEXITCODE"
     if (-not (Test-Path -LiteralPath "$env:APPDATA\Spotify\Apps\xpui\spicetify-config.json")) { $okAll = $false }
 } else { Write-Output 'Spicetify non installe (Spotify ou paquet absent)'; $okAll = $false }
@@ -95,12 +115,16 @@ if ((Test-Path -LiteralPath $exe) -and (Test-Path -LiteralPath $sp)) {
 $cc = Get-ChildItem -LiteralPath $src -Filter 'claude-*-win32-x64.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
 $cl = "$env:USERPROFILE\.local\bin\claude.exe"
 if ($cc -and -not (Test-Path -LiteralPath $cl)) {
-    Write-Output ("Claude Code : claude install -> code " + (Wait-Setup $cc.FullName 'install' 10))
+    $c = Install-ClaudeNative $cc.FullName
+    Write-Output "Claude Code : claude install -> code $c"
+    Get-Content -LiteralPath "$base\claude-install.log", "$base\claude-install.err" -ErrorAction SilentlyContinue |
+        Select-Object -Last 6 | ForEach-Object { "  | $_" } | Write-Output
+    if ($c -ne 0) { Copy-Item -LiteralPath $cc.FullName -Destination $pend -Force }   # nouvel essai aux sessions suivantes
 }
 if ($cc -and -not (Test-Path -LiteralPath $cl)) {   # filet hors ligne : même emplacement que l'installation native
     New-Item -ItemType Directory -Path (Split-Path $cl) -Force | Out-Null
     Copy-Item -LiteralPath $cc.FullName -Destination $cl -Force
-    Write-Output 'Claude Code : copie directe (installation native indisponible hors ligne)'
+    Write-Output 'Claude Code : copie directe en attendant Internet (installation native retentee a chaque session)'
 }
 if (Test-Path -LiteralPath $cl) { Add-UserPath '%USERPROFILE%\.local\bin' } else { $okAll = $false }
 Write-Output ("Claude Code present : " + (Test-Path -LiteralPath $cl))
