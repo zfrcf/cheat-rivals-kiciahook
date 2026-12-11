@@ -140,6 +140,15 @@ $rs = (& dism.exe /Online /Get-ReservedStorageState) -join ' '
 Check 'Stockage reserve desactive' ($rs -match 'd.sactiv|disabled') ($rs -replace '.*(Reserved|stockage)', '$1')
 Check 'Service SysMain actif (disque dur)' ((Get-Service SysMain).StartType -eq 'Automatic')
 Check 'Fond d ecran Win10 Lite en place' ((Get-Item "$env:SystemRoot\Web\Wallpaper\Windows\img0.jpg").Length -lt 2MB)
+# Bureau épuré : ni corbeille ni raccourci Edge
+$hide = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\HideDesktopIcons\NewStartPanel' -ErrorAction SilentlyContinue).'{645FF040-5081-101B-9F08-00AA002F954E}'
+Check 'Corbeille masquee sur le bureau' ($hide -eq 1)
+$edgeLnk = @([Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('CommonDesktopDirectory') | ForEach-Object { Join-Path $_ 'Microsoft Edge.lnk' } | Where-Object { Test-Path -LiteralPath $_ })
+Check 'Pas de raccourci Edge sur le bureau' ($edgeLnk.Count -eq 0) ($edgeLnk -join ', ')
+$rtu = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\TimeZoneInformation' -ErrorAction SilentlyContinue).RealTimeIsUniversal
+Check 'Horloge materielle en UTC (double demarrage Linux)' ($rtu -eq 1) ("fuseau : " + (Get-TimeZone).Id)
+$svcOff = @('TrkWks', 'MapsBroker' | Where-Object { (Get-Service $_ -ErrorAction SilentlyContinue).StartType -ne 'Disabled' })
+Check 'Services inutiles coupes (TrkWks, MapsBroker)' ($svcOff.Count -eq 0) ($svcOff -join ', ')
 
 # Windhawk
 Check 'Windhawk installe' (Test-Path "$env:ProgramFiles\Windhawk\windhawk.exe")
@@ -166,5 +175,8 @@ Check 'Aucun plantage explorer/LiteStart/TaskbarX/Windhawk' (-not $crash) ($cras
 # Légèreté
 $c = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='C:'"
 Say ("Mesures : disque C: utilise {0:N1} Go | RAM utilisee {1:N2} Go | {2} processus | {3} services actifs" -f (($c.Size - $c.FreeSpace) / 1GB), (($os.TotalVisibleMemorySize - $os.FreePhysicalMemory) / 1MB), (Get-Process).Count, (Get-Service | Where-Object Status -eq 'Running').Count)
+$top = Get-Process | Sort-Object WorkingSet64 -Descending | Select-Object -First 12 | ForEach-Object { '{0} {1:N0}' -f $_.ProcessName, ($_.WorkingSet64 / 1MB) }
+Say ("  Plus gros en RAM (Mo) : " + ($top -join ', '))
+Say ("  Services actifs : " + ((Get-Service | Where-Object Status -eq 'Running' | Sort-Object Name).Name -join ' '))
 Say ("RESULTAT {0} : {1} echec(s)" -f $Tag, $script:fails)
 if ($port) { $port.Close() }

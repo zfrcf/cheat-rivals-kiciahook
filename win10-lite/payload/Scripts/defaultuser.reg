@@ -89,3 +89,10 @@ Windows Registry Editor Version 5.00
 "32"=dword:00000000
 "256"=dword:0000001e
 "2048"=dword:00000007
+
+; --- Bureau épuré : pas de corbeille sur le bureau (toujours dans l'Explorateur ; la réafficher :
+;     Paramètres > Personnalisation > Thèmes > Paramètres des icônes du bureau) ---
+[HKEY_USERS\W10L_DEFAULT\Software\Microsoft\Windows\CurrentVersion\Explorer\HideDesktopIcons\NewStartPanel]
+"{645FF040-5081-101B-9F08-00AA002F954E}"=dword:00000001
+[HKEY_USERS\W10L_DEFAULT\Software\Microsoft\Windows\CurrentVersion\Explorer\HideDesktopIcons\ClassicStartMenu]
+"{645FF040-5081-101B-9F08-00AA002F954E}"=dword:00000001

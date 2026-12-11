@@ -118,6 +118,17 @@ Windows Registry Editor Version 5.00
 [HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\WSearch]
 "Start"=dword:00000003
 "DelayedAutostart"=dword:00000000
+; Suivi des liens distribués (réseaux d'entreprise) et Cartes hors ligne (appli Cartes retirée) : inutiles.
+[HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\TrkWks]
+"Start"=dword:00000004
+[HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\MapsBroker]
+"Start"=dword:00000004
+
+; --- Double démarrage avec Linux : horloge matérielle en temps universel (UTC), comme Linux.
+;     Sans ce réglage, l'heure est décalée d'1 h (2 h l'été) à chaque passage d'un système à l'autre.
+;     Côté Linux, « timedatectl » doit afficher « RTC in local TZ: no » (sinon : sudo timedatectl set-local-rtc 0). ---
+[HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\TimeZoneInformation]
+"RealTimeIsUniversal"=dword:00000001
 
 ; --- Plus de stockage : pas de stockage réservé (~7 Go) ---
 ; Posé avant le premier démarrage, ce réglage empêche Windows de créer la réserve ;

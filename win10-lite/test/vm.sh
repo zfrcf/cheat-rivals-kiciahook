@@ -57,7 +57,7 @@ start|boot)
     FW=(-drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd -drive if=pflash,format=raw,file="$D/vars.fd")
   fi
   qemu-system-x86_64 -name w10lite-test -machine pc -accel tcg,thread=multi,tb-size=1024 \
-    -cpu qemu64,+ssse3,+sse4.1,+sse4.2,+popcnt,+3dnowprefetch -smp "${VM_SMP:-3}" -m 4096 -rtc base=localtime \
+    -cpu qemu64,+ssse3,+sse4.1,+sse4.2,+popcnt,+3dnowprefetch -smp "${VM_SMP:-3}" -m 4096 -rtc base=utc \
     "${FW[@]}" \
     -drive file="$D/disk.qcow2",if=none,id=d0,format=qcow2,cache=unsafe,discard=unmap \
     -device ide-hd,drive=d0,bus=ide.0,bootindex=$BD \

@@ -78,6 +78,11 @@ foreach ($t in $tasks) {
 Start-Process -FilePath powershell.exe -WindowStyle Hidden -ArgumentList @(
     '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "$dir\StartShellTools.ps1")
 
+# --- Bureau épuré : pas de raccourci Edge (déjà évité par ses préférences initiales ; filet de sécurité) ---
+foreach ($d in [Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('CommonDesktopDirectory')) {
+    Remove-Item -LiteralPath (Join-Path $d 'Microsoft Edge.lnk') -Force -ErrorAction SilentlyContinue
+}
+
 Remove-Item -LiteralPath "$dir\Apps" -Recurse -Force -ErrorAction SilentlyContinue   # installeurs : place libérée
 Write-Output 'FirstLogon termine.'
 Set-Content -LiteralPath "$dir\FirstLogon.ok" -Value (Get-Date -Format s)   # témoin de fin (sinon seconde tentative)

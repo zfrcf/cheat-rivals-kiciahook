@@ -69,6 +69,21 @@ foreach ($p in "$env:SystemRoot\SysWOW64\OneDriveSetup.exe", "$env:SystemRoot\Sy
     }
 }
 
+# 6b) Microsoft Edge : pas de raccourci sur le bureau à la création de chaque compte (préférences
+#     initiales officielles d'Edge ; la mise à jour d'Edge est déjà réglée par la stratégie EdgeUpdate)
+$edge = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application"
+if (Test-Path -LiteralPath $edge) {
+    $pref = Join-Path $edge 'initial_preferences'
+    $j = $null
+    if (Test-Path -LiteralPath $pref) { try { $j = Get-Content -LiteralPath $pref -Raw | ConvertFrom-Json } catch { $j = $null } }
+    if (-not $j) { $j = [pscustomobject]@{} }
+    if (-not $j.distribution) { $j | Add-Member -NotePropertyName distribution -NotePropertyValue ([pscustomobject]@{}) -Force }
+    $j.distribution | Add-Member -NotePropertyName do_not_create_desktop_shortcut -NotePropertyValue $true -Force
+    $j.distribution | Add-Member -NotePropertyName do_not_create_quick_launch_shortcut -NotePropertyValue $true -Force
+    [IO.File]::WriteAllText($pref, ($j | ConvertTo-Json -Depth 8), (New-Object Text.UTF8Encoding $false))
+    Write-Output "Edge : preferences initiales -> $pref"
+}
+
 # 7) Compatibilité des applications : Visual C++ 2005 à 2022 (x86 + x64) et DirectX 9 (d3dx9, xinput...)
 #    pour les jeux et vieux logiciels. .NET Framework 3.5 est activé à la première session (FirstLogon.ps1) :
 #    activé ici, sa finalisation au démarrage suivant tombe pendant la création des comptes (OOBE), échoue
