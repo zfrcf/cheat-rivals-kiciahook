@@ -5,6 +5,10 @@ $ErrorActionPreference = 'Continue'
 $dir = 'C:\Windows\Setup\Scripts'
 Start-Transcript -Path "$dir\Specialize.log" -Append | Out-Null
 
+function Invoke-Reg($argLine) {   # reg.exe écrit « L'opération a réussi » sur stderr : via cmd.exe, pas de fausse erreur rouge
+    $o = (cmd.exe /d /c "reg.exe $argLine 2>&1") -join ' '
+    Write-Output "reg $(($argLine -split ' ')[0]) -> code $LASTEXITCODE : $o"
+}
 function Read-List($file) {
     Get-Content -LiteralPath "$dir\$file" -Encoding UTF8 |
         ForEach-Object { $_.Trim() } | Where-Object { $_ -and -not $_.StartsWith('#') }
@@ -42,7 +46,7 @@ foreach ($f in 'MicrosoftWindowsPowerShellV2Root', 'MicrosoftWindowsPowerShellV2
 }
 
 # 4) Registre machine
-& reg.exe import "$dir\machine.reg" 2>&1 | Write-Output
+Invoke-Reg "import `"$dir\machine.reg`""
 
 # 4b) Thème appliqué à chaque nouveau compte : sombre (Windows applique sinon « light.theme »
 #     à la première ouverture de session, ce qui écrase le mode sombre du profil par défaut)
@@ -55,10 +59,10 @@ if (Test-Path $theme) {
 }
 
 # 5) Registre du profil par défaut (hérité par chaque nouveau compte)
-& reg.exe load 'HKU\W10L_DEFAULT' 'C:\Users\Default\NTUSER.DAT' 2>&1 | Write-Output
-& reg.exe import "$dir\defaultuser.reg" 2>&1 | Write-Output
+Invoke-Reg 'load HKU\W10L_DEFAULT C:\Users\Default\NTUSER.DAT'
+Invoke-Reg "import `"$dir\defaultuser.reg`""
 [gc]::Collect(); Start-Sleep -Seconds 1
-& reg.exe unload 'HKU\W10L_DEFAULT' 2>&1 | Write-Output
+Invoke-Reg 'unload HKU\W10L_DEFAULT'
 
 # 6) OneDrive : supprimer l'installeur (le réglage ci-dessus empêche son lancement)
 foreach ($p in "$env:SystemRoot\SysWOW64\OneDriveSetup.exe", "$env:SystemRoot\System32\OneDriveSetup.exe") {
