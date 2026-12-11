@@ -75,12 +75,14 @@ shot) D=$(realpath "$1"); monitor "$D" "screendump $D/$2.ppm"; sleep 1; convert 
 mon) monitor "$1" "$2"; echo ;;
 save)
   D=$(realpath "$1"); AV=$(df -B1G --output=avail "$D" | tail -1 | tr -d ' ')
-  if (( AV < 7 )); then echo "point de reprise sauté : ${AV} Go libres"; exit 0; fi
-  # écrire dans l'emplacement le plus ancien : l'autre reste valable si la sauvegarde est coupée
+  if (( AV < 10 )); then echo "point de reprise sauté : ${AV} Go libres"; exit 0; fi
+  # nouvel emplacement d'abord (l'ancien reste valable si la sauvegarde est coupée), puis l'ancien est
+  # supprimé : garder deux points de reprise retient deux fois les blocs réécrits (disque saturé le 11/12)
   CUR=$(cat "$D/chk.last" 2>/dev/null || echo chkB); NXT=chkA; [[ $CUR == chkA ]] && NXT=chkB
   monr "$D" "delvm $NXT" >/dev/null
   R=$(monr "$D" "savevm $NXT")
   if [[ -n $R ]]; then echo "échec savevm $NXT : $R"; exit 1; fi
-  sync; echo "$NXT" > "$D/chk.last"; sync; echo "point de reprise $NXT" ;;
+  sync; echo "$NXT" > "$D/chk.last"; sync
+  monr "$D" "delvm $CUR" >/dev/null; echo "point de reprise $NXT" ;;
 log) cat "$1/serial-avant.log" "$1/serial.log" 2>/dev/null | grep -a 'W10L|'  | sed 's/^.*W10L| //' || true ;;
 esac
