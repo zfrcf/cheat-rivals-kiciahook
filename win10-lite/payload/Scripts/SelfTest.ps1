@@ -159,8 +159,9 @@ $pyV = Ver 'python --version'; $pyL = Ver 'py --version'
 Check 'Python (python + lanceur py, PATH systeme)' (($pyV -match '^Python 3\.\d+') -and ($pyL -match '^Python 3\.\d+')) "$pyV / py : $pyL"
 $jv = Ver 'java -version'; $jc = Ver 'javac -version'
 Check 'Java 25 par defaut (java, javac, JAVA_HOME)' (($jv -match 'version "25') -and ($jc -match '^javac 25') -and ($env:JAVA_HOME -like '*jdk-25*')) "$($jv.Substring(0, [Math]::Min(70, $jv.Length))) ; JAVA_HOME=$env:JAVA_HOME"
-$j21 = ((& "$env:JAVA21_HOME\bin\java.exe" -version 2>&1) | ForEach-Object { "$_" }) -join ' '
-Check 'JDK 21 installe (JAVA21_HOME)' ($j21 -match 'version "21') "$env:JAVA21_HOME"
+# java -version écrit sur la sortie d'erreur, que ce script ignore (SilentlyContinue) : passer par cmd.exe
+$j21 = Ver 'set PATH=%JAVA21_HOME%\bin;%PATH%&& java -version'
+Check 'JDK 21 installe (JAVA21_HOME)' ($j21 -match 'version "21') "$($j21.Substring(0, [Math]::Min(40, $j21.Length))) ; $env:JAVA21_HOME"
 $gv = Ver 'gradle --version'
 Check 'Gradle (PATH systeme, GRADLE_HOME)' ($gv -match 'Gradle \d+\.\d+') ([regex]::Match($gv, 'Gradle [\d.]+').Value + " ; $env:GRADLE_HOME")
 $steam = "${env:ProgramFiles(x86)}\Steam\steam.exe"
