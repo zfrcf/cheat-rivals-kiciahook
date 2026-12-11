@@ -53,8 +53,9 @@ start|boot)
   fi
   FW=()
   if [[ ${VM_FW:-uefi} != bios ]]; then
-    cp --update=none /usr/share/OVMF/OVMF_VARS_4M.fd "$D/vars.fd"
-    FW=(-drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd -drive if=pflash,format=raw,file="$D/vars.fd")
+    # variables UEFI en qcow2 : un pflash en raw (accessible en écriture) bloque savevm, donc les points de reprise
+    [[ -f "$D/vars.qcow2" ]] || qemu-img convert -O qcow2 /usr/share/OVMF/OVMF_VARS_4M.fd "$D/vars.qcow2"
+    FW=(-drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd -drive if=pflash,format=qcow2,file="$D/vars.qcow2")
   fi
   qemu-system-x86_64 -name w10lite-test -machine pc -accel tcg,thread=multi,tb-size=1024 \
     -cpu qemu64,+ssse3,+sse4.1,+sse4.2,+popcnt,+3dnowprefetch -smp "${VM_SMP:-3}" -m 4096 -rtc base=utc \
