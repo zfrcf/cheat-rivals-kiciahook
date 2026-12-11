@@ -1,5 +1,93 @@
 # Rapport du dernier test — Win10 Lite FR
 
+- **ISO livrée** : `Win10Lite_22H2_FR_x64.iso`, 6 991 964 160 octets (≈ 7 Go : clé USB de **8 Go** minimum),
+  SHA-256 `a3a72b4fb504fd70bb898191dd6ee246606eeb88bbe13d6d1aaf7c84b4f5e54e` (kit au commit `6a93687`).
+- **Nouveautés de cette version** (demandes du 11/12/2026) : outils préinstallés (Python, Java 25 et 21,
+  Gradle, Steam, Spotify + Spicetify, Claude Code), corbeille et raccourci Edge retirés du bureau,
+  horloge matérielle en UTC pour le double démarrage avec Linux, services TrkWks et MapsBroker coupés,
+  relevé de la RAM et des services dans l'autotest.
+- **Tests complets de cette version**, chacun sur disque virtuel vierge, phases 1 et 2 :
+
+| ISO testée | Micrologiciel / disque | Phase 1 | Phase 2 |
+|---|---|---|---|
+| `53663b13` | UEFI / GPT | 76 contrôles, 0 échec | 77 contrôles, 0 échec |
+| `ed73a5be` | BIOS hérité / MBR (comme l'ASUS) | 75 OK, 1 échec | 76 OK, 1 échec |
+
+  L'échec du test BIOS était un **bug du contrôle**, pas de l'ISO : `java -version` écrit sur la sortie
+  d'erreur, que l'autotest ignorait ; JDK 21 était bien installé (`jdk-21.0.13.103-hotspot`). Contrôle
+  corrigé, puis validé par le test UEFI. **L'ISO livrée (`a3a72b4f`) n'a pas eu de test complet à
+  elle** (arrêté à la demande de l'utilisateur) : elle ne diffère de `53663b13` (0 échec) que par le script des
+  applis par utilisateur (code de retour de Claude Code, voir plus bas), et ce script corrigé a été
+  vérifié à part dans la VM installée.
+- **Banc** : QEMU en émulation (TCG, sans KVM), 3 processeurs virtuels, 4 Go de RAM, fichier de réponses
+  100 % automatique (`test/build-testkit.sh`), sans réseau (la VM n'a pas Internet).
+
+## Outils préinstallés : ce que le test vérifie
+
+| Outil | Résultat relevé dans la VM |
+|---|---|
+| Python | 3.15.3, `python` et lanceur `py` dans le PATH système, pour tous les utilisateurs |
+| Java 25 (par défaut) | `java`/`javac` 25.0.5.1 (Microsoft Build of OpenJDK), `JAVA_HOME` → jdk-25 |
+| Java 21 | 21.0.13.1 installé à côté, `JAVA21_HOME` (et `JAVA25_HOME`) pour basculer |
+| Gradle | 9.9.4, `GRADLE_HOME` + PATH système |
+| Steam | installé, en français au 1ᵉʳ lancement, dans le menu Démarrer, **pas sur le bureau** |
+| Spotify | installé pour l'utilisateur (Spotify refuse les droits admin), **sans lancement au démarrage**, sans icône sur le bureau |
+| Spicetify | 2.46.7 compilé depuis les sources officielles (binaire reproductible), appliqué à Spotify 1.3.13 ; **Marketplace** active |
+| Claude Code | 2.1.332, commande `claude` dans le PATH (`%USERPROFILE%\.local\bin`) |
+| Nettoyage | installeurs supprimés après usage |
+
+- Spotify, Spicetify et Claude Code s'installent dans la **1ʳᵉ session** du 1ᵉʳ compte, par une tâche
+  planifiée sans droits admin (`\Win10Lite\Applis utilisateur`), relancée à chaque ouverture de session
+  jusqu'à réussite (au plus 7 jours).
+- **Claude Code et Internet** : `claude install` (installation officielle, avec mises à jour
+  automatiques) a besoin d'Internet. Sans réseau, le programme est copié tel quel au même endroit et
+  marche ; l'installation officielle est retentée à chaque ouverture de session jusqu'à ce qu'elle
+  réussisse (8 jours au plus). Vu dans la VM : échec attendu (`downloads.claude.ai` injoignable), copie
+  de secours en place, nouvel essai à la session suivante.
+
+## Corrigé pendant ces tests
+
+- **Code de retour de `claude install` vide** (test `53663b13`) : le journal disait « -> code » sans
+  valeur. Sous Windows PowerShell 5.1, `Start-Process` avec redirection rend un processus sans handle et
+  `ExitCode` est vide une fois le processus fini. Effet : même réussie, l'installation officielle aurait
+  été relancée à chaque session pendant 8 jours. Corrigé (le handle est lu dès le lancement), vérifié
+  dans la VM (« -> code 1 » hors ligne) ; l'autotest contrôle désormais que chaque code est relevé.
+- **Icône Spotify sur le bureau** (test BIOS) : déposée par l'installeur de Spotify, désormais retirée ;
+  l'autotest vérifie qu'il n'y a ni Edge, ni Spotify, ni Steam sur le bureau.
+- **Contrôle JDK 21** de l'autotest (voir plus haut).
+- **Journal de Spicetify** : 300 Ko d'animation de progression, réduit aux lignes utiles.
+- **Banc de test** : disque de l'hôte saturé pendant le test BIOS (deux points de reprise de 4 Go de
+  mémoire chacun) : la VM s'est mise en pause sans dommage, reprise après nettoyage ; un seul point de
+  reprise est gardé désormais. En UEFI, les points de reprise échouaient (variables UEFI en format brut) :
+  corrigé (`test/vm.sh`, variables en qcow2), le test UEFI a été relancé de zéro pour en profiter.
+- **Construction** : l'image Windows 11 (4,4 Go, pour le style et les icônes) se téléchargeait en ~3 h ;
+  `build.sh` utilise `aria2c` en 16 connexions s'il est présent (≈ 20 s).
+
+## Mesures (VM, 4 Go de RAM)
+
+| | Phase 1 | Phase 2 |
+|---|---|---|
+| Disque C: utilisé | 15,8 Go | 15,8 Go |
+| RAM utilisée au repos | 1,73 Go | 1,61 Go |
+| Processus / services actifs | 108 / 76 | 106 / 73 |
+
+Les outils ajoutent ≈ 2,8 Go sur C: (13,0 → 15,8 Go). Aucun outil ne se lance au démarrage (Spotify,
+Steam et Claude Code ne tournent que si on les ouvre). La RAM relevée varie d'un test à l'autre selon ce
+qui tourne en fond au moment de la mesure (Defender, optimisation .NET, nouvel essai de Claude Code) :
+phase 2 à 1,61 Go au test UEFI, 1,31 Go au test BIOS, contre 1,24 à 1,34 Go pour la version précédente. En
+phase 1, les scripts d'installation sont encore en mémoire.
+
+## Ce que la VM ne peut pas prouver (outils)
+
+- L'installation officielle de Claude Code **avec** Internet, et la connexion à un compte Claude.
+- La connexion à Spotify et à Steam, et la mise à jour que Steam télécharge à son 1ᵉʳ lancement.
+- Spicetify après une mise à jour de Spotify : Spotify écrase les modifications ; relancer
+  `spicetify backup apply` (expliqué dans `LISEZMOI-ISO.txt`).
+
+---
+
+# Version précédente (10/12/2026) — LiteStart, look Windows 11, BIOS réparé
+
 - **ISO livrée** : `Win10Lite_22H2_FR_x64.iso`, 5 865 392 128 octets,
   SHA-256 `1f31468f4cb653a0518b76ef859f4fda000204a3ad146185afba3e7adacccb74` (commit `8e92bf7`,
   secteur d'amorçage BIOS réparé, voir plus bas). C'est l'ISO `0c6ca844…82cf` testée en UEFI le
