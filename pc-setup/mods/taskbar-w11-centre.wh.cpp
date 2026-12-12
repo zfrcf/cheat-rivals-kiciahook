@@ -14,8 +14,9 @@
 # Barre des tâches façon Windows 11 (Windows 10)
 
 Centre le groupe d'icônes (épinglées + ouvertes) de la barre des tâches,
-sur l'écran principal et les écrans secondaires. Le bouton Démarrer peut
-suivre le groupe (option), comme sous Windows 11.
+sur l'écran principal et les écrans secondaires. Le bouton Démarrer d'origine
+est masqué (LiteStart le remplace) ou suit le groupe, comme sous Windows 11.
+Remplace TaskbarX.
 
 Fonctionne en mémoire uniquement, dans explorer.exe : désactiver le mod
 remet la barre des tâches d'origine.
@@ -24,6 +25,9 @@ remet la barre des tâches d'origine.
 
 // ==WindhawkModSettings==
 /*
+- masquerStart: true
+  $name: Masquer le bouton Démarrer d'origine
+  $description: À garder si LiteStart (épingle « Démarrer ») remplace le menu Démarrer
 - startAvecIcones: true
   $name: Bouton Démarrer collé aux icônes
   $description: Place le bouton Démarrer juste à gauche du groupe centré, comme Windows 11
@@ -43,8 +47,10 @@ static std::atomic<bool> g_stop{false};
 static HANDLE g_thread = nullptr;
 static std::atomic<bool> g_startAvecIcones{true};
 static std::atomic<int> g_intervalle{400};
+static std::atomic<bool> g_masquerStart{true};
 
 static void LireReglages() {
+    g_masquerStart = Wh_GetIntSetting(L"masquerStart") != 0;
     g_startAvecIcones = Wh_GetIntSetting(L"startAvecIcones") != 0;
     int v = Wh_GetIntSetting(L"intervalle");
     if (v < 200) v = 200;
@@ -123,10 +129,16 @@ static void Centrer(IUIAutomation* uia, const Barre& b) {
     int largeur = LargeurBoutons(uia, b.liste, false);
     if (largeur <= 0) return;
 
+    if (b.start && g_masquerStart) {
+        if (IsWindowVisible(b.start)) ShowWindow(b.start, SW_HIDE);
+    } else if (b.start && !IsWindowVisible(b.start)) {
+        ShowWindow(b.start, SW_SHOW);
+    }
+    HWND start = g_masquerStart ? nullptr : b.start;
     int startL = 0;
     RECT rs{};
-    if (b.start && GetWindowRect(b.start, &rs)) startL = rs.right - rs.left;
-    bool startSuit = g_startAvecIcones && b.start;
+    if (start && GetWindowRect(start, &rs)) startL = rs.right - rs.left;
+    bool startSuit = g_startAvecIcones && start;
     int groupe = largeur + (startSuit ? startL : 0);
 
     // Position voulue (coordonnées écran) du début du groupe, centrée sur la barre.
@@ -148,7 +160,7 @@ static void Centrer(IUIAutomation* uia, const Barre& b) {
                      SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
     }
 
-    if (b.start) {
+    if (start) {
         POINT ps{rs.left, rs.top};
         ScreenToClient(b.tray, &ps);
         int voulu = startSuit ? (xListeEcran - startL - rt.left) : 0;
@@ -172,6 +184,7 @@ static void Remettre() {
                          SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
         }
         if (b.start) {
+            ShowWindow(b.start, SW_SHOW);
             RECT rs;
             if (GetWindowRect(b.start, &rs)) {
                 POINT p{rs.left, rs.top};

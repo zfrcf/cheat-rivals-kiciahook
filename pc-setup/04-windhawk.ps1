@@ -63,9 +63,22 @@ New-ItemProperty $k -Name LoggingEnabled -Value 0 -PropertyType DWord -Force | O
 New-ItemProperty $k -Name Include -Value 'explorer.exe' -PropertyType String -Force | Out-Null
 New-ItemProperty $k -Name Architecture -Value 'x86-64' -PropertyType String -Force | Out-Null
 New-ItemProperty $k -Name Version -Value $ver -PropertyType String -Force | Out-Null
+New-ItemProperty "$k\Settings" -Name masquerStart -Value 1 -PropertyType DWord -Force | Out-Null
 New-ItemProperty "$k\Settings" -Name startAvecIcones -Value 1 -PropertyType DWord -Force | Out-Null
 New-ItemProperty "$k\Settings" -Name intervalle -Value 400 -PropertyType DWord -Force | Out-Null
 New-ItemProperty $k -Name SettingsChangeTime -Value ([int][DateTimeOffset]::UtcNow.ToUnixTimeSeconds()) -PropertyType DWord -Force | Out-Null
+
+# --- 3b. TaskbarX (Win10 Lite) mis hors service : le mod le remplace. Réversible : renommer TaskbarX.exe.off en TaskbarX.exe ---
+$tbx = "$env:ProgramFiles\TaskbarX\TaskbarX.exe"
+if (Test-Path $tbx) {
+    Start-Process $tbx -ArgumentList '-stop' -WorkingDirectory (Split-Path $tbx) -ErrorAction SilentlyContinue
+    Start-Sleep -Seconds 4
+    Stop-Process -Name TaskbarX -Force -ErrorAction SilentlyContinue
+    Start-Sleep -Seconds 1
+    Rename-Item $tbx 'TaskbarX.exe.off' -Force
+    Disable-ScheduledTask -TaskPath '\Win10Lite\' -TaskName 'TaskbarX' -ErrorAction SilentlyContinue | Out-Null
+    Write-Output 'TaskbarX mis hors service (TaskbarX.exe.off)'
+}
 
 # --- 4. Redémarrage de Windhawk pour charger le mod dans explorer.exe ---
 Restart-Service Windhawk -Force -ErrorAction SilentlyContinue
