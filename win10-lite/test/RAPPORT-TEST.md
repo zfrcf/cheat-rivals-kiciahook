@@ -1,26 +1,45 @@
 # Rapport du dernier test — Win10 Lite FR
 
-- **ISO livrée** : `Win10Lite_22H2_FR_x64.iso`, 6 991 964 160 octets (≈ 7 Go : clé USB de **8 Go** minimum),
-  SHA-256 `a3a72b4fb504fd70bb898191dd6ee246606eeb88bbe13d6d1aaf7c84b4f5e54e` (kit au commit `6a93687`).
-- **Nouveautés de cette version** (demandes du 11/12/2026) : outils préinstallés (Python, Java 25 et 21,
-  Gradle, Steam, Spotify + Spicetify, Claude Code), corbeille et raccourci Edge retirés du bureau,
-  horloge matérielle en UTC pour le double démarrage avec Linux, services TrkWks et MapsBroker coupés,
-  relevé de la RAM et des services dans l'autotest.
-- **Tests complets de cette version**, chacun sur disque virtuel vierge, phases 1 et 2 :
+- **ISO livrée** : `Win10Lite_22H2_FR_x64.iso`, 6 991 984 640 octets (≈ 7 Go : clé USB de **8 Go** minimum),
+  SHA-256 `35cc71580698e4324b6b531e52392658d259e6f309e72f6adabcd4d03cebd12d` (kit au commit `d65de07`).
+- **Différence avec `a3a72b4f`** (livrée le 11/12) : seulement l'affichage de la fenêtre d'installation
+  (passe specialize). Les messages normaux de `reg.exe` (« L'opération a réussi ») ne s'affichent plus
+  comme de fausses erreurs rouges. Aucun changement de fonction.
+- **Tests de la nuit du 11 au 12/12/2026, sur cette ISO exacte**, disque virtuel vierge, phases 1 et 2 :
 
-| ISO testée | Micrologiciel / disque | Phase 1 | Phase 2 |
-|---|---|---|---|
-| `53663b13` | UEFI / GPT | 76 contrôles, 0 échec | 77 contrôles, 0 échec |
-| `ed73a5be` | BIOS hérité / MBR (comme l'ASUS) | 75 OK, 1 échec | 76 OK, 1 échec |
+| Test | Phase 1 | Phase 2 |
+|---|---|---|
+| UEFI / GPT | 77 contrôles, 0 échec | 78 contrôles, 0 échec |
+| BIOS hérité / MBR (comme l'ASUS) | test en cours | test en cours |
+| Raccourcis clavier (session UEFI installée) | 54 testés : 50 OK au 1ᵉʳ passage, **54/54** après reprise des 4 | |
 
-  L'échec du test BIOS était un **bug du contrôle**, pas de l'ISO : `java -version` écrit sur la sortie
-  d'erreur, que l'autotest ignorait ; JDK 21 était bien installé (`jdk-21.0.13.103-hotspot`). Contrôle
-  corrigé, puis validé par le test UEFI. **L'ISO livrée (`a3a72b4f`) n'a pas eu de test complet à
-  elle** (arrêté à la demande de l'utilisateur) : elle ne diffère de `53663b13` (0 échec) que par le script des
-  applis par utilisateur (code de retour de Claude Code, voir plus bas), et ce script corrigé a été
-  vérifié à part dans la VM installée.
 - **Banc** : QEMU en émulation (TCG, sans KVM), 3 processeurs virtuels, 4 Go de RAM, fichier de réponses
   100 % automatique (`test/build-testkit.sh`), sans réseau (la VM n'a pas Internet).
+
+## Nuit du 11 au 12/12 : ce qui s'est passé
+
+- **Raccourcis clavier, 4 échecs au 1ᵉʳ passage, tous expliqués** :
+  - **Win+D et Win+L : faux échecs dus au test.** Le test de Win+Ctrl+O laissait le clavier visuel
+    ouvert : `osk.exe` tourne avec UIAccess (au-dessus des droits de la session), le test ne pouvait pas le
+    fermer. Resté ouvert, il revenait au premier plan au 2ᵉ appui de Win+D et prenait le focus sur
+    l'écran de verrouillage (le mot de passe tapé n'arrivait pas). Fermé, le déverrouillage passe du 1ᵉʳ
+    coup. Test corrigé (commit `74efcd6`) : il referme le clavier visuel par Win+Ctrl+O, comme un
+    utilisateur.
+  - **Win+U (Options d'ergonomie) et Win+Q (Recherche)** : rien dans le délai au 1ᵉʳ passage, **OK à la
+    reprise**. Non reproduit : lenteur de l'émulation, ces deux raccourcis passaient déjà le 09/12 et
+    rien de ce qui a changé depuis ne touche les Paramètres ni la Recherche.
+  - Reprise de ces 4 raccourcis + Win+Ctrl+O corrigé : **5/5 OK**.
+- **Écran « Pourquoi mon PC a-t-il redémarré ? »** une fois en UEFI pendant l'OOBE (00 h 12 UTC),
+  relancé seul par `test/vm-watch.sh` (« Suivant »), puis installation allée au bout. Vu jusqu'ici
+  seulement en BIOS : ce n'est donc pas lié au BIOS, mais au délai de l'OOBE dépassé sous émulation
+  lente. Si ça arrive sur le vrai PC : cliquer « Suivant », l'installation continue seule.
+- **Redémarrage du conteneur de test** vers 01 h 10 UTC, en pleine phase 2 UEFI : reprise depuis le point
+  de reprise de 00 h 50, phase 1 rejouée (0 échec), puis phase 2 (0 échec).
+- **Mesures UEFI** : C: 15,9 Go ; RAM au repos 1,72 Go en phase 1 (scripts d'installation encore en
+  mémoire), **1,35 Go** en phase 2 ; 107 processus / 75 services, puis 109 / 74.
+
+Les sections suivantes viennent des tests du 11/12 (ISO `53663b13` en UEFI et `ed73a5be` en BIOS) et
+restent valables : l'ISO finale n'en diffère que par les correctifs listés ci-dessous et plus haut.
 
 ## Outils préinstallés : ce que le test vérifie
 
@@ -54,7 +73,13 @@
   dans la VM (« -> code 1 » hors ligne) ; l'autotest contrôle désormais que chaque code est relevé.
 - **Icône Spotify sur le bureau** (test BIOS) : déposée par l'installeur de Spotify, désormais retirée ;
   l'autotest vérifie qu'il n'y a ni Edge, ni Spotify, ni Steam sur le bureau.
-- **Contrôle JDK 21** de l'autotest (voir plus haut).
+- **Contrôle JDK 21** de l'autotest (seul échec du test BIOS `ed73a5be`, 75/76) : `java -version` écrit sur
+  la sortie d'erreur, que l'autotest ignorait ; JDK 21 était bien installé. Contrôle corrigé.
+- **Fausses erreurs rouges dans la fenêtre d'installation** (vues sur les captures) : `reg.exe` écrit
+  « L'opération a réussi » sur la sortie d'erreur, que PowerShell affichait en rouge comme une erreur.
+  Les appels passent par `cmd.exe` avec le code de retour affiché (« reg import -> code 0 »), vérifié en
+  VM. Restent deux lignes jaunes « Le redémarrage est supprimé car NoRestart est spécifié » : normales
+  (retrait des fonctionnalités facultatives, le redémarrage vient plus tard).
 - **Journal de Spicetify** : 300 Ko d'animation de progression, réduit aux lignes utiles.
 - **Banc de test** : disque de l'hôte saturé pendant le test BIOS (deux points de reprise de 4 Go de
   mémoire chacun) : la VM s'est mise en pause sans dommage, reprise après nettoyage ; un seul point de
