@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>TorrentLibre</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{
+  --bg:#0f1115;--panel:#161a21;--panel2:#1c212a;--line:#262c37;--text:#e7eaf0;--muted:#8b93a3;
+  --accent:#3b82f6;--accent2:#22c55e;--warn:#f59e0b;--danger:#ef4444;--r:10px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:14px/1.4 "Segoe UI Variable","Segoe UI",system-ui,sans-serif;overflow:hidden}
+button,input{font:inherit;color:inherit}
+.app{display:grid;grid-template-columns:200px 1fr;grid-template-rows:auto 1fr auto;height:100vh}
+header{grid-column:1/3;display:flex;gap:10px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line);background:var(--panel)}
+.logo{display:flex;align-items:center;gap:8px;font-weight:700;font-size:16px;min-width:176px}
+.logo svg{width:26px;height:26px}
+.add{flex:1;display:flex;gap:8px}
+.add input{flex:1;background:var(--panel2);border:1px solid var(--line);border-radius:var(--r);padding:9px 12px;outline:none}
+.add input:focus{border-color:var(--accent)}
+.btn{background:var(--panel2);border:1px solid var(--line);border-radius:var(--r);padding:8px 14px;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+.btn:hover{border-color:#3a4252;background:#222834}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover{filter:brightness(1.1)}
+.btn.danger{background:var(--danger);border-color:var(--danger);color:#fff}
+.btn.icon{padding:7px 9px}
+nav{background:var(--panel);border-right:1px solid var(--line);padding:12px 8px;display:flex;flex-direction:column;gap:2px}
+nav a{display:flex;justify-content:space-between;padding:8px 12px;border-radius:8px;color:var(--muted);cursor:pointer;text-decoration:none}
+nav a:hover{background:var(--panel2);color:var(--text)}
+nav a.on{background:#1f2a3d;color:#fff}
+nav a span.n{font-size:12px;background:var(--panel2);border-radius:20px;padding:0 8px;line-height:20px}
+nav .sp{flex:1}
+main{overflow:auto;padding:12px 16px;position:relative}
+.empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--muted);gap:10px;text-align:center;padding:20px}
+.empty svg{width:72px;height:72px;opacity:.5}
+.row{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;margin-bottom:8px;cursor:pointer}
+.row:hover{border-color:#333b49}
+.row.sel{border-color:var(--accent)}
+.top{display:flex;align-items:center;gap:10px}
+.name{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acts{display:flex;gap:4px}
+.acts .btn{padding:5px 8px;font-size:13px}
+.bar{height:6px;background:var(--panel2);border-radius:6px;overflow:hidden;margin:9px 0 7px}
+.bar i{display:block;height:100%;background:var(--accent);border-radius:6px;transition:width .4s}
+.bar i.done{background:var(--accent2)}.bar i.paused{background:#4b5563}
+.meta{display:flex;flex-wrap:wrap;gap:4px 16px;color:var(--muted);font-size:12.5px}
+.meta b{color:var(--text);font-weight:600}
+.files{margin-top:10px;border-top:1px solid var(--line);padding-top:8px;max-height:260px;overflow:auto}
+.file{display:flex;align-items:center;gap:8px;padding:4px 0;font-size:13px}
+.file .p{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.file .s{color:var(--muted);width:150px;text-align:right}
+footer{grid-column:1/3;display:flex;gap:18px;padding:6px 16px;border-top:1px solid var(--line);background:var(--panel);color:var(--muted);font-size:12.5px}
+footer .sp{flex:1}
+.down{color:#60a5fa}.up{color:#4ade80}
+.modal{position:fixed;inset:0;background:#0009;display:none;align-items:center;justify-content:center;z-index:10}
+.modal.on{display:flex}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;width:min(540px,92vw)}
+.card h2{margin:0 0 14px;font-size:18px}
+.field{margin-bottom:14px}
+.field label{display:block;color:var(--muted);font-size:12.5px;margin-bottom:5px}
+.field input[type=text],.field input[type=number]{width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.inl{display:flex;gap:8px}
+.chk{display:flex;align-items:center;gap:8px;cursor:pointer}
+.foot{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+.toast{position:fixed;bottom:44px;left:50%;transform:translateX(-50%);background:#222834;border:1px solid var(--line);padding:10px 16px;border-radius:10px;display:none;z-index:20;max-width:80vw}
+.toast.err{border-color:var(--danger)}
+.drop{position:fixed;inset:0;background:#3b82f633;border:3px dashed var(--accent);display:none;align-items:center;justify-content:center;font-size:22px;font-weight:600;z-index:30;pointer-events:none}
+.drop.on{display:flex}
+.hint{color:var(--muted);font-size:12.5px}
+input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="logo">
+      <svg viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#60a5fa"/><stop offset="1" stop-color="#2563eb"/></linearGradient></defs><rect width="64" height="64" rx="14" fill="url(#g)"/><path d="M32 14v26m0 0-10-10m10 10 10-10M18 48h28" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      TorrentLibre
+    </div>
+    <form class="add" id="addForm">
+      <input id="magnet" placeholder="Collez un lien magnet ici puis Entrée…" autocomplete="off" spellcheck="false">
+      <button class="btn primary" type="submit">Ajouter</button>
+      <button class="btn" type="button" id="pickBtn" title="Ajouter un fichier .torrent">📄 Fichier .torrent</button>
+    </form>
+    <button class="btn icon" id="setBtn" title="Réglages">⚙️</button>
+  </header>
+  <nav>
+    <a data-f="all" class="on">Tous <span class="n" id="n-all">0</span></a>
+    <a data-f="dl">En cours <span class="n" id="n-dl">0</span></a>
+    <a data-f="done">Terminés <span class="n" id="n-done">0</span></a>
+    <a data-f="paused">En pause <span class="n" id="n-paused">0</span></a>
+    <div class="sp"></div>
+    <a id="openDir">📁 Dossier des téléchargements</a>
+  </nav>
+  <main id="list"></main>
+  <footer>
+    <span class="down">↓ <b id="tDown">0 o/s</b></span>
+    <span class="up">↑ <b id="tUp">0 o/s</b></span>
+    <span class="sp"></span>
+    <span id="tPort"></span>
+    <span id="tVer"></span>
+  </footer>
+</div>
+
+<div class="modal" id="setModal"><div class="card">
+  <h2>Réglages</h2>
+  <div class="field"><label>Dossier des téléchargements (pour les nouveaux torrents)</label>
+    <div class="inl"><input type="text" id="sDir"><button class="btn" id="sBrowse" type="button">Parcourir…</button></div></div>
+  <div class="inl">
+    <div class="field" style="flex:1"><label>Vitesse max. de réception (Ko/s, 0 = illimitée)</label><input type="number" min="0" id="sDown"></div>
+    <div class="field" style="flex:1"><label>Vitesse max. d'envoi (Ko/s, 0 = illimitée)</label><input type="number" min="0" id="sUp"></div>
+  </div>
+  <div class="field"><label>Port d'écoute (pris en compte au prochain démarrage)</label><input type="number" min="1" max="65535" id="sPort"></div>
+  <div class="field"><label class="chk"><input type="checkbox" id="sSeed"> Continuer à partager une fois le téléchargement terminé</label></div>
+  <div class="field"><label>Liens magnet et fichiers .torrent</label>
+    <div class="inl" style="align-items:center"><span class="hint" id="sAssoc" style="flex:1"></span><button class="btn" id="sAssocBtn" type="button">Ouvrir avec TorrentLibre</button></div></div>
+  <div class="foot"><button class="btn" data-close>Annuler</button><button class="btn primary" id="sSave">Enregistrer</button></div>
+</div></div>
+
+<div class="modal" id="delModal"><div class="card">
+  <h2>Retirer ce torrent ?</h2>
+  <p id="delName" class="hint" style="word-break:break-all"></p>
+  <label class="chk"><input type="checkbox" id="delData"> Supprimer aussi les fichiers téléchargés</label>
+  <div class="foot"><button class="btn" data-close>Annuler</button><button class="btn danger" id="delOk">Retirer</button></div>
+</div></div>
+
+<div class="toast" id="toast"></div>
+<div class="drop" id="drop">Déposez vos fichiers .torrent</div>
+
+<script>
+const JETON="__JETON__";
+let filter="all",selected=null,data={torrents:[]},delId=null;
+const $=s=>document.querySelector(s);
+async function api(path,opts={}){
+  opts.headers=Object.assign({"X-Jeton":JETON},opts.headers||{});
+  const r=await fetch("/api/"+path,opts);
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(j.error||("Erreur "+r.status));
+  return j;
+}
+function toast(msg,err){const t=$("#toast");t.textContent=msg;t.className="toast"+(err?" err":"");t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",3500)}
+function size(b){if(!b)return"0 o";const u=["o","Ko","Mo","Go","To"];let i=Math.min(4,Math.floor(Math.log(b)/Math.log(1024)));return(b/Math.pow(1024,i)).toFixed(i?1:0).replace(".",",")+" "+u[i]}
+function speed(b){return size(b)+"/s"}
+function eta(s){if(s<0)return"∞";if(s<60)return s+" s";if(s<3600)return Math.floor(s/60)+" min";if(s<86400)return Math.floor(s/3600)+" h "+Math.floor(s%3600/60)+" min";return Math.floor(s/86400)+" j"}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+function kind(t){if(t.status==="En pause")return"paused";if(t.progress>=1)return"done";return"dl"}
+
+async function refresh(){
+  try{data=await api("list"+(selected?"?files="+selected:""))}catch(e){return}
+  const c={all:0,dl:0,done:0,paused:0};
+  data.torrents.forEach(t=>{c.all++;c[kind(t)]++});
+  for(const k in c)$("#n-"+k).textContent=c[k];
+  $("#tDown").textContent=speed(data.down);$("#tUp").textContent=speed(data.up);
+  $("#tPort").textContent=data.port?"Port "+data.port:"";$("#tVer").textContent="v"+data.version;
+  render();
+}
+function render(){
+  const L=$("#list");
+  const list=data.torrents.filter(t=>filter==="all"||kind(t)===filter);
+  if(!list.length){
+    L.innerHTML=`<div class="empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v3h16v-3"/></svg>
+    <div style="font-size:16px;color:var(--text)">${data.torrents.length?"Rien dans cette catégorie":"Aucun torrent pour l'instant"}</div>
+    <div>Collez un lien magnet en haut, cliquez sur « Fichier .torrent »,<br>ou glissez-déposez un fichier .torrent dans la fenêtre.</div></div>`;
+    return;
+  }
+  L.innerHTML=list.map(t=>{
+    const k=kind(t),pct=(t.progress*100).toFixed(1).replace(".",",");
+    const paused=t.status==="En pause";
+    let files="";
+    if(selected===t.id&&t.files&&t.files.length>1){
+      files=`<div class="files">${t.files.map(f=>`<div class="file"><input type="checkbox" data-file="${f.index}" ${f.wanted?"checked":""} title="Télécharger ce fichier"><span class="p" title="${esc(f.path)}">${esc(f.path)}</span><span class="s">${(f.progress*100).toFixed(0)} % · ${size(f.size)}</span></div>`).join("")}</div>`;
+    }
+    return `<div class="row ${selected===t.id?"sel":""}" data-id="${t.id}">
+      <div class="top"><div class="name" title="${esc(t.name)}">${esc(t.name||"(nom inconnu)")}</div>
+        <div class="acts">
+          <button class="btn" data-act="${paused?"resume":"pause"}" title="${paused?"Reprendre":"Mettre en pause"}">${paused?"▶":"⏸"}</button>
+          <button class="btn" data-act="open" title="Afficher dans l'Explorateur">📂</button>
+          <button class="btn" data-act="copy" title="Copier le lien magnet">🔗</button>
+          <button class="btn" data-act="del" title="Retirer">🗑</button>
+        </div></div>
+      <div class="bar"><i class="${k==="done"?"done":paused?"paused":""}" style="width:${pct.replace(",",".")}%"></i></div>
+      <div class="meta"><span><b>${pct} %</b> · ${size(t.done)} / ${t.size?size(t.size):"?"}</span>
+        <span>${esc(t.status)}</span>
+        ${k==="dl"&&!paused&&t.size?`<span class="down">↓ ${speed(t.downRate)}</span><span>Reste ${eta(t.eta)}</span>`:""}
+        <span class="up">↑ ${speed(t.upRate)}</span>
+        <span>Sources ${t.seeders} · Pairs ${t.peers}${t.knownPeers?" / "+t.knownPeers+" connus":""}</span>
+        <span>Envoyé ${size(t.uploaded)}</span></div>
+      ${files}</div>`;
+  }).join("");
+}
+
+$("#list").addEventListener("click",async e=>{
+  const row=e.target.closest(".row");if(!row)return;
+  const id=row.dataset.id,t=data.torrents.find(x=>x.id===id);
+  const fb=e.target.closest("[data-file]");
+  if(fb){e.stopPropagation();try{await api(`file?id=${id}&index=${fb.dataset.file}&wanted=${fb.checked?1:0}`,{method:"POST"})}catch(err){toast(err.message,1)}refresh();return}
+  const b=e.target.closest("[data-act]");
+  if(!b){selected=selected===id?null:id;refresh();return}
+  const a=b.dataset.act;
+  try{
+    if(a==="pause"||a==="resume"){await api(a+"?id="+id,{method:"POST"});}
+    else if(a==="open"){await api("open?select=1&id="+id,{method:"POST"});}
+    else if(a==="copy"){if(t&&t.magnet){await navigator.clipboard.writeText(t.magnet);toast("Lien magnet copié")}else toast("Lien pas encore disponible",1)}
+    else if(a==="del"){delId=id;$("#delName").textContent=t?t.name:"";$("#delData").checked=false;$("#delModal").classList.add("on")}
+  }catch(err){toast(err.message,1)}
+  refresh();
+});
+$("#delOk").onclick=async()=>{
+  try{await api(`remove?id=${delId}&data=${$("#delData").checked?1:0}`,{method:"POST"});toast("Torrent retiré")}catch(e){toast(e.message,1)}
+  if(selected===delId)selected=null;
+  $("#delModal").classList.remove("on");refresh();
+};
+document.querySelectorAll("nav a[data-f]").forEach(a=>a.onclick=()=>{
+  document.querySelectorAll("nav a[data-f]").forEach(x=>x.classList.remove("on"));a.classList.add("on");filter=a.dataset.f;render()});
+$("#openDir").onclick=()=>api("opendir",{method:"POST"});
+
+async function addMagnet(v){
+  v=v.trim();if(!v)return;
+  try{const r=await api("magnet",{method:"POST",body:v});toast(r.warning||"Torrent ajouté",!!r.warning);$("#magnet").value=""}catch(e){toast(e.message,1)}
+  refresh();
+}
+$("#addForm").onsubmit=e=>{e.preventDefault();addMagnet($("#magnet").value)};
+$("#pickBtn").onclick=async()=>{
+  try{const r=await api("picktorrent",{method:"POST"});
+    if(r.added)toast(r.added>1?r.added+" torrents ajoutés":"Torrent ajouté");
+    if(r.errors&&r.errors.length)toast(r.errors[0],1);
+  }catch(e){toast(e.message,1)}refresh();
+};
+// Collage direct d'un magnet n'importe où
+document.addEventListener("paste",e=>{
+  if(e.target.tagName==="INPUT")return;
+  const t=(e.clipboardData||window.clipboardData).getData("text");
+  if(/^magnet:/i.test(t.trim()))addMagnet(t);
+});
+// Glisser-déposer
+let dragN=0;
+document.addEventListener("dragenter",e=>{e.preventDefault();dragN++;$("#drop").classList.add("on")});
+document.addEventListener("dragleave",e=>{dragN--;if(dragN<=0){dragN=0;$("#drop").classList.remove("on")}});
+document.addEventListener("dragover",e=>e.preventDefault());
+document.addEventListener("drop",async e=>{
+  e.preventDefault();dragN=0;$("#drop").classList.remove("on");
+  const txt=e.dataTransfer.getData("text");
+  if(txt&&/^magnet:/i.test(txt.trim())){addMagnet(txt);return}
+  let n=0;
+  for(const f of e.dataTransfer.files){
+    try{await api("torrentfile",{method:"POST",body:await f.arrayBuffer()});n++}catch(err){toast(f.name+" : "+err.message,1)}
+  }
+  if(n)toast(n>1?n+" torrents ajoutés":"Torrent ajouté");refresh();
+});
+
+// Réglages
+async function loadSettings(){
+  const r=await api("settings");const s=r.settings;
+  $("#sDir").value=s.downloadDir;$("#sDown").value=s.maxDownKBs;$("#sUp").value=s.maxUpKBs;$("#sPort").value=s.listenPort;$("#sSeed").checked=s.seedAfter;
+  $("#sAssoc").textContent=r.associated?"✔ TorrentLibre ouvre les liens magnet et les fichiers .torrent.":"Les liens magnet ne s'ouvrent pas encore avec TorrentLibre.";
+}
+$("#setBtn").onclick=async()=>{await loadSettings();$("#setModal").classList.add("on")};
+$("#sBrowse").onclick=async()=>{const r=await api("pickfolder",{method:"POST"});if(r.path)$("#sDir").value=r.path};
+$("#sAssocBtn").onclick=async()=>{try{await api("associate",{method:"POST"});toast("Associations enregistrées");loadSettings()}catch(e){toast(e.message,1)}};
+$("#sSave").onclick=async()=>{
+  try{await api("settings",{method:"POST",body:JSON.stringify({downloadDir:$("#sDir").value.trim(),maxDownKBs:+$("#sDown").value||0,maxUpKBs:+$("#sUp").value||0,listenPort:+$("#sPort").value||0,seedAfter:$("#sSeed").checked})});
+    toast("Réglages enregistrés");$("#setModal").classList.remove("on")}catch(e){toast(e.message,1)}
+};
+document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>b.closest(".modal").classList.remove("on"));
+document.addEventListener("keydown",e=>{if(e.key==="Escape")document.querySelectorAll(".modal.on").forEach(m=>m.classList.remove("on"))});
+
+refresh();setInterval(refresh,1000);
+</script>
+</body>
+</html>
