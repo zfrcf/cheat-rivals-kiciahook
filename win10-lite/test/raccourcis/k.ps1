@@ -239,7 +239,9 @@ T 'Windows+Pause Systeme' 'Win+Pause' { Key 'meta_l-pause'; $o = WaitFor { (Proc
 T 'Windows+U Options d ergonomie' 'Win+U' { Key 'meta_l-u'; $o = WaitFor { Proc SystemSettings } 40; @($o, "SystemSettings lancé=$o") }
 T 'Ctrl+Maj+Echap Gestionnaire des taches' 'Ctrl+Maj+Échap' { Key 'ctrl-shift-esc'; $o = WaitFor { @(TopBy 'TaskManagerWindow' $null).Count -gt 0 } 40; @($o, "fenêtre du Gestionnaire des tâches=$o") }
 T 'Windows+X menu Lien rapide' 'Win+X' { Key 'meta_l-x'; $o = WaitFor { @(TopBy '#32768' $null).Count -gt 0 -or ((Fg) -ne $A -and (FgProc) -eq 'explorer') } 10; @($o, "menu visible=$o ; premier plan : $(Desc (Fg))") }
-T 'Windows+Ctrl+O clavier visuel' 'Win+Ctrl+O' { Key 'meta_l-ctrl-o'; $o = WaitFor { Proc osk } 25; @($o, "osk lancé=$o") }
+# osk.exe tourne avec UIAccess (intégrité au-dessus de la session) : Stop-Process ne peut pas le fermer, et resté ouvert
+# il prend le focus sur l'écran de verrouillage (Win+L) et revient au premier plan (Win+D). Il se referme par le même raccourci.
+T 'Windows+Ctrl+O clavier visuel' 'Win+Ctrl+O' { Key 'meta_l-ctrl-o'; $o = WaitFor { Proc osk } 25; Start-Sleep 2; Key 'meta_l-ctrl-o'; $f = WaitFor { -not (Proc osk) } 15; @(($o -and $f), "osk lancé=$o, refermé par Win+Ctrl+O=$f") }
 # Les outils d'accessibilité n'écoutent leurs touches qu'une fois initialisés (lent en émulation) : fenêtre
 # visible + 6 s, puis jusqu'à 3 essais de la touche de fermeture
 T 'Windows+Ctrl+Entree Narrateur' 'Win+Ctrl+Entrée' {
