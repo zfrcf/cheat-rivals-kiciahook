@@ -1,7 +1,8 @@
 import json, os, shutil, sys
 from PIL import Image, ImageDraw, ImageFont
 SRC, DST = sys.argv[1], sys.argv[2]
-STAGES = {'stage':'mainStage','spooky':'spookyMansion','philly':'phillyTrain','limo':'limoRide','mall':'mallXmas','tank':'tankmanBattlefield'}
+STAGES = {'stage':'mainStage','spooky':'spookyMansion','philly':'phillyTrain','limo':'limoRide','mall':'mallXmas','tank':'tankmanBattlefield','mallEvil':'mallEvil'}
+ARTISTS = {'sherrif-la-drogue':'ykc'}
 DIFFS = {'easy':'-easy','normal':'','hard':'-hard'}
 if os.path.exists(DST): shutil.rmtree(DST)
 os.makedirs(DST)
@@ -10,7 +11,7 @@ for sid in songs:
     charts = {d: json.load(open(os.path.join(SRC,'data',sid,f'{sid}{s}.json')))['song'] for d,s in DIFFS.items()}
     base = charts['normal']
     meta = {
-      "version":"2.2.4","songName":base['song'],"artist":"Mixtape Funkin'","charter":"Auto",
+      "version":"2.2.4","songName":base['song'],"artist":ARTISTS.get(sid,"Mixtape Funkin'"),"charter":"Auto",
       "offsets":{},"timeFormat":"ms",
       "playData":{"songVariations":[],"difficulties":list(DIFFS),
         "characters":{"player":base['player1'],"girlfriend":base['gfVersion'],"opponent":base['player2']},
@@ -52,7 +53,7 @@ def prop(name,offs,gf=False):
     a=[{"name":"idle","prefix":"idle0","frameRate":24}]
     if name=='bf': a.append({"name":"confirm","prefix":"confirm0","frameRate":24})
     return {"assetPath":f"storymenu/props/{name}","scale":0.9 if name=='mom' else 1.0,"offsets":offs,"animations":a}
-LEVELS=[("mixtape-vol1","MIXTAPE VOL. 1 - RAP FR","dad",[100,60],["freestyle-uhq-skarla","tes-juste-un-random","nomei-riba"],"#AA00FF"),
+LEVELS=[("mixtape-vol1","MIXTAPE VOL. 1 - RAP FR","dad",[100,60],["freestyle-uhq-skarla","tes-juste-un-random","nomei-riba","sherrif-la-drogue"],"#AA00FF"),
         ("mixtape-vol2","MIXTAPE VOL. 2","mom",[120,50],["mercedes","ahegao","my-ordinary-life"],"#F9CF51"),
         ("mixtape-bonus","MIXTAPE BONUS","dad",[100,60],["bonus"],"#AA00FF")]
 os.makedirs(os.path.join(DST,'data','levels')); os.makedirs(os.path.join(DST,'images','storymenu','titles'))
@@ -66,6 +67,6 @@ for lid,name,opp,offs,sl,bg in LEVELS:
     w=dr.textlength(label,font=font); dr.text(((520-w)/2,8),label,font=font,fill=(255,255,255,255),stroke_width=3,stroke_fill=(0,0,0,255))
     img.save(os.path.join(DST,'images','storymenu','titles',f'{lid}.png'))
 Image.open(os.path.join(SRC,'pack.png')).save(os.path.join(DST,'_polymod_icon.png'))
-json.dump({"title":"Mixtape Funkin'","description":"7 sons : Skarla, Tes Juste Un Random, Nomei Riba, Mercedes, Ahegao, My Ordinary Life + Bonus.",
-  "contributors":[{"name":"Antoine"}],"api_version":"0.8.0","mod_version":"1.1.0","license":"CC-BY-4.0"},
+json.dump({"title":"Mixtape Funkin'","description":"8 sons : Skarla, Tes Juste Un Random, Nomei Riba, Sherrif La Drogue, Mercedes, Ahegao, My Ordinary Life + Bonus.",
+  "contributors":[{"name":"Antoine"}],"api_version":"0.8.0","mod_version":"1.2.0","license":"CC-BY-4.0"},
   open(os.path.join(DST,'_polymod_meta.json'),'w'),indent=2,ensure_ascii=False)
