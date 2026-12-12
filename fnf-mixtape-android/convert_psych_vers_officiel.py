@@ -42,7 +42,8 @@ for sid in songs:
     json.dump(meta,open(os.path.join(DST,'data','songs',sid,f'{sid}-metadata.json'),'w'),indent=2,ensure_ascii=False)
     json.dump(chart,open(os.path.join(DST,'data','songs',sid,f'{sid}-chart.json'),'w'),ensure_ascii=False)
     os.makedirs(os.path.join(DST,'songs',sid))
-    for f in ('Inst.ogg','Voices.ogg'): shutil.copy(os.path.join(SRC,'songs',sid,f),os.path.join(DST,'songs',sid,f))
+    for f in ('Inst.ogg','Voices.ogg'):
+        if os.path.exists(os.path.join(SRC,'songs',sid,f)): shutil.copy(os.path.join(SRC,'songs',sid,f),os.path.join(DST,'songs',sid,f))
     print(sid, {d:len(v) for d,v in chart['notes'].items()}, meta['playData']['stage'])
 def prop(name,offs,gf=False):
     if gf: return {"assetPath":"storymenu/props/gf","scale":1.0,"offsets":[200,80],"animations":[
@@ -52,18 +53,19 @@ def prop(name,offs,gf=False):
     if name=='bf': a.append({"name":"confirm","prefix":"confirm0","frameRate":24})
     return {"assetPath":f"storymenu/props/{name}","scale":0.9 if name=='mom' else 1.0,"offsets":offs,"animations":a}
 LEVELS=[("mixtape-vol1","MIXTAPE VOL. 1 - RAP FR","dad",[100,60],["freestyle-uhq-skarla","tes-juste-un-random","nomei-riba"],"#AA00FF"),
-        ("mixtape-vol2","MIXTAPE VOL. 2","mom",[120,50],["mercedes","ahegao","my-ordinary-life"],"#F9CF51")]
+        ("mixtape-vol2","MIXTAPE VOL. 2","mom",[120,50],["mercedes","ahegao","my-ordinary-life"],"#F9CF51"),
+        ("mixtape-bonus","MIXTAPE BONUS","dad",[100,60],["bonus"],"#AA00FF")]
 os.makedirs(os.path.join(DST,'data','levels')); os.makedirs(os.path.join(DST,'images','storymenu','titles'))
 try: font=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',56)
 except Exception: font=ImageFont.load_default()
 for lid,name,opp,offs,sl,bg in LEVELS:
     json.dump({"version":"1.0.0","name":name,"titleAsset":f"storymenu/titles/{lid}","props":[prop(opp,offs),prop('bf',[150,80]),prop('gf',None,True)],
-               "visible":True,"background":bg,"songs":sl},open(os.path.join(DST,'data','levels',f'{lid}.json'),'w'),indent=2,ensure_ascii=False)
+               "visible":lid!="mixtape-bonus","background":bg,"songs":sl},open(os.path.join(DST,'data','levels',f'{lid}.json'),'w'),indent=2,ensure_ascii=False)
     label=lid.replace('mixtape-vol','MIXTAPE VOL. ')
     img=Image.new('RGBA',(520,80),(0,0,0,0)); dr=ImageDraw.Draw(img)
     w=dr.textlength(label,font=font); dr.text(((520-w)/2,8),label,font=font,fill=(255,255,255,255),stroke_width=3,stroke_fill=(0,0,0,255))
     img.save(os.path.join(DST,'images','storymenu','titles',f'{lid}.png'))
 Image.open(os.path.join(SRC,'pack.png')).save(os.path.join(DST,'_polymod_icon.png'))
-json.dump({"title":"Mixtape Funkin'","description":"6 sons : Skarla, Tes Juste Un Random, Nomei Riba, Mercedes, Ahegao, My Ordinary Life.",
-  "contributors":[{"name":"Antoine"}],"api_version":"0.8.0","mod_version":"1.0.0","license":"CC-BY-4.0"},
+json.dump({"title":"Mixtape Funkin'","description":"7 sons : Skarla, Tes Juste Un Random, Nomei Riba, Mercedes, Ahegao, My Ordinary Life + Bonus.",
+  "contributors":[{"name":"Antoine"}],"api_version":"0.8.0","mod_version":"1.1.0","license":"CC-BY-4.0"},
   open(os.path.join(DST,'_polymod_meta.json'),'w'),indent=2,ensure_ascii=False)
