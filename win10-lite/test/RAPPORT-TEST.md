@@ -10,7 +10,7 @@
 | Test | Phase 1 | Phase 2 |
 |---|---|---|
 | UEFI / GPT | 77 contrôles, 0 échec | 78 contrôles, 0 échec |
-| BIOS hérité / MBR (comme l'ASUS) | test en cours | test en cours |
+| BIOS hérité / MBR (comme l'ASUS) | 77 contrôles, 0 échec | 78 contrôles, 0 échec |
 | Raccourcis clavier (session UEFI installée) | 54 testés : 50 OK au 1ᵉʳ passage, **54/54** après reprise des 4 | |
 
 - **Banc** : QEMU en émulation (TCG, sans KVM), 3 processeurs virtuels, 4 Go de RAM, fichier de réponses
@@ -26,17 +26,24 @@
     coup. Test corrigé (commit `74efcd6`) : il referme le clavier visuel par Win+Ctrl+O, comme un
     utilisateur.
   - **Win+U (Options d'ergonomie) et Win+Q (Recherche)** : rien dans le délai au 1ᵉʳ passage, **OK à la
-    reprise**. Non reproduit : lenteur de l'émulation, ces deux raccourcis passaient déjà le 09/12 et
-    rien de ce qui a changé depuis ne touche les Paramètres ni la Recherche.
+    reprise**. Non reproduit ; cause la plus probable : lenteur de l'émulation (ces deux raccourcis passaient déjà le 09/12 et
+    rien de ce qui a changé depuis ne touche les Paramètres ni la Recherche). À vérifier d'un appui sur le vrai PC.
   - Reprise de ces 4 raccourcis + Win+Ctrl+O corrigé : **5/5 OK**.
 - **Écran « Pourquoi mon PC a-t-il redémarré ? »** une fois en UEFI pendant l'OOBE (00 h 12 UTC),
   relancé seul par `test/vm-watch.sh` (« Suivant »), puis installation allée au bout. Vu jusqu'ici
   seulement en BIOS : ce n'est donc pas lié au BIOS, mais au délai de l'OOBE dépassé sous émulation
   lente. Si ça arrive sur le vrai PC : cliquer « Suivant », l'installation continue seule.
+- **BIOS/MBR, 1ᵉʳ essai** : la VM a redémarré brutalement à 02 h 46 UTC pendant la passe specialize, au
+  moment où Windows pré-enregistre lui-même ses applis intégrées (journal `setupact.log` coupé net), puis
+  « L'ordinateur a redémarré de manière inattendue ». Aucun script du kit n'avait encore tourné (pas de
+  `Specialize.log`), aucun écran bleu consigné. Cause la plus probable : l'émulation (déjà vu une fois
+  en specialize sous TCG), sans preuve formelle. 2ᵉ essai sur disque neuf : allé au bout, **0 échec**, OOBE passée du 1ᵉʳ coup (pas d'écran
+  ZDP cette fois en BIOS), ligne `micrologiciel=Legacy disque=MBR partitions=1:500Mo*actif 2:48650Mo(C:)`.
 - **Redémarrage du conteneur de test** vers 01 h 10 UTC, en pleine phase 2 UEFI : reprise depuis le point
   de reprise de 00 h 50, phase 1 rejouée (0 échec), puis phase 2 (0 échec).
 - **Mesures UEFI** : C: 15,9 Go ; RAM au repos 1,72 Go en phase 1 (scripts d'installation encore en
   mémoire), **1,35 Go** en phase 2 ; 107 processus / 75 services, puis 109 / 74.
+- **Mesures BIOS** : C: 15,9 puis 15,8 Go ; RAM 1,75 Go en phase 1, 1,53 Go en phase 2 ; 107 / 74 puis 109 / 74. Bureau propre dans les deux cas (seule l'icône Windhawk).
 
 Les sections suivantes viennent des tests du 11/12 (ISO `53663b13` en UEFI et `ed73a5be` en BIOS) et
 restent valables : l'ISO finale n'en diffère que par les correctifs listés ci-dessous et plus haut.
