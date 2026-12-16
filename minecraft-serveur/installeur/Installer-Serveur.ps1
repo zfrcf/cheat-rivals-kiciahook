@@ -59,26 +59,28 @@ pause
 Set-Content "$Dossier\Lancer-serveur.bat" $bat -Encoding ASCII
 Log "Lancer-serveur.bat créé"
 
-# 6. Mod côté client (profil Fabric 26.3 du lanceur) : menu F10
+# 6. Mod côté client (ton profil Fabric 1.21.11) : menu F10
+#    Le serveur est en 26.3 ; ViaVersion/ViaBackwards laissent entrer les clients 1.21.11.
+$ModClient = Join-Path $Ici "..\mod-client"
 if ($ModsClient -eq "") {
 	$candidats = @()
 	foreach ($base in @("$env:APPDATA\aurora-launcher", "$env:APPDATA\.minecraft")) {
 		if (Test-Path $base) {
 			$candidats += Get-ChildItem $base -Directory -Recurse -Filter "mods" -ErrorAction SilentlyContinue |
-				Where-Object { $_.FullName -match "26\.3" -and $_.FullName -notmatch "26\.3\d" }
+				Where-Object { $_.FullName -match "1\.21\.11" }
 		}
 	}
-	if ($candidats.Count -eq 1) { $ModsClient = $candidats[0].FullName; Log "Profil 26.3 trouvé : $ModsClient" }
-	elseif ($candidats.Count -gt 1) { Log "Plusieurs profils 26.3 trouvés, copie manuelle à faire depuis le dossier mod-client :"; $candidats | ForEach-Object { Log "  $($_.FullName)" } }
-	else { Log "Profil Fabric 26.3 non trouvé : copie les 2 fichiers du dossier mod-client dans le dossier mods de ton profil 26.3." }
+	if ($candidats.Count -eq 1) { $ModsClient = $candidats[0].FullName; Log "Profil 1.21.11 trouvé : $ModsClient" }
+	elseif ($candidats.Count -gt 1) { Log "Plusieurs profils 1.21.11 trouvés, copie manuelle à faire depuis le dossier mod-client :"; $candidats | ForEach-Object { Log "  $($_.FullName)" } }
+	else { Log "Profil Fabric 1.21.11 non trouvé : copie les fichiers du dossier mod-client dans le dossier mods de ton profil 1.21.11." }
 }
 if ($ModsClient -ne "") {
-	New-Item -ItemType Directory -Force -Path $ModsClient | Out-Null
-	Copy-Item (Join-Path $Ici "troll-menu-1.0.0.jar") $ModsClient -Force
-	$api = Import-Csv (Join-Path $Ici "mods.csv") -Delimiter ";" | Where-Object { $_.nom -eq "fabric-api" }
-	if (-not (Get-ChildItem $ModsClient -Filter "fabric-api-*26.3*.jar" -ErrorAction SilentlyContinue)) {
-		Copy-Item (Join-Path "$Dossier\mods" $api.fichier) $ModsClient -Force
+	Get-ChildItem $ModsClient -Filter "troll-menu*.jar" -ErrorAction SilentlyContinue | Remove-Item -Force
+	Copy-Item (Join-Path $ModClient "troll-menu-client-1.21.11-1.0.0.jar") $ModsClient -Force
+	if (-not (Get-ChildItem $ModsClient -Filter "fabric-api-*1.21.11*.jar" -ErrorAction SilentlyContinue)) {
+		Copy-Item (Join-Path $ModClient "fabric-api-*1.21.11*.jar") $ModsClient -Force
+		Log "Fabric API 1.21.11 ajouté au profil"
 	}
-	Log "Mod client installé dans $ModsClient"
+	Log "Menu F10 installé dans $ModsClient"
 }
 Log "Terminé."

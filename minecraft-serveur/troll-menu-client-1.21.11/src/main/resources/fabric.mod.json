@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "trollmenu",
+  "version": "${version}",
+  "name": "Menu Troll (client 1.21.11)",
+  "description": "Menu F10 pour troller ses potes. Le serveur (26.3) doit avoir le mod Menu Troll ; réservé aux opérateurs.",
+  "authors": ["Antoine"],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": { "client": ["fr.antoine.trollmenu.client.TrollMenuClient"] },
+  "depends": { "fabricloader": ">=0.17.0", "minecraft": "1.21.11", "fabric-api": "*" }
+}

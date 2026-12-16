@@ -8,6 +8,9 @@ repositories {
 
 base { archivesName = 'troll-menu' }
 
+// Catalogue des trolls partagé avec le mod client 1.21.11
+sourceSets.main.java.srcDir 'src/common-shared'
+
 loom {
 	splitEnvironmentSourceSets()
 	mods {

@@ -6,6 +6,10 @@
 - Mods serveur (aucun à installer chez les joueurs) : Lithium, FerriteCore (perfs), Universal Graves (tombe à la mort), Ledger (journal des blocs + retour arrière anti-grief), Chunky, spark, No Chat Reports.
 - **Menu Troll** (mod maison, `troll-menu-mod/`) : **F10** sur PC Java ouvre le menu. Réservé aux opérateurs. Rien sur Switch (pas de mods possibles sur Bedrock).
 
+## Client Java 1.21.11
+Le serveur tourne en 26.3 (obligatoire pour la Switch en Bedrock 26.71) ; **ViaVersion + ViaBackwards** laissent entrer les clients Java 1.21.11.
+Le menu F10 côté client est `troll-menu-client-1.21.11` (dossier `mod-client`, avec Fabric API 1.21.11), à mettre dans le dossier `mods` du profil 1.21.11.
+
 ## « Sans triche »
 - Jeu en réseau local uniquement (pas de redirection de ports), comptes officiels obligatoires (online-mode), mode survie forcé.
 - Personne d'autre que toi n'est opérateur → pas de commandes, pas de menu troll pour les autres.
