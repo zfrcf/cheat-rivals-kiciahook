@@ -64,6 +64,18 @@ Set-Content "$Dossier\Lancer-serveur.bat" $bat -Encoding ASCII
 Log "Lancer-serveur.bat créé"
 
 # 6. Mod côté client (profil Fabric 26.3 du lanceur) : menu F10
+if ($ModsClient -eq "") {
+	$candidats = @()
+	foreach ($base in @("$env:APPDATA\aurora-launcher", "$env:APPDATA\.minecraft")) {
+		if (Test-Path $base) {
+			$candidats += Get-ChildItem $base -Directory -Recurse -Filter "mods" -ErrorAction SilentlyContinue |
+				Where-Object { $_.FullName -match "26\.3" -and $_.FullName -notmatch "26\.3\d" }
+		}
+	}
+	if ($candidats.Count -eq 1) { $ModsClient = $candidats[0].FullName; Log "Profil 26.3 trouvé : $ModsClient" }
+	elseif ($candidats.Count -gt 1) { Log "Plusieurs profils 26.3 trouvés, copie manuelle à faire depuis le dossier mod-client :"; $candidats | ForEach-Object { Log "  $($_.FullName)" } }
+	else { Log "Profil Fabric 26.3 non trouvé : copie les 2 fichiers du dossier mod-client dans le dossier mods de ton profil 26.3." }
+}
 if ($ModsClient -ne "") {
 	New-Item -ItemType Directory -Force -Path $ModsClient | Out-Null
 	Copy-Item (Join-Path $Ici "troll-menu-1.0.0.jar") $ModsClient -Force
