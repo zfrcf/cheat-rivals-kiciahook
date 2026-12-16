@@ -7,21 +7,20 @@
 - **Menu Troll** (mod maison, `troll-menu-mod/`) : **F10** sur PC Java ouvre le menu. Réservé aux opérateurs. Rien sur Switch (pas de mods possibles sur Bedrock).
 
 ## « Sans triche »
-- Liste blanche activée, comptes officiels obligatoires (online-mode), mode survie forcé.
+- Jeu en réseau local uniquement (pas de redirection de ports), comptes officiels obligatoires (online-mode), mode survie forcé.
 - Personne d'autre que toi n'est opérateur → pas de commandes, pas de menu troll pour les autres.
 - Ledger : `/ledger inspect`, `/ledger rollback` pour annuler un grief.
 
 ## Installation (Windows)
 1. `powershell -NoProfile -ExecutionPolicy Bypass -File installeur\Installer-Serveur.ps1 -ModsClient "<dossier mods du profil Fabric 26.3>"`
-2. En administrateur : `installeur\Pare-feu.ps1` (ports TCP 25565, TCP+UDP 19132).
+2. En administrateur : `installeur\Pare-feu.ps1` (TCP 25565, TCP+UDP 19132, UDP 19133).
 3. Lancer `C:\MinecraftServeur\Lancer-serveur.bat`, puis dans la console : `op TonPseudo`.
-4. Ajouter les amis : `whitelist add PseudoJava` / `fwhitelist add GamertagXbox` (Bedrock).
 
-## Se connecter
-- **PC Java** : adresse IP du PC (réseau local) ou IP publique + redirection du port 25565 sur la box.
-- **Bedrock PC/mobile** : « Ajouter un serveur », même IP, port 19132. Au premier essai, accepter « Trust on First Use ».
-- **Switch** : pas de bouton « Ajouter un serveur ». L'extension **MCXboxBroadcast** (installée) affiche le serveur dans l'onglet **Amis** : au 1er lancement, la console du serveur donne un code à valider sur microsoft.com/link avec un compte Microsoft « bot » (secondaire), puis ajouter ce compte en ami depuis la Switch. Plan B : appli BedrockTogether sur téléphone (même Wi-Fi).
-- Pour jouer à distance : rediriger sur la box **TCP 25565** et **TCP + UDP 19132** vers le PC.
+## Se connecter (réseau local)
+- **PC Java** : Multijoueur > Ajouter > adresse IP locale du PC (ex. 192.168.1.x).
+- **Switch / Bedrock** : même Wi-Fi que le PC, puis onglet **Amis** > **Parties LAN**. Être connecté à un compte Microsoft sur la Switch.
+- Geyser est en `transport: both` : RakNet sur UDP 19132 (détection LAN) + NetherNet sur UDP 19133.
+- Si la Switch ne voit rien : lancer `CORRIGER-SWITCH.bat` (pare-feu + config).
 
 ## Menu Troll (F10)
 30 trolls en 5 catégories : Mouvement, Effets, Frissons, Blocs & mobs, Écran & inventaire. Joueurs à gauche (badge JE = Java, BE = Bedrock), recherche, info-bulles, « Au hasard », « Tout arrêter ».

@@ -43,11 +43,7 @@ foreach ($m in (Import-Csv (Join-Path $Ici "mods.csv") -Delimiter ";")) {
 Copy-Item (Join-Path $Ici "troll-menu-1.0.0.jar") "$Dossier\mods\" -Force
 Log "Mod OK : troll-menu-1.0.0.jar"
 
-# 4. Extension MCXboxBroadcast : le serveur apparaît dans l'onglet Amis de la Switch
-try {
-	Invoke-WebRequest -UseBasicParsing "https://github.com/MCXboxBroadcast/Broadcaster/releases/latest/download/MCXboxBroadcastExtension.jar" -OutFile "$Dossier\config\Geyser-Fabric\extensions\MCXboxBroadcastExtension.jar"
-	Log "Extension MCXboxBroadcast OK"
-} catch { Log "MCXboxBroadcast non téléchargé : $($_.Exception.Message)" }
+# 4. (Pas d'extension : jeu en réseau local uniquement)
 
 # 5. Réglages
 if (-not (Test-Path "$Dossier\server.properties")) { Copy-Item (Join-Path $Ici "server.properties") $Dossier }
