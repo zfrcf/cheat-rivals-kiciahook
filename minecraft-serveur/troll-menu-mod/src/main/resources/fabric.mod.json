@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "trollmenu",
+  "version": "${version}",
+  "name": "Menu Troll",
+  "description": "Menu de trolls entre amis (F10, réservé aux opérateurs). À installer sur le serveur ET sur le client Java de l'opérateur.",
+  "authors": ["Antoine"],
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["fr.antoine.trollmenu.TrollMenu"],
+    "client": ["fr.antoine.trollmenu.client.TrollMenuClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.0",
+    "minecraft": "~26.3",
+    "fabric-api": "*"
+  }
+}
