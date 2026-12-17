@@ -16,15 +16,28 @@ Le menu F10 côté client est `troll-menu-client-1.21.11` (dossier `mod-client`,
 - Ledger : `/ledger inspect`, `/ledger rollback` pour annuler un grief.
 
 ## Installation (Windows)
-1. `powershell -NoProfile -ExecutionPolicy Bypass -File installeur\Installer-Serveur.ps1 -ModsClient "<dossier mods du profil Fabric 26.3>"`
-2. En administrateur : `installeur\Pare-feu.ps1` (TCP 25565, TCP+UDP 19132, UDP 19133).
-3. Lancer `C:\MinecraftServeur\Lancer-serveur.bat`, puis dans la console : `op TonPseudo`.
+1. Double-cliquer `INSTALLER.bat` (accepter la demande administrateur pour le pare-feu).
+2. Lancer `C:\MinecraftServeur\Lancer-serveur.bat`, puis dans la console : `op TonPseudo`.
+   L'adresse IP locale du PC s'affiche en haut de la console.
 
 ## Se connecter (réseau local)
-- **PC Java** : Multijoueur > Ajouter > adresse IP locale du PC (ex. 192.168.1.x).
-- **Switch / Bedrock** : même Wi-Fi que le PC, puis onglet **Amis** > **Parties LAN**. Être connecté à un compte Microsoft sur la Switch.
-- Geyser est en `transport: both` : RakNet sur UDP 19132 (détection LAN) + NetherNet sur UDP 19133.
-- Si la Switch ne voit rien : lancer `CORRIGER-SWITCH.bat` (pare-feu + config).
+- **PC Java 1.21.11** : Multijoueur > Ajouter > l'IP affichée dans la console.
+
+### Switch — option 1 : onglet Amis (MCXboxBroadcast)
+La Switch n'affiche plus les « Parties LAN » d'un serveur Geyser : on passe par un compte « bot ».
+1. Créer un compte Microsoft **secondaire** (gratuit) — pas ton compte principal.
+2. Au 1er lancement, la console affiche un lien `microsoft.com/link` + un code : s'y connecter avec le compte secondaire.
+3. Sur la Switch, ajouter ce compte en ami (son gamertag) ; il t'ajoute en retour automatiquement.
+4. Minecraft > **Jouer** > onglet **Amis** : le serveur apparaît, rejoindre.
+La Switch se connecte ensuite directement à l'IP locale du PC (port 19132).
+
+### Switch — option 2 : appli téléphone (même Wi-Fi)
+1. Installer **BedrockTogether** (Android/iOS) ou **MC Companion**.
+2. Saisir l'IP locale du PC et le port **19132**, lancer.
+3. Sur la Switch : **Jouer** > **Amis** > **Parties LAN** : le serveur apparaît.
+Le téléphone doit rester ouvert sur l'appli pendant la connexion.
+
+- Si rien ne marche : `CORRIGER-SWITCH.bat` (pare-feu + config Geyser).
 
 ## Menu Troll (F10)
 30 trolls en 5 catégories : Mouvement, Effets, Frissons, Blocs & mobs, Écran & inventaire. Joueurs à gauche (badge JE = Java, BE = Bedrock), recherche, info-bulles, « Au hasard », « Tout arrêter ».
