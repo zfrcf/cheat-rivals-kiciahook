@@ -73,7 +73,7 @@ public abstract class FauxCoffre extends ContainerScreen {
 			}
 
 			@Override protected void maj() {
-				if (Blocs.pile(pos) != pile) { onClose(); return; }
+				if (Blocs.pileOuverte(pos) != pile) { onClose(); return; }
 				pile.produire();
 				for (int i = 0; i < 45; i++) c.setItem(i, ItemStack.EMPTY);
 				remplir(remplir(0, Items.BONE, (int) pile.os), Items.ARROW, (int) pile.fleches);

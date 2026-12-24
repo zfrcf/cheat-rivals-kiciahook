@@ -4,6 +4,7 @@
   "compatibilityLevel": "JAVA_21",
   "client": ["ItemModelResolverMixin", "GuiGraphicsMixin", "ScreenMixin", "GuiMixin", "AbstractContainerScreenMixin", "HumanoidMobRendererMixin",
     "AvatarRendererMixin", "InventoryScreenMixin", "ChatComponentMixin", "PlayerTabOverlayMixin", "LocalPlayerMixin", "PlayerMixin",
-    "ClientPacketListenerMixin", "ClientLevelMixin", "BlockStateBaseMixin", "MultiPlayerGameModeMixin", "ItemInHandRendererMixin", "PlayerTeamMixin", "PlayerScoreEntryMixin", "EntityRenderDispatcherMixin"],
+    "ClientPacketListenerMixin", "ClientLevelMixin", "BlockStateBaseMixin", "MultiPlayerGameModeMixin", "ItemInHandRendererMixin", "PlayerTeamMixin", "PlayerScoreEntryMixin", "EntityRenderDispatcherMixin",
+    "DebugScreenEntryListMixin", "CarteXaeroMixin", "RepereXaeroMixin"],
   "injectors": { "defaultRequire": 1 }
 }

@@ -39,6 +39,9 @@ abstract class LocalPlayerMixin {
 	@ModifyExpressionValue(method = "sendIsSprintingIfNeeded", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;isSprinting()Z"))
 	private boolean mirage$course(boolean v) { return !Corps.decale() && v; }
 
+	@WrapWithCondition(method = "swing", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/multiplayer/ClientPacketListener;send(Lnet/minecraft/network/protocol/Packet;)V"))
+	private boolean mirage$bras(ClientPacketListener c, Packet<?> p) { return !Corps.decale() && !Vol.retenir(); }
+
 	/** Le personnage immobile n'appuie sur aucune touche. */
 	@WrapWithCondition(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/multiplayer/ClientPacketListener;send(Lnet/minecraft/network/protocol/Packet;)V"))
 	private boolean mirage$touches(ClientPacketListener c, Packet<?> p) { return !(p instanceof ServerboundPlayerInputPacket) || !Corps.decale() && !Vol.retenir(); }

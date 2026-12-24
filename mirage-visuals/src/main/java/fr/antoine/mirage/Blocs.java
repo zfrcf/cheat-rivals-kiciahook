@@ -59,7 +59,7 @@ public final class Blocs {
 
 	private Blocs() {}
 
-	public static void oublier() { Coffres.oublier(); Schemas.oublier(); aDegager = false; zone = null; coque.clear(); base.clear(); enferme = false; Fondu.oublier(); faux.clear(); parChunk.clear(); file.clear(); actif = false; }
+	public static void oublier() { Coffres.oublier(); Schemas.oublier(); aDegager = false; zone = null; coque.clear(); base.clear(); enferme = dedans = false; pilesBase.clear(); Fondu.oublier(); faux.clear(); parChunk.clear(); file.clear(); actif = false; }
 	public static int nombreSchema() { return (int) faux.long2ObjectEntrySet().stream().filter(e -> e.getValue().pile == null && !e.getValue().montre.isAir() && !coque.contains(e.getLongKey())).count() + file.size(); }
 
 	private static void ecrire(ClientLevel l, BlockPos p, BlockState s) {
@@ -110,6 +110,37 @@ public final class Blocs {
 
 	public static void poserSpawner(ClientLevel l, BlockPos p, int n) { ajouter(l, p.immutable(), Blocks.SPAWNER.defaultBlockState(), new Pile(n)); }
 
+	/** Piles des spawners de la fausse base, créées quand on les ouvre. */
+	private static final java.util.Map<Long, Pile> pilesBase = new java.util.HashMap<>();
+
+	static Pile pileBase(ClientLevel l, BlockPos p) {
+		if (!estSchema(p) || !l.getBlockState(p).is(Blocks.SPAWNER)) return null;
+		return pilesBase.computeIfAbsent(p.asLong(), k -> {
+			Pile n = new Pile(64 * (1 + new java.util.Random(k * 31 + 7).nextInt(16)));
+			n.dernier -= 600_000; // Déjà en marche depuis dix minutes
+			return n;
+		});
+	}
+
+	static void nouvellePile(BlockPos p, int n) { pilesBase.put(p.asLong(), new Pile(n)); }
+
+	/** La pile affichée à cet endroit, dans la fausse base ou ailleurs. */
+	public static Pile pileOuverte(BlockPos p) { Pile n = pile(p); return n != null ? n : estSchema(p) ? pilesBase.get(p.asLong()) : null; }
+
+	/** Un bloc de la base est posé ou cassé, à l'écran seulement. */
+	static void modifier(ClientLevel l, BlockPos p, BlockState s) {
+		long k = p.asLong();
+		coque.remove(k);
+		base.add(k);
+		if (!s.is(Blocks.SPAWNER)) pilesBase.remove(k);
+		ajouter(l, p.immutable(), s, null);
+		// Un trou dans le sol montre de la roche, pas le vrai terrain.
+		if (enferme && p.getY() == y0 && !s.isSolidRender() && !base.contains(p.below().asLong())) garnir(l, p.below(), roche(p.getX(), y0 - 1, p.getZ()));
+	}
+
+	/** Paroi de roche autour de la base : on la traverse, on ne la casse pas. */
+	static boolean estParoi(BlockPos p) { return coque.contains(p.asLong()) && !Minecraft.getInstance().level.getBlockState(p).is(Blocks.LIGHT); }
+
 	// ───────── Schematic ─────────
 
 	public static boolean estSchema(BlockPos p) {
@@ -149,6 +180,11 @@ public final class Blocs {
 	/** Blocs de la construction elle-même, puis ceux de la paroi rocheuse montrée quand on est dedans. */
 	private static final LongOpenHashSet base = new LongOpenHashSet(), coque = new LongOpenHashSet();
 	private static boolean enferme;
+
+	private static boolean dedans;
+
+	/** Minicarte et coordonnées sont masquées : le joueur se promène dans la base. */
+	public static boolean positionCachee() { return dedans && Cfg.c.cacherPosition; }
 
 	/** Le joueur est dans la base et ne voit plus rien du dehors. */
 	public static boolean enferme() { return enferme; }
@@ -203,7 +239,11 @@ public final class Blocs {
 		if (zone != null && cachable) vider(l, x0, z0, x1, z1);
 	}
 
+	private static boolean positionMasquee;
+
 	private static void ajusterCoque(ClientLevel l, LocalPlayer j) {
+		dedans = !Corps.traverse() && dansLaBase(j.position(), dedans ? .3 : 0);
+		if (positionMasquee != positionCachee()) { positionMasquee = positionCachee(); Minecraft.getInstance().debugEntries.rebuildCurrentList(); }
 		boolean voulu = Cfg.c.cacherExterieur && cachable && file.isEmpty() && !Corps.traverse() && dansLaBase(j.position(), enferme ? .3 : 0);
 		if (voulu == enferme) return;
 		enferme = voulu;
@@ -227,6 +267,7 @@ public final class Blocs {
 		enferme = false;
 		coque.clear();
 		base.clear();
+		pilesBase.clear();
 		file.clear();
 		List<BlockPos> a = faux.long2ObjectEntrySet().stream().filter(e -> e.getValue().pile == null).map(e -> BlockPos.of(e.getLongKey())).toList();
 		a.forEach(p -> retirer(l, p));

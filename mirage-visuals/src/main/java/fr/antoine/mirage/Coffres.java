@@ -28,7 +28,23 @@ public final class Coffres {
 
 	private Coffres() {}
 
-	public static void oublier() { contenus.clear(); }
+	/** Rangements posés à la main : ils commencent vides. */
+	private static final java.util.Set<Long> neufs = new java.util.HashSet<>();
+
+	public static void oublier() { contenus.clear(); neufs.clear(); }
+	static void neuf(BlockPos p) { neufs.add(p.asLong()); }
+
+	/** Un rangement cassé perd son contenu ; l'autre moitié d'un coffre double devient un coffre simple, vide lui aussi. */
+	static void casse(ClientLevel l, BlockPos p, BlockState s) {
+		if (!rangement(s)) return;
+		contenus.remove(p.asLong());
+		neufs.remove(p.asLong());
+		if (s.getBlock() instanceof ChestBlock && s.getValue(ChestBlock.TYPE) != ChestType.SINGLE) {
+			BlockPos q = p.relative(ChestBlock.getConnectedDirection(s));
+			contenus.remove(q.asLong());
+			neuf(q);
+		}
+	}
 
 	public static boolean rangement(BlockState s) {
 		Block b = s.getBlock();
@@ -64,7 +80,17 @@ public final class Coffres {
 		BlockPos cle = autre != null && autre.asLong() < p.asLong() ? autre : p, voisin = autre;
 		boolean petit = s.getBlock() instanceof HopperBlock || s.getBlock() instanceof DispenserBlock;
 		int taille = petit ? 9 : autre != null ? 54 : 27;
-		SimpleContainer c = contenus.computeIfAbsent(cle.asLong(), k -> remplir(taille, new Random(k * 31 + 7)));
+		SimpleContainer c = contenus.get(cle.asLong());
+		// Deux coffres simples réunis à la main : on garde ce que contenait le premier.
+		if (c != null && c.getContainerSize() != taille) {
+			SimpleContainer grand = new SimpleContainer(taille);
+			for (int i = 0; i < Math.min(taille, c.getContainerSize()); i++) grand.setItem(i, c.getItem(i));
+			contenus.put(cle.asLong(), c = grand);
+		}
+		if (c == null) {
+			boolean vide = neufs.contains(p.asLong()) || autre != null && neufs.contains(autre.asLong());
+			contenus.put(cle.asLong(), c = vide ? new SimpleContainer(taille) : remplir(taille, new Random(cle.asLong() * 31 + 7)));
+		}
 		couvercle(l, p, voisin, true);
 		Minecraft.getInstance().setScreen(FauxCoffre.rangement(c, s.getBlock().getName(), autre != null, () -> { if (Minecraft.getInstance().level == l) couvercle(l, p, voisin, false); }));
 	}

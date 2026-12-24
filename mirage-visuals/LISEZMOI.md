@@ -8,7 +8,7 @@ Mod client Fabric pour Minecraft Java **1.21.11** : il change ce que **toi seul*
 2. Télécharger [Fabric API](https://modrinth.com/mod/fabric-api) pour 1.21.11.
 3. Mettre les deux fichiers dans le dossier `mods` du profil :
    - `fabric-api-….jar`
-   - `mirage-visuals-1.21.11-1.4.0.jar`
+   - `mirage-visuals-1.21.11-1.5.0.jar`
 4. Lancer le jeu, entrer dans un monde, taper **`/mirage`** (ou Maj droite).
 
 À l'installation, **tout est coupé** : le jeu reste normal tant que tu n'actives rien.

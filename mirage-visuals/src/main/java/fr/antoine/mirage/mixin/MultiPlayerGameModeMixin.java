@@ -1,6 +1,8 @@
 package fr.antoine.mirage.mixin;
 
 import fr.antoine.mirage.Blocs;
+import fr.antoine.mirage.Chantier;
+import fr.antoine.mirage.Corps;
 import fr.antoine.mirage.Interactions;
 import fr.antoine.mirage.Vol;
 import net.minecraft.client.Minecraft;
@@ -8,6 +10,7 @@ import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
@@ -34,13 +37,28 @@ abstract class MultiPlayerGameModeMixin {
 
 	@Inject(method = "useItem", at = @At("HEAD"), cancellable = true)
 	private void mirage$fusee(Player p, InteractionHand m, CallbackInfoReturnable<InteractionResult> cir) {
+		// Le personnage attend à l'entrée : il peut manger, pas lancer de perle ni vider un seau.
+		if (Corps.decale() && !Vol.actif() && !p.getItemInHand(m).has(DataComponents.CONSUMABLE)) { cir.setReturnValue(InteractionResult.PASS); return; }
 		if (!Vol.actif() || !(p instanceof LocalPlayer j)) return;
 		if (j.getItemInHand(m).is(Items.FIREWORK_ROCKET)) { Vol.fusee(j, j.getItemInHand(m)); cir.setReturnValue(InteractionResult.SUCCESS); }
 		else if (Vol.retenir()) cir.setReturnValue(InteractionResult.PASS);
 	}
 
 	@Inject(method = {"startDestroyBlock", "continueDestroyBlock"}, at = @At("HEAD"), cancellable = true)
-	private void mirage$casser(BlockPos p, Direction d, CallbackInfoReturnable<Boolean> cir) { if (Vol.retenir() || Interactions.loin() || Blocs.estSchema(p)) cir.setReturnValue(false); }
+	private void mirage$casser(BlockPos p, Direction d, CallbackInfoReturnable<Boolean> cir) {
+		if (Vol.retenir()) cir.setReturnValue(false);
+		else if (Chantier.local(p)) cir.setReturnValue(Chantier.frapper(p));
+		else if (Interactions.loin()) cir.setReturnValue(false);
+	}
+
+	@Inject(method = "stopDestroyBlock", at = @At("HEAD"))
+	private void mirage$relacher(CallbackInfo ci) { Chantier.arreter(); }
+
+	@Inject(method = "handlePickItemFromBlock", at = @At("HEAD"), cancellable = true)
+	private void mirage$molette(BlockPos p, boolean donnees, CallbackInfo ci) {
+		if (Vol.retenir()) ci.cancel();
+		else if (Chantier.local(p)) { Chantier.prelever(p); ci.cancel(); }
+	}
 
 	@Inject(method = "destroyBlock", at = @At("HEAD"))
 	private void mirage$detruit(BlockPos p, CallbackInfoReturnable<Boolean> cir) { if (Blocs.pile(p) != null) Blocs.retirer(Minecraft.getInstance().level, p); }

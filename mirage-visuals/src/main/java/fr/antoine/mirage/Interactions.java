@@ -5,7 +5,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
@@ -47,25 +46,13 @@ public final class Interactions {
 		if (Vol.retenir()) return InteractionResult.PASS;
 		ClientLevel l = Minecraft.getInstance().level;
 		BlockPos p = h.getBlockPos();
-		if (Blocs.estSchema(p)) {
-			if (m == InteractionHand.MAIN_HAND && !j.isShiftKeyDown() && Coffres.utiliser(l, p, l.getBlockState(p))) return InteractionResult.SUCCESS;
-			return InteractionResult.PASS;
-		}
+		if (Chantier.local(p)) return Chantier.clic(j, m, h);
 		ItemStack main = j.getItemInHand(m);
 		boolean skelly = Apparences.estSkelly(main);
 		Blocs.Pile pile = Blocs.pile(p);
 		if (pile != null) {
 			if (m == InteractionHand.OFF_HAND) return InteractionResult.PASS;
-			int i = j.getInventory().getSelectedSlot();
-			ItemStack vu = Fantomes.voir(i, main);
-			if (skelly && !vu.isEmpty()) {
-				int n = j.isShiftKeyDown() ? vu.getCount() : 1;
-				pile.produire();
-				pile.nombre += n;
-				Fantomes.enlever(j.getInventory(), i, n);
-				l.playLocalSound(p, SoundEvents.METAL_PLACE, SoundSource.BLOCKS, 1, 1, false);
-				j.displayClientMessage(Component.literal("§c" + Texte.t("Spawner ajouté ! Il y en a maintenant " + pile.nombre + " dans la pile.", "You added another spawner! There are now " + pile.nombre + " spawners in this stack.")), true);
-			} else Minecraft.getInstance().setScreen(FauxCoffre.spawners(p.immutable(), pile));
+			if (!Chantier.empiler(j, l, p, pile, Fantomes.voir(j.getInventory().getSelectedSlot(), main))) Minecraft.getInstance().setScreen(FauxCoffre.spawners(p.immutable(), pile));
 			return InteractionResult.SUCCESS;
 		}
 		if (loin()) return InteractionResult.PASS;
