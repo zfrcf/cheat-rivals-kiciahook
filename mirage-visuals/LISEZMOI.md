@@ -8,7 +8,7 @@ Mod client Fabric pour Minecraft Java **1.21.11** : il change ce que **toi seul*
 2. Télécharger [Fabric API](https://modrinth.com/mod/fabric-api) pour 1.21.11.
 3. Mettre les deux fichiers dans le dossier `mods` du profil :
    - `fabric-api-….jar`
-   - `mirage-visuals-1.21.11-1.2.0.jar`
+   - `mirage-visuals-1.21.11-1.3.0.jar`
 4. Lancer le jeu, entrer dans un monde, taper **`/mirage`** (ou Maj droite).
 
 À l'installation, **tout est coupé** : le jeu reste normal tant que tu n'actives rien.
@@ -19,9 +19,9 @@ Mod client Fabric pour Minecraft Java **1.21.11** : il change ce que **toi seul*
 |---|---|
 | `/mirage` | Ouvrir le menu |
 | `/mirage stop` | Tout couper d'un coup |
-| `/mirage base <nom>` | Afficher une fausse base devant toi (`/mirage base retirer` pour l'enlever) |
+| `/mirage base <nom>` | Afficher une fausse base devant toi (`/mirage base retirer` pour l'enlever, `/mirage base sortir` pour revenir à ton personnage) |
 | `/mirage spawner <nombre>` | Poser une pile de faux spawners |
-| `/mirage voler` | Décoller avec de fausses élytres |
+| `/mirage voler` | Décoller (plastron en cuivre porté) |
 | `/mirage solde` | Ouvrir le menu sur le faux solde |
 | `/mirage paiements` | Pluie de paiements : marche / arrêt |
 | `/mirage tp` | Pluie de demandes de TP : marche / arrêt |
@@ -46,8 +46,8 @@ Si un autre mod utilise déjà une de ces touches (Iris prend O et K), Mirage la
 | Fausses stats | Change les valeurs du tableau du serveur en gardant ses icônes (ou affiche le sien s'il n'y en a pas), et ouvre une fenêtre `/stats` : 4 profils tout prêts, taille, fond et hauteur réglables, solde qui défile, morts et éliminations comptées. |
 | Faux média | Pseudo et badge dans la liste Tab, le chat et l'étiquette. |
 | Faux spawners | Poser une bûche de sapin affiche un spawner squelette empilable, avec son coffre d'os et de flèches. |
-| Vol elytra | Tu portes de fausses élytres dès que le module est actif. Saut, puis saut en l'air, fusée au clic droit. |
-| Fausse base | 15 bases fournies, ou tes `.schem`, `.litematic` et `.nbt`. Blocs solides, coffres, barils, shulkers et portes qui s'ouvrent (contenu visuel). |
+| Vol elytra | Le plastron en cuivre prend l'apparence des élytres. Il faut le porter pour voler. Saut, puis saut en l'air, fusée au clic droit. |
+| Fausse base | 17 bases fournies, ou tes `.schem`, `.litematic` et `.nbt`. Blocs solides, coffres, barils, shulkers et portes qui s'ouvrent (contenu visuel). |
 | Retouche d'objet | Change le nom, la quantité et la brillance de l'objet en main. |
 | Commandes | Remplace ton pseudo dans les menus d'ordres. |
 | Pluies | Faux paiements et fausses demandes de TP dans le chat. |
@@ -59,8 +59,8 @@ Pour ajouter tes constructions : `.minecraft/mirage/schematics` (bouton « Ouvri
 ## Limites voulues
 
 - **Serveurs publics** : une petite mention « MIRAGE · visuels fictifs » s'affiche tant que de faux montants sont visibles. Elle évite qu'une capture serve à arnaquer quelqu'un. Elle n'apparaît ni en solo, ni en LAN, ni sur une adresse locale.
-- **Vol** : réel en solo. Sur un serveur privé, ton corps reste au sol et seul ton écran vole. Désactivé sur les serveurs publics, où ce serait une triche.
-- **Fausse base en multijoueur** : le serveur ne connaît pas ces blocs. Il reçoit la position d'un « corps réel » qui te suit sur le vrai terrain, et un vrai obstacle t'arrête aussi. Les autres joueurs te voient donc au sol. En hauteur, tu ne peux pas agir sur le vrai monde. Sur un serveur public, on ne monte pas à plus de 4 blocs, et un anti-triche peut quand même réagir.
+- **Vol** : seulement visuel. Ton vrai personnage reste sur place et tu y reviens en te posant. Sur un serveur public, tu restes à moins de 40 blocs de lui, et ton client ne peut rien toucher pendant ce temps. Un réglage permet de vraiment voler en solo.
+- **Fausse base en multijoueur** : dès que tu y entres, ton personnage s'immobilise à l'entrée pour le serveur et seul ton écran se promène. En sortant, tu reprends là où il attend. Pendant ce temps, tu ne peux pas agir sur le vrai monde ; des dégâts te ramènent à lui. Sur un serveur public, tu ne t'éloignes pas de plus de 80 blocs. Attention : le serveur te voit inactif, il peut donc t'expulser pour inactivité.
 - Même purement visuel, ce type de mod peut être interdit par le règlement d'un serveur public. À vérifier avant de l'utiliser.
 
 ## Pour développer
@@ -73,7 +73,7 @@ Java 25 est requis pour compiler (le mod tourne avec Java 21).
 ./gradlew essaiTests -Ppartie=jeu -PautresMods=X # même parcours avec le vrai .jar et d'autres mods
 ./gradlew essaiJar                               # lance le vrai .jar dans un jeu normal
 python3 outils/generer_ressources.py             # régénère textures et sons
-python3 outils/generer_bases.py                  # régénère les 15 fausses bases
+python3 outils/generer_bases.py                  # régénère les 17 fausses bases
 ```
 
 Images, sons et musiques générés pour ce projet.

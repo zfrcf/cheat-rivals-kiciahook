@@ -73,6 +73,12 @@ public final class Apparences {
 				if (vers == Items.ELYTRA) enchanter(p);
 				m.put(de, new Modele(p, e.prix, false));
 			}
+			// Le module de vol donne au plastron en cuivre l'apparence des élytres.
+			if (Cfg.c.elytre && !(m.get(Items.COPPER_CHESTPLATE) instanceof Modele x && x.pile.is(Items.ELYTRA))) {
+				ItemStack p = new ItemStack(Items.ELYTRA);
+				enchanter(p);
+				m.put(Items.COPPER_CHESTPLATE, new Modele(p, 0, false));
+			}
 			if (Cfg.c.skelly) {
 				Item de = objet(Cfg.c.objetSkelly);
 				if (de != Items.AIR) {
@@ -98,7 +104,7 @@ public final class Apparences {
 
 	/** Ce que l'on montre à la place de {@code reel}. Sans effet hors du thread de rendu (serveur intégré). */
 	public static ItemStack montrer(ItemStack reel) {
-		if (brut || reel == null || !Cfg.c.butin && !Cfg.c.skelly || reel.isEmpty() || !Minecraft.getInstance().isSameThread()) return reel;
+		if (brut || reel == null || !Cfg.c.butin && !Cfg.c.skelly && !Cfg.c.elytre || reel.isEmpty() || !Minecraft.getInstance().isSameThread()) return reel;
 		Modele m = modele(reel.getItem());
 		return m == null ? reel : m.en(reel.getCount());
 	}
@@ -117,7 +123,7 @@ public final class Apparences {
 	public static List<Component> infobulle(ItemStack reel, List<Component> lignes) {
 		List<Component> l = new ArrayList<>(lignes);
 		Modele m = brut || reel.isEmpty() ? null : modele(reel.getItem());
-		if (m != null) {
+		if (m != null && m.prix > 0) {
 			Component prix = Component.literal("- ").withStyle(ChatFormatting.GRAY).append(Texte.argent(m.prix * reel.getCount()));
 			if (m.skelly) {
 				l.add(Math.min(1, l.size()), prix);

@@ -53,6 +53,8 @@ public final class Schemas {
 		String n = f.replaceAll("\\.(schem|litematic|nbt)$", "").replace('_', ' ');
 		String joli = switch (n) {
 			case "palais amethyste" -> "Palais d'améthyste";
+			case "base gilded" -> "Gilded";
+			case "base copper" -> "Copper";
 			case "coffre fort" -> "Coffre-fort";
 			case "ferme a spawners" -> "Ferme à spawners";
 			case "chateau" -> "Château";

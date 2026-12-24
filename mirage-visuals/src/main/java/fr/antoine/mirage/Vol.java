@@ -6,20 +6,24 @@ import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerInputPacket;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+
+import java.util.List;
 
 /**
  * Vol avec une fausse elytra.
- * Solo : le personnage vole vraiment (le monde t'appartient).
- * Serveur privé : le corps réel reste au sol au point de départ, seul ton écran vole, puis tu y reviens.
- * Serveur public : désactivé — voler ailleurs que sa position réelle serait une triche (repérage).
+ * Le vol n'existe que sur cet écran : le vrai personnage reste debout au point de départ, et on y revient en se posant.
+ * Serveur public : même principe, mais tout près du corps réel, pour que le vol ne serve pas à repérer des bases.
+ * Solo : un réglage permet de vraiment voler.
  */
 public final class Vol {
 	private static boolean actif;
@@ -32,27 +36,31 @@ public final class Vol {
 	public static boolean actif() { return actif; }
 	private static boolean solo() { return Minecraft.getInstance().hasSingleplayerServer(); }
 	/** Les déplacements ne doivent pas partir vers le serveur. */
-	public static boolean retenir() { return actif && !solo(); }
+	public static boolean retenir() { return actif && !vraiVol(); }
+	private static boolean vraiVol() { return solo() && Cfg.c.volReel; }
+
+	/** Rayon autorisé autour du corps réel. */
+	private static double rayon() {
+		return Mirage.terrainPrive() ? Math.max(48, Minecraft.getInstance().options.getEffectiveRenderDistance() * 16 - 32) : 40;
+	}
 	public static void oublier() { actif = false; poussee = 0; decollage = 0; }
 
-	private static boolean porteFausseElytra(LocalPlayer j) {
-		ItemStack r = j.getItemBySlot(EquipmentSlot.CHEST);
-		return !r.is(Items.ELYTRA);
-	}
+	/** Seul un plastron en cuivre, affiché en élytres, permet le faux vol. */
+	private static boolean porteFausseElytra(LocalPlayer j) { return j.getItemBySlot(EquipmentSlot.CHEST).is(Items.COPPER_CHESTPLATE); }
 
 	/** Appelé quand le joueur appuie sur saut en l'air. Renvoie true si le faux vol démarre. */
 	public static boolean demarrer(LocalPlayer j) {
 		if (actif || !Cfg.c.elytre || j.onGround() || j.isInWater() || j.isPassenger() || j.getAbilities().flying || !porteFausseElytra(j)) return false;
-		if (!Mirage.terrainPrive()) { Mirage.info("§eVol Mirage : solo et serveurs privés uniquement (risque de bannissement ailleurs)."); return false; }
-		if (!solo()) {
+		if (!vraiVol()) {
 			// Le corps réel est reposé au sol : sinon le serveur le verrait flotter et l'expulserait.
 			Double sol = sol(j);
 			if (sol == null) { Mirage.info("§eSaute depuis le sol pour lancer le vol."); return false; }
 			depart = new Vec3(j.getX(), sol, j.getZ());
-			j.connection.send(new ServerboundMovePlayerPacket.Pos(depart, true, false));
+			if (!Corps.decale()) j.connection.send(new ServerboundMovePlayerPacket.Pos(depart, true, false));
 		}
 		lacet = j.getYRot(); tangage = j.getXRot(); vie = j.getHealth();
 		actif = true; duree = 0; poussee = 0;
+		if (retenir()) j.connection.send(new ServerboundPlayerInputPacket(Input.EMPTY));
 		j.setSharedFlag(7, true);
 		return true;
 	}
@@ -61,16 +69,16 @@ public final class Vol {
 
 	/** Bouton « Décoller » : saute, puis lance le vol avec une fusée. */
 	public static void decoller(LocalPlayer j) {
-		if (!Mirage.terrainPrive()) { Mirage.info("§eVol Mirage : solo et serveurs privés uniquement (risque de bannissement ailleurs)."); return; }
+		if (!porteFausseElytra(j)) { Mirage.info("§eÉquipe d'abord un plastron en cuivre : ce sont tes élytres."); return; }
 		if (!j.onGround()) return;
 		j.jumpFromGround();
 		decollage = 6;
 	}
 
+	/** Hauteur exacte du sol sous le joueur, ou null s'il est trop haut. */
 	private static Double sol(LocalPlayer j) {
-		AABB b = j.getBoundingBox();
-		for (double d = 0; d <= 3; d += .0625) if (!j.level().noCollision(j, b.move(0, -d - .0625, 0))) return j.getY() - d;
-		return null;
+		double d = Entity.collideBoundingBox(j, new Vec3(0, -4, 0), j.getBoundingBox(), j.level(), List.of()).y;
+		return d <= -3.99 ? null : j.getY() + d;
 	}
 
 	public static void fusee(LocalPlayer j, ItemStack p) {
@@ -89,12 +97,8 @@ public final class Vol {
 		if (!actif) return;
 		duree++;
 		boolean touche = j.onGround() && duree > 3 || j.isInWater() || j.isInLava() || j.onClimbable();
-		if (touche || !Cfg.c.elytre || !porteFausseElytra(j) || j.isPassenger() || !j.isAlive() || j.getHealth() < vie && !solo()) { arreter(j); return; }
-		if (!solo()) {
-			double max = Math.max(48, Minecraft.getInstance().options.getEffectiveRenderDistance() * 16 - 32), d = Math.hypot(j.getX() - depart.x, j.getZ() - depart.z);
-			if (d > max) { arreter(j); return; }
-			if (d > max * .8) Mirage.info("§eLimite de la zone chargée : fais demi-tour.");
-		}
+		if (touche || !Cfg.c.elytre || !porteFausseElytra(j) || j.isPassenger() || !j.isAlive() || j.getHealth() < vie && !vraiVol()) { arreter(j); return; }
+		if (!vraiVol()) borner(j);
 		j.setSharedFlag(7, true);
 		if (poussee > 0) {
 			poussee--;
@@ -102,7 +106,25 @@ public final class Vol {
 			j.setDeltaMovement(v.add(r.x * .1 + (r.x * 1.5 - v.x) * .5, r.y * .1 + (r.y * 1.5 - v.y) * .5, r.z * .1 + (r.z * 1.5 - v.z) * .5));
 			j.level().addParticle(ParticleTypes.FIREWORK, j.getX(), j.getY(), j.getZ(), j.getRandom().nextGaussian() * .05, -v.y * .5, j.getRandom().nextGaussian() * .05);
 		}
-		if (solo()) sansDegats(j);
+		if (vraiVol()) sansDegats(j);
+	}
+
+	/** Mur invisible au bord de la zone autorisée. */
+	private static void borner(LocalPlayer j) {
+		Vec3 depart = Corps.decale() ? Corps.position() : Vol.depart;
+		double max = Corps.decale() ? Math.max(rayon(), Vol.depart.distanceTo(depart) + 12) : rayon(), dx = j.getX() - depart.x, dz = j.getZ() - depart.z, d = Math.hypot(dx, dz);
+		Vec3 v = j.getDeltaMovement();
+		if (d > max) {
+			double nx = dx / d, nz = dz / d, sortie = v.x * nx + v.z * nz;
+			j.setPos(depart.x + nx * max, j.getY(), depart.z + nz * max);
+			if (sortie > 0) v = v.subtract(nx * sortie, 0, nz * sortie);
+			j.setDeltaMovement(v);
+		}
+		if (j.getY() > depart.y + max) {
+			j.setPos(j.getX(), depart.y + max, j.getZ());
+			j.setDeltaMovement(v.x, Math.min(0, v.y), v.z);
+		}
+		if (d > max * .85) Mirage.info("§eLimite de la zone de vol : fais demi-tour.");
 	}
 
 	private static void sansDegats(LocalPlayer j) {
@@ -112,12 +134,13 @@ public final class Vol {
 
 	public static void arreter(LocalPlayer j) {
 		if (!actif) return;
-		boolean retour = !solo();
+		boolean retour = retenir();
 		oublier();
 		j.setSharedFlag(7, false);
 		if (retour) {
 			j.snapTo(depart.x, depart.y, depart.z, lacet, tangage);
 			j.setDeltaMovement(Vec3.ZERO);
+			if (!Corps.decale()) j.connection.send(new ServerboundPlayerInputPacket(j.input.keyPresses));
 		} else sansDegats(j);
 	}
 

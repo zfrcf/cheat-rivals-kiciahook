@@ -41,6 +41,7 @@ loom.runs.configureEach {
 	if (name == 'clientGameTest') {
 		def partie = (project.findProperty('partie') ?: 'jeu').toString()
 		vmArg "-Dmirage.test=$partie"
+		if (project.hasProperty('bases')) vmArg "-Dmirage.bases=${project.property('bases')}"
 		runDir "build/run/test-$partie"
 	}
 }

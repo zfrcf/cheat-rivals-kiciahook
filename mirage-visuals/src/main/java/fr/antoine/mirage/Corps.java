@@ -5,7 +5,9 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.network.protocol.game.ServerboundPlayerInputPacket;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -17,77 +19,90 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Marcher sur la fausse base en multijoueur. Le serveur ne connaît pas ces blocs : il verrait le joueur flotter et l'expulserait.
- * Un « corps réel » suit donc le joueur sur le vrai terrain, avec les vraies collisions, et c'est lui que le serveur reçoit.
- * Un vrai obstacle arrête aussi le joueur. Depuis les hauteurs, aucune action sur le vrai monde n'est possible.
+ * Fausse base en multijoueur : dès que le joueur y entre, son vrai personnage s'immobilise à l'entrée pour le serveur
+ * (position, regard, touches), et seul cet écran se promène. En sortant, on reprend là où le personnage attend.
+ * Pendant ce temps, aucune action sur le vrai monde n'est possible, et prendre des dégâts ramène au personnage.
  */
 public final class Corps {
-	/** Écart maximal sur un serveur public : celui d'une vue à la troisième personne, pas de quoi repérer au loin. */
-	private static final double MAX_PUBLIC = 4;
+	/** Sur un serveur public, on ne s'éloigne pas plus du personnage, même dans une très grande base. */
+	private static final double MAX_PUBLIC = 80;
 	private static Vec3 reel, avant;
-	private static boolean decale, sol, choc;
-	private static double vy;
+	private static float lacet, tangage, vie;
+	/** fige : le personnage attend. interieur : on est entré par la base, pas en montant sur un faux spawner. */
+	private static boolean fige, interieur, libre;
 
 	private Corps() {}
 
-	public static boolean decale() { return decale; }
+	public static boolean decale() { return fige; }
 	public static Vec3 position() { return reel; }
-	public static boolean auSol() { return sol; }
-	public static boolean heurte() { return choc; }
-	/** Trop loin du corps réel pour agir honnêtement sur le vrai monde. */
-	public static boolean loin(LocalPlayer j) { return decale && reel.distanceTo(j.position()) > .7; }
-	public static void oublier() { decale = false; reel = avant = null; vy = 0; }
-
-	/** Le joueur va être remonté dans la fausse base : le corps réel, lui, reste où il est. */
-	static void soulever(LocalPlayer j) {
-		if (!concerne(j) || decale) return;
-		reel = j.position();
-		decale = true;
-		sol = j.onGround();
-		vy = 0;
-	}
-	static void suivre(LocalPlayer j) { avant = j.position(); }
+	public static float lacet() { return lacet; }
+	public static float tangage() { return tangage; }
+	/** Le personnage attend dans la base elle-même : on la laisse traverser pour en sortir vraiment. */
+	public static boolean traverse() { return libre; }
+	/** Trop loin du personnage pour agir honnêtement sur le vrai monde. */
+	public static boolean loin(LocalPlayer j) { return fige && reel.distanceTo(j.position()) > .7; }
+	public static void oublier() { fige = interieur = libre = false; reel = avant = null; }
 
 	private static boolean concerne(LocalPlayer j) {
 		return Cfg.c.collisions && !Minecraft.getInstance().hasSingleplayerServer() && !j.isPassenger() && !j.isSpectator()
-			&& !j.getAbilities().flying && !j.isFallFlying() && !Vol.actif() && (Blocs.actif || decale);
+			&& !j.getAbilities().flying && !Vol.actif() && Blocs.actif;
 	}
 
 	/** Appelé juste avant l'envoi de la position. */
 	public static void avancer(LocalPlayer j) {
 		Vec3 p = j.position();
 		if (!concerne(j)) {
-			if (decale) { Vec3 r = reel; oublier(); if (!Vol.actif()) { j.setPos(r); j.setDeltaMovement(Vec3.ZERO); } }
-			reel = avant = j.position();
+			libre = false;
+			if (fige) rentrer(j, null);
+			avant = j.position();
 			return;
 		}
-		if (reel == null) reel = avant = p;
-		if (!decale) {
-			if (!surFaux(j, p)) { reel = avant = p; sol = j.onGround(); return; }
-			decale = true;
-			vy = 0;
-			sol = touche(j, boite(j, reel).move(0, -.06, 0));
+		boolean dedans = Blocs.dansLaBase(p, fige || libre ? .3 : 0);
+		if (libre) {
+			if (!dedans) libre = false;
+			avant = p;
+			return;
 		}
-		double dy = p.y - avant.y, limite = Mirage.terrainPrive() ? 400 : MAX_PUBLIC;
-		if (p.y - reel.y > limite && dy > 0) {
-			j.setPos(avant);
-			j.setDeltaMovement(Vec3.ZERO);
-			p = avant;
-			dy = 0;
-			Mirage.info("§eServeur public : tu ne peux pas monter plus haut dans la fausse base.");
+		if (!fige) {
+			if (dedans || surFaux(j, p)) entrer(j, avant == null ? p : avant, dedans); else avant = p;
+			return;
 		}
-		// Un saut se voit aussi sur le corps réel ; une marche d'escalier fictive, non.
-		if (sol && dy > .3 && !j.onGround()) vy = dy;
-		else vy = sol ? -.0784 : (vy - .08) * .98;
-		Vec3 voulu = new Vec3(p.x - reel.x, vy, p.z - reel.z), fait = deplacer(j, voulu);
-		sol = vy < 0 && fait.y > vy + 1e-7;
-		if (Math.abs(fait.y - vy) > 1e-7) vy = 0;
-		choc = Math.abs(fait.x - voulu.x) > 1e-5 || Math.abs(fait.z - voulu.z) > 1e-5;
-		reel = reel.add(fait);
-		if (choc) { j.setPos(reel.x, p.y, reel.z); p = j.position(); }
-		avant = p;
-		if (Math.abs(p.y - reel.y) < .02 && !surFaux(j, p)) { decale = false; reel = p; }
+		if (j.getHealth() < vie - .01f) { rentrer(j, "§cTon personnage prend des dégâts : tu es revenu à lui."); return; }
+		vie = j.getHealth();
+		interieur |= dedans;
+		if (!Mirage.terrainPrive() && Math.hypot(p.x - reel.x, p.z - reel.z) > MAX_PUBLIC) { rentrer(j, "§eServeur public : tu étais trop loin de ton personnage."); return; }
+		if (!dedans && (interieur || j.onGround()) && !surFaux(j, p)) rentrer(j, null);
 	}
+
+	private static void entrer(LocalPlayer j, Vec3 ou, boolean base) {
+		reel = ou;
+		// Le personnage doit attendre debout : s'il entre en sautant, il est reposé sur le vrai sol.
+		AABB b = boite(j, reel);
+		Vec3 chute = pousser(new Vec3(0, -4, 0), b, formes(j, b.expandTowards(0, -4, 0)));
+		if (chute.y <= -3.99) { avant = j.position(); return; }
+		reel = reel.add(chute);
+		fige = true;
+		interieur = base;
+		lacet = j.getYRot(); tangage = j.getXRot(); vie = j.getHealth();
+		j.connection.send(new ServerboundPlayerInputPacket(Input.EMPTY));
+		if (base) Mirage.info("§7Pour le serveur, ton personnage attend à l'entrée.");
+	}
+
+	private static void rentrer(LocalPlayer j, String message) {
+		fige = interieur = false;
+		if (!Vol.actif()) { j.setPos(reel); j.setDeltaMovement(Vec3.ZERO); }
+		avant = reel;
+		j.connection.send(new ServerboundPlayerInputPacket(j.input.keyPresses));
+		libre = Blocs.dansLaBase(reel, .3);
+		if (libre) message = "§eTon personnage est dans la base : sors en marchant, elle te laisse passer.";
+		if (message != null) Mirage.info(message);
+	}
+
+	/** Bouton « Revenir à mon personnage ». */
+	public static void revenir(LocalPlayer j) { if (fige) rentrer(j, null); }
+
+	/** La base apparaît sur le joueur, qui va être remonté : le personnage, lui, reste où il est. */
+	static void soulever(LocalPlayer j) { if (concerne(j) && !fige) entrer(j, j.position(), true); }
 
 	/** Le joueur tient sur un bloc fictif, ou occupe un vrai bloc masqué. */
 	private static boolean surFaux(LocalPlayer j, Vec3 p) {
@@ -127,36 +142,22 @@ public final class Corps {
 		return r;
 	}
 
-	private static Vec3 deplacer(LocalPlayer j, Vec3 v) {
-		AABB b = boite(j, reel);
-		List<VoxelShape> l = formes(j, b.expandTowards(v).inflate(.1).expandTowards(0, 1, 0));
-		Vec3 r = pousser(v, b, l);
-		if (!sol || Math.abs(r.x - v.x) < 1e-7 && Math.abs(r.z - v.z) < 1e-7) return r;
-		// Marche d'un vrai demi-bloc
-		Vec3 haut = pousser(new Vec3(0, j.maxUpStep(), 0), b, l), loin = pousser(new Vec3(v.x, 0, v.z), b.move(haut), l);
-		if (loin.horizontalDistanceSqr() <= r.horizontalDistanceSqr() + 1e-9) return r;
-		Vec3 t = haut.add(loin);
-		return t.add(pousser(new Vec3(0, -haut.y - .0784, 0), b.move(t), l));
-	}
+	// ───────── Le serveur déplace le personnage ─────────
 
-	// ───────── Le serveur corrige la position ─────────
+	private static Vec3 vue;
 
-	private static Vec3 ecart;
-
-	/** Avant la correction : elle doit s'appliquer au corps réel. */
+	/** Avant la correction : elle doit s'appliquer au personnage, pas à la vue. */
 	public static void avantCorrection(LocalPlayer j) {
-		ecart = decale ? j.position().subtract(reel) : null;
-		if (ecart != null) j.setPos(reel);
+		vue = fige ? j.position() : null;
+		if (vue != null) j.setPos(reel);
 	}
 
 	public static void apresCorrection(LocalPlayer j) {
-		if (ecart == null) { reel = avant = j.position(); return; }
-		Vec3 r = j.position(), vue = r.add(0, ecart.y, 0);
+		Vec3 r = j.position();
+		if (vue == null) { avant = r; libre = false; return; }
 		boolean proche = r.distanceTo(reel) < 6;
 		reel = r;
-		vy = 0;
-		ecart = null;
-		if (proche && j.level().noCollision(j, boite(j, vue))) { j.setPos(vue); avant = vue; }
-		else { decale = false; avant = r; }
+		if (proche) j.setPos(vue); else { fige = interieur = false; avant = r; }
+		vue = null;
 	}
 }

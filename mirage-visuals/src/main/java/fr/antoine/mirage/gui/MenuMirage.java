@@ -48,8 +48,8 @@ public class MenuMirage extends Screen {
 		new Module("stats", "Fausses stats", "Tableau à droite et /stats", () -> Cfg.c.stats, () -> Cfg.c.stats ^= true),
 		new Module("media", "Faux média", "Pseudo et badge : tab, chat, étiquette", () -> Cfg.c.media, () -> Cfg.c.media ^= true),
 		new Module("skelly", "Faux spawners", "Spawners squelette empilables", () -> Cfg.c.skelly, () -> Cfg.c.skelly ^= true),
-		new Module("elytre", "Vol elytra", "De fausses élytres pour voler", () -> Cfg.c.elytre, () -> Cfg.c.elytre ^= true),
-		new Module("schema", "Fausse base", "15 bases solides, coffres ouvrables", () -> Cfg.c.schema, MenuMirage::basculerSchema),
+		new Module("elytre", "Vol elytra", "Plastron en cuivre = élytres", () -> Cfg.c.elytre, () -> Cfg.c.elytre ^= true),
+		new Module("schema", "Fausse base", "17 bases solides, coffres ouvrables", () -> Cfg.c.schema, MenuMirage::basculerSchema),
 		new Module("retouche", "Retouche d'objet", "Nom, quantité et brillance en main", null, null),
 		new Module("commandes", "Commandes", "Pseudo affiché dans les menus d'ordres", () -> Cfg.c.commandes, () -> Cfg.c.commandes ^= true),
 		new Module("recettes", "Pluie de paiements", "Faux paiements reçus dans le chat", () -> Cfg.c.recettes, () -> Cfg.c.recettes ^= true),
@@ -536,8 +536,9 @@ public class MenuMirage extends Screen {
 			case "elytre" -> {
 				essai(g, t, "Décoller", c.elytre, () -> c.elytre = true, () -> fermerPuis(() -> Vol.decoller(minecraft.player)));
 				ligneInter(g, t, "Décompter les fusées utilisées", c.fuseeConsommee, () -> c.fuseeConsommee ^= true);
-				note(g, "Tu portes de fausses élytres dès que le module est actif. Saute, puis appuie encore sur saut. Fusée en main : clic droit pour accélérer.");
-				note(g, "Solo : tu voles vraiment. Serveur privé : ton corps reste au sol, seul ton écran vole, puis tu reviens au départ. Serveur public : vol désactivé.");
+				note(g, "Équipe un plastron en cuivre : il a l'apparence des élytres, et sans lui tu ne voles pas. Saute, puis appuie encore sur saut. Fusée en main : clic droit pour accélérer.");
+				ligneInter(g, t, "Vraiment voler en solo", c.volReel, () -> { if (!Vol.actif()) c.volReel ^= true; });
+				note(g, "Le vol est seulement visuel : ton personnage reste sur place et tu y reviens en te posant. Sur un serveur public, tu voles à 40 blocs autour de lui au maximum.");
 			}
 			case "schema" -> {
 				bouton(g, t, "Devant moi", CX, demi, true, () -> placerSchema(true));
@@ -549,6 +550,7 @@ public class MenuMirage extends Screen {
 				bouton(g, t, "Baisser", CX + 2 * (q + 4), q, false, () -> bouger(() -> Schemas.decaler(minecraft.level, -1)));
 				bouton(g, t, "Retirer", CX + 3 * (q + 4), q, false, () -> { Blocs.enleverSchema(minecraft.level); statut = "Fausse base retirée."; });
 				cy += 26;
+				if (Corps.decale()) boutonLigne(g, t, "Revenir à mon personnage", false, () -> fermerPuis(() -> Corps.revenir(minecraft.player)));
 				List<String> l = fichiers();
 				libelle(g, l.size() + " constructions");
 				for (int i = 0; i < l.size(); i++) {

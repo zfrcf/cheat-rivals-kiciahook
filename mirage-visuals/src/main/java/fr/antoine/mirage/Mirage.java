@@ -103,6 +103,7 @@ public class Mirage implements ClientModInitializer {
 				.then(ClientCommandManager.argument("nombre", IntegerArgumentType.integer(1, 100_000)).executes(x -> spawners(IntegerArgumentType.getInteger(x, "nombre")))))
 			.then(ClientCommandManager.literal("voler").executes(x -> { Cfg.c.elytre = true; Cfg.enregistrer(); Vol.decoller(Minecraft.getInstance().player); return 1; }))
 			.then(ClientCommandManager.literal("base").executes(x -> ouvrir("schema"))
+				.then(ClientCommandManager.literal("sortir").executes(x -> { Corps.revenir(Minecraft.getInstance().player); return 1; }))
 				.then(ClientCommandManager.literal("retirer").executes(x -> { Blocs.enleverSchema(Minecraft.getInstance().level); return 1; }))
 				.then(ClientCommandManager.argument("nom", StringArgumentType.greedyString())
 					.suggests((x, b) -> { for (String n : Schemas.fichiers()) { String s = n.replaceAll("\\.schem$", ""); if (s.startsWith(b.getRemainingLowerCase())) b.suggest(s); } return b.buildFuture(); })

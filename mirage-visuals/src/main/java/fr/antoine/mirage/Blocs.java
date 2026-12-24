@@ -13,6 +13,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.SpawnerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayDeque;
@@ -56,7 +57,7 @@ public final class Blocs {
 
 	private Blocs() {}
 
-	public static void oublier() { Coffres.oublier(); Schemas.oublier(); aDegager = false; faux.clear(); parChunk.clear(); file.clear(); actif = false; }
+	public static void oublier() { Coffres.oublier(); Schemas.oublier(); aDegager = false; zone = null; faux.clear(); parChunk.clear(); file.clear(); actif = false; }
 	public static int nombreSchema() { return (int) faux.values().stream().filter(f -> f.pile == null).count() + file.size(); }
 
 	private static void ecrire(ClientLevel l, BlockPos p, BlockState s) {
@@ -117,7 +118,22 @@ public final class Blocs {
 
 	private static boolean aDegager;
 
-	public static void placer(List<Schemas.Bloc> blocs, boolean degager) { file.addAll(blocs); aDegager = degager; }
+	private static AABB zone;
+
+	public static void placer(List<Schemas.Bloc> blocs, boolean degager) {
+		file.addAll(blocs);
+		aDegager = degager;
+		int x0 = Integer.MAX_VALUE, y0 = x0, z0 = x0, x1 = Integer.MIN_VALUE, y1 = x1, z1 = x1;
+		for (Schemas.Bloc b : blocs) {
+			BlockPos p = b.pos();
+			x0 = Math.min(x0, p.getX()); y0 = Math.min(y0, p.getY()); z0 = Math.min(z0, p.getZ());
+			x1 = Math.max(x1, p.getX()); y1 = Math.max(y1, p.getY()); z1 = Math.max(z1, p.getZ());
+		}
+		zone = blocs.isEmpty() ? null : new AABB(x0, y0 - 1, z0, x1 + 1, y1 + 9, z1 + 1);
+	}
+
+	/** Le joueur est-il dans l'emprise de la fausse base ? */
+	public static boolean dansLaBase(Vec3 p, double marge) { return zone != null && zone.inflate(marge).contains(p); }
 
 	public static void enleverSchema(ClientLevel l) {
 		Coffres.oublier();
@@ -126,6 +142,7 @@ public final class Blocs {
 	}
 
 	static void retirerSchema(ClientLevel l) {
+		zone = null;
 		file.clear();
 		List<BlockPos> a = faux.long2ObjectEntrySet().stream().filter(e -> e.getValue().pile == null).map(e -> BlockPos.of(e.getLongKey())).toList();
 		a.forEach(p -> retirer(l, p));
@@ -143,7 +160,7 @@ public final class Blocs {
 	private static void degager(LocalPlayer j) {
 		if (!Cfg.c.collisions) return;
 		for (double dy = 0; dy <= 40; dy += .5) if (j.level().noCollision(j, j.getBoundingBox().move(0, dy, 0).deflate(.01))) {
-			if (dy > 0) { Vec3 p = j.position().add(0, dy, 0); Corps.soulever(j); j.setPos(p); j.setDeltaMovement(Vec3.ZERO); Corps.suivre(j); }
+			if (dy > 0) { Vec3 p = j.position().add(0, dy, 0); Corps.soulever(j); j.setPos(p); j.setDeltaMovement(Vec3.ZERO); }
 			return;
 		}
 	}
@@ -192,7 +209,7 @@ public final class Blocs {
 
 	/** Bloc à utiliser pour les collisions, ou null si l'état affiché convient. */
 	public static BlockState pourCollision(BlockState etat, BlockGetter g, BlockPos p) {
-		if (Cfg.c.collisions || !(g instanceof ClientLevel) && !(g instanceof LevelChunk c && c.getLevel().isClientSide())) return null;
+		if (Cfg.c.collisions && !Corps.traverse() || !(g instanceof ClientLevel) && !(g instanceof LevelChunk c && c.getLevel().isClientSide())) return null;
 		Faux f = faux.get(p.asLong());
 		return f == null || f.pile != null || f.montre != etat || f.reel == etat ? null : f.reel;
 	}

@@ -289,7 +289,26 @@ public class TestMirage implements FabricClientGameTest {
 			x.waitTicks(4);
 			essayer("elytre");
 			x.waitTicks(10);
-			verifier("décollage sans plastron", mc -> Vol.actif() && mc.player.getY() > -58);
+			verifier("pas de vol sans plastron en cuivre", mc -> !Vol.actif() && mc.player.getY() < -59.9);
+			s.runCommand("item replace entity @a armor.chest with minecraft:iron_chestplate");
+			x.waitTicks(4);
+			essayer("elytre");
+			x.waitTicks(10);
+			verifier("pas de vol avec un autre plastron", mc -> !Vol.actif() && mc.player.getY() < -59.9);
+			s.runCommand("item replace entity @a armor.chest with minecraft:copper_chestplate");
+			x.waitTicks(4);
+			x.runOnClient(mc -> { Cfg.c.butin = false; Cfg.enregistrer(); });
+			verifier("apparence des élytres sans le faux butin", mc -> Apparences.montrer(mc.player.getInventory().getItem(38)).is(Items.ELYTRA) && !Apparences.montrer(new ItemStack(Items.IRON_CHESTPLATE)).is(Items.ELYTRA));
+			x.setScreen(() -> new InventoryScreen(Minecraft.getInstance().player));
+			x.waitTicks(4);
+			x.getInput().setCursorPos(640 + (8 + 8 - 88) * 2, 380 + (26 + 8 - 83) * 2);
+			x.waitTicks(4);
+			photo("plastron_elytres");
+			fermer();
+			essayer("elytre");
+			x.waitTicks(10);
+			x.runOnClient(mc -> { Cfg.c.butin = true; Cfg.enregistrer(); });
+			verifier("décollage avec le plastron en cuivre", mc -> Vol.actif() && mc.player.getY() > -58);
 			x.runOnClient(mc -> mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK));
 			x.waitTicks(4);
 			photo("clic_vol");
@@ -384,17 +403,14 @@ public class TestMirage implements FabricClientGameTest {
 			x.runOnClient(mc -> mc.player.setXRot(20));
 			for (int i = 0; i < 12 && x.computeOnClient(mc -> Vol.actif()); i++) {
 				x.waitTicks(20);
-				if (!solo) {
-					Vec3 reel = s.computeOnServer(sv -> sv.getPlayerList().getPlayers().get(0).position());
-					if (reel.distanceTo(depart) > .6) throw new AssertionError("le corps réel a bougé : " + reel);
-				}
+				if (vrai(s).distanceTo(depart) > .6) throw new AssertionError("le corps réel a bougé : " + vrai(s));
 			}
 			verifier("vol terminé", mc -> !Vol.actif());
 			x.waitTicks(10);
 			verifier("toujours connecté et en vie", mc -> mc.player != null && mc.player.isAlive() && mc.player.getHealth() > 19);
 			Vec3 fin = x.computeOnClient(mc -> mc.player.position());
 			System.out.println("[MIRAGE-TEST] départ " + depart + " arrivée " + fin);
-			if (!solo && fin.distanceTo(depart) > .6) throw new AssertionError("pas de retour au départ : " + fin);
+			if (fin.distanceTo(depart) > .6) throw new AssertionError("pas de retour au départ : " + fin);
 			x.runOnClient(mc -> mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
 		});
 	}
@@ -454,8 +470,20 @@ public class TestMirage implements FabricClientGameTest {
 			x.waitTicks(5);
 			x.getInput().holdKeyFor(o -> o.keyJump, 2);
 			x.waitTicks(2);
-			verifier("vol refusé", mc -> !Vol.actif());
+			verifier("vol démarré", mc -> Vol.actif());
+			Vec3 d = vrai(s);
+			x.runOnClient(mc -> mc.player.setXRot(-20));
+			for (int i = 0; i < 6; i++) { x.runOnClient(mc -> Vol.fusee(mc.player, new ItemStack(Items.FIREWORK_ROCKET))); x.waitTicks(25); }
 			photo("serveur_public");
+			Vec3 v = vu();
+			System.out.println("[MIRAGE-TEST] vol public : vu " + v + " / réel " + vrai(s));
+			if (Math.hypot(v.x - d.x, v.z - d.z) > 41 || v.y - d.y > 42) throw new AssertionError("trop loin du corps : " + v);
+			if (Math.hypot(v.x - d.x, v.z - d.z) < 20) throw new AssertionError("le vol n'avance pas : " + v);
+			if (vrai(s).distanceTo(d) > .6) throw new AssertionError("le corps réel a bougé");
+			if (Math.abs(vrai(s).y + 60) > .001) throw new AssertionError("corps réel pas posé au sol : " + vrai(s));
+			x.runOnClient(mc -> Vol.arreter(mc.player));
+			x.waitTicks(10);
+			if (vu().distanceTo(d) > .6) throw new AssertionError("pas de retour : " + vu());
 			x.runOnClient(mc -> mc.getCurrentServer().ip = ip);
 		});
 	}
@@ -553,21 +581,76 @@ public class TestMirage implements FabricClientGameTest {
 				System.out.println("[MIRAGE-TEST] vu " + v + " / réel " + r);
 				photo("base_etage");
 				if (v.y < -55.01) throw new AssertionError("pas monté : " + v);
-				if (Math.abs(r.y + 60) > .01) throw new AssertionError("le corps réel a décollé : " + r);
-				if (Math.hypot(v.x - r.x, v.z - r.z) > .3) throw new AssertionError("corps désaligné : " + v + " " + r);
+				if (r.distanceTo(new Vec3(m.getX() + .5, -60, m.getZ() - 1.2)) > .3) throw new AssertionError("le personnage a bougé : " + r);
 				x.waitTicks(130);
 				verifier("toujours connecté après 6 s à l'étage", mc -> mc.player != null && mc.getConnection() != null && mc.player.getY() > -55.01);
-				// Saut à l'étage, puis retour en bas par l'escalier
-				x.getInput().holdKeyFor(o -> o.keyJump, 3);
-				x.waitTicks(15);
-				verifier("retombé à l'étage", mc -> mc.player.onGround() && mc.player.getY() > -55.01);
-				x.getInput().holdKeyFor(o -> o.keyDown, 60);
-				x.waitTicks(10);
-				v = vu(); r = vrai(s);
-				System.out.println("[MIRAGE-TEST] redescendu : vu " + v + " / réel " + r);
-				if (v.distanceTo(r) > .3) throw new AssertionError("décalage resté : " + v + " " + r);
 			});
-			etape("serveur public : étage limité, pas d'expulsion", () -> {
+			etape("entrer, se promener, ressortir", () -> {
+				x.runOnClient(mc -> Blocs.enleverSchema(mc.level));
+				s.runCommand("tp @a 0.5 -60 0.5 0 0");
+				x.waitTicks(15);
+				poser("base_copper", true);
+				x.getInput().holdKeyFor(o -> o.keyUp, 80);
+				Vec3 v = vu(), r = vrai(s);
+				float tete = s.computeOnServer(sv -> sv.getPlayerList().getPlayers().get(0).getYRot());
+				System.out.println("[MIRAGE-TEST] promenade : vu " + v + " / réel " + r);
+				photo("base_promenade");
+				if (v.z < 12) throw new AssertionError("pas entré : " + v);
+				if (r.z > 3.6 || Math.abs(r.y + 60) > .01) throw new AssertionError("le personnage est entré : " + r);
+				x.runOnClient(mc -> mc.player.setYRot(120));
+				x.getInput().holdKeyFor(o -> o.keyJump, 20);
+				x.waitTicks(20);
+				if (vrai(s).distanceTo(r) > .01) throw new AssertionError("le personnage a bougé : " + vrai(s));
+				if (s.computeOnServer(sv -> sv.getPlayerList().getPlayers().get(0).getYRot()) != tete) throw new AssertionError("le personnage a tourné la tête");
+				boolean touches = s.computeOnServer(sv -> sv.getPlayerList().getPlayers().get(0).getLastClientInput().jump());
+				if (touches) throw new AssertionError("touches envoyées au serveur");
+				x.runOnClient(mc -> mc.player.setYRot(180));
+				for (int i = 0; i < 12 && vu().z > 2.9; i++) x.getInput().holdKeyFor(o -> o.keyUp, 15);
+				x.waitTicks(10);
+				System.out.println("[MIRAGE-TEST] ressorti : vu " + vu() + " / réel " + vrai(s));
+				if (vu().distanceTo(vrai(s)) > .1) throw new AssertionError("pas réunis à la sortie : " + vu() + " " + vrai(s));
+				if (vu().z > 3.6) throw new AssertionError("pas sorti : " + vu());
+			});
+			etape("dégâts : retour au personnage", () -> {
+				x.runOnClient(mc -> mc.player.setYRot(0));
+				x.getInput().holdKeyFor(o -> o.keyUp, 70);
+				Vec3 v = vu();
+				s.runCommand("damage @a[limit=1] 3");
+				x.waitTicks(8);
+				System.out.println("[MIRAGE-TEST] frappé : vu " + v + " puis " + vu() + " / réel " + vrai(s));
+				if (v.distanceTo(vrai(s)) < 5 || vu().distanceTo(vrai(s)) > .5) throw new AssertionError("pas revenu");
+				s.runCommand("effect give @a minecraft:instant_health 1 5");
+				x.waitTicks(10);
+				x.runOnClient(mc -> Blocs.enleverSchema(mc.level));
+				s.runCommand("tp @a 0.5 -60 0.5 0 0");
+				x.waitTicks(15);
+				poser("villa_moderne", true);
+			});
+			etape("décoller depuis l'étage de la fausse base", () -> {
+				BlockPos m = x.computeOnClient(mc -> { for (BlockPos a : BlockPos.betweenClosed(-25, -56, 0, 25, -54, 45)) if (mc.level.getBlockState(a).is(Blocks.SPRUCE_PLANKS) && mc.level.getBlockState(a.above()).isAir()) return a.immutable(); return null; });
+				System.out.println("[MIRAGE-TEST] étage : " + m);
+				// Montée par l'escalier, puis envol
+				BlockPos e = x.computeOnClient(mc -> { BlockPos b = null; for (BlockPos a : BlockPos.betweenClosed(-25, -60, 0, 25, -60, 45)) if (mc.level.getBlockState(a).is(Blocks.QUARTZ_STAIRS) && mc.level.getBlockState(a.above().south()).is(Blocks.QUARTZ_STAIRS) && (b == null || a.getZ() < b.getZ())) b = a.immutable(); return b; });
+				s.runCommand("tp @a " + (e.getX() + .5) + " -60 " + (e.getZ() - 1.2) + " 0 0");
+				x.waitTicks(12);
+				x.getInput().holdKeyFor(o -> o.keyUp, 45);
+				Vec3 haut = vu(), sol = vrai(s);
+				s.runCommand("item replace entity @a armor.chest with minecraft:copper_chestplate");
+				x.waitTicks(5);
+				x.runOnClient(mc -> { Cfg.c.elytre = true; Cfg.enregistrer(); Vol.decoller(mc.player); });
+				x.waitTicks(14);
+				verifier("en vol", mc -> Vol.actif());
+				x.waitTicks(100);
+				System.out.println("[MIRAGE-TEST] pendant : vu " + vu() + " / réel " + vrai(s) + " (départ " + haut + " / " + sol + ")");
+				if (Math.abs(vrai(s).y + 60) > .01) throw new AssertionError("corps réel en l'air : " + vrai(s));
+				x.runOnClient(mc -> Vol.arreter(mc.player));
+				x.waitTicks(10);
+				if (vu().distanceTo(haut) > .8) throw new AssertionError("pas revenu à l'étage : " + vu());
+				x.waitTicks(90);
+				verifier("toujours connecté", mc -> mc.player != null && mc.getConnection() != null);
+				x.runOnClient(mc -> { Cfg.c.elytre = false; Cfg.enregistrer(); });
+			});
+			etape("serveur public : pas d'expulsion", () -> {
 				String ip = x.computeOnClient(mc -> { String a = mc.getCurrentServer().ip; mc.getCurrentServer().ip = "play.exemple.net"; return a; });
 				BlockPos m = x.computeOnClient(mc -> { BlockPos b = null; for (BlockPos a : BlockPos.betweenClosed(-25, -60, 0, 25, -60, 45)) if (mc.level.getBlockState(a).is(Blocks.QUARTZ_STAIRS) && mc.level.getBlockState(a.above().south()).is(Blocks.QUARTZ_STAIRS) && (b == null || a.getZ() < b.getZ())) b = a.immutable(); return b; });
 				s.runCommand("tp @a " + (m.getX() + .5) + " -60 " + (m.getZ() - 1.2) + " 0 0");
@@ -575,7 +658,7 @@ public class TestMirage implements FabricClientGameTest {
 				x.getInput().holdKeyFor(o -> o.keyUp, 45);
 				Vec3 v = vu(), r = vrai(s);
 				System.out.println("[MIRAGE-TEST] public : vu " + v + " / réel " + r);
-				if (v.y > -55.9 || v.y < -59) throw new AssertionError("hauteur inattendue : " + v);
+				if (v.y < -55.01 || r.distanceTo(new Vec3(m.getX() + .5, -60, m.getZ() - 1.2)) > .3) throw new AssertionError("inattendu : " + v + " " + r);
 				x.waitTicks(110);
 				verifier("toujours connecté", mc -> mc.player != null && mc.getConnection() != null);
 				x.runOnClient(mc -> mc.getCurrentServer().ip = ip);
@@ -587,10 +670,17 @@ public class TestMirage implements FabricClientGameTest {
 				poser("palais_amethyste", false);
 				verifier("pas coincé", mc -> mc.level.noCollision(mc.player, mc.player.getBoundingBox().deflate(.01)));
 				System.out.println("[MIRAGE-TEST] centre : vu " + vu() + " / réel " + vrai(s));
-				x.getInput().holdKeyFor(o -> o.keyUp, 30);
-				x.waitTicks(10);
 				photo("base_palais");
-				if (Math.hypot(vu().x - vrai(s).x, vu().z - vrai(s).z) > .3 || Math.abs(vrai(s).y + 60) > .01) throw new AssertionError("corps désaligné : " + vu() + " " + vrai(s));
+				if (vrai(s).distanceTo(new Vec3(.5, -60, .5)) > .1) throw new AssertionError("le personnage a bougé : " + vrai(s));
+				// Sortir : on revient d'abord au personnage, au centre, puis la base se laisse traverser.
+				x.runOnClient(mc -> mc.player.setYRot(90));
+				for (int i = 0; i < 25 && Blocs.actif && x.computeOnClient(mc -> Blocs.dansLaBase(mc.player.position(), .3)); i++) { x.getInput().holdKey(o -> o.keyJump); x.getInput().holdKeyFor(o -> o.keyUp, 20); x.getInput().releaseKey(o -> o.keyJump); }
+				x.runOnClient(mc -> { if (fr.antoine.mirage.Corps.decale()) fr.antoine.mirage.Corps.revenir(mc.player); });
+				x.waitTicks(3);
+				for (int i = 0; i < 12 && x.computeOnClient(mc -> Blocs.dansLaBase(mc.player.position(), .3)); i++) x.getInput().holdKeyFor(o -> o.keyUp, 20);
+				x.waitTicks(10);
+				System.out.println("[MIRAGE-TEST] sorti du palais : vu " + vu() + " / réel " + vrai(s));
+				if (vu().distanceTo(vrai(s)) > .3 || x.computeOnClient(mc -> Blocs.dansLaBase(mc.player.position(), 0))) throw new AssertionError("coincé : " + vu() + " " + vrai(s));
 			});
 			etape("correction du serveur", () -> {
 				s.runCommand("tp @a 3.5 -60 3.5");
@@ -638,8 +728,10 @@ public class TestMirage implements FabricClientGameTest {
 		s.runCommand("time set 6000");
 		x.runOnClient(mc -> { Cfg.c.toutCouper(); Cfg.enregistrer(); mc.options.hideGui = true; });
 		List<String> l = x.computeOnClient(mc -> Schemas.fichiers());
-		if (l.size() < 15) throw new AssertionError("bases manquantes : " + l);
-		for (String f : l) etape(f, () -> {
+		if (l.size() < 17) throw new AssertionError("bases manquantes : " + l);
+		String filtre = System.getProperty("mirage.bases", "");
+		if (filtre.startsWith("base_")) x.runOnClient(mc -> mc.options.renderDistance().set(8));
+		for (String f : l) if (f.startsWith(filtre)) etape(f, () -> {
 			s.runCommand("tp @a 0.5 -60 0.5 0 0");
 			x.waitTicks(4);
 			x.runOnClient(mc -> Schemas.poser(mc.level, mc.player, f, true));
@@ -651,6 +743,10 @@ public class TestMirage implements FabricClientGameTest {
 			s.runCommand("tp @a 0.5 -57 12.5 0 8");
 			x.waitTicks(8);
 			photo("int_" + n);
+			if (n.startsWith("base_")) {
+				String[][] vues = {{"a", "-44 -30 -20 -40 28"}, {"b", "0.5 -58 8 0 5"}, {"c", "0.5 -47 18 0 25"}, {"d", "-9 -58 30 115 5"}, {"e", "12 -48 24 40 25"}, {"f", "0.5 -56 34 0 15"}, {"g", "0.5 -57 48 180 5"}};
+				for (String[] v : vues) { s.runCommand("tp @a " + v[1]); x.waitTicks(10); photo(v[0] + "_" + n); }
+			}
 			x.runOnClient(mc -> Blocs.enleverSchema(mc.level));
 			x.waitTicks(3);
 		});

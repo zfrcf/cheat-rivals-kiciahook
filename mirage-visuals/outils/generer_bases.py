@@ -86,6 +86,7 @@ class B:
             for z in range(z0, z1 + 1, pas):
                 if s.v(x, 1, z) and (x, 0, z) in s.m: s.p(x, 0, z, bloc)
     def ecrire(s, nom):
+        verifier_escaliers(s, nom)
         xs, ys, zs = zip(*s.m); x0, y0, z0 = min(xs), min(ys), min(zs)
         W, H, L = max(xs) - x0 + 1, max(ys) - y0 + 1, max(zs) - z0 + 1
         pal = {'minecraft:air': 0}; d = bytearray()
@@ -413,7 +414,167 @@ def usine_cuivre():
     b.boite(16, 1, 0, 22, 7, 0, 'tuff_bricks'); b.boite(17, 1, 0, 21, 5, 0, 'air'); b.boite(18, 0, 1, 20, 0, L - 2, 'polished_tuff')
     b.lampes(3, 3, 35, 31, 4, 'ochre_froglight'); b.ecrire('usine_cuivre')
 
-BASES = [palais_amethyste, coffre_fort, salle_de_stockage, ferme_a_spawners, villa_moderne, chateau, temple_cerisier, forteresse_nether, citadelle_end, bunker, dome_ocean, tour_de_mage, chalet, pyramide, usine_cuivre]
+def base_gilded():
+    """Grande nef en blackstone dorée : allée d'or, arches, bas-côtés de coffres, mezzanines et trésor."""
+    b = B(17); W, L, C = 48, 60, 24
+    M = b.melange(*['polished_blackstone_bricks'] * 4, 'cracked_polished_blackstone_bricks', *['gilded_blackstone'] * 3)
+    for x in range(W + 1):
+        for z in range(L + 1):
+            u = abs(x - C)
+            b.p(x, 0, z, 'shroomlight' if (u == 3 and z % 4 == 2) or (u == 9 and z % 8 == 0) else 'gold_block' if u == 3 or (u < 3 and z % 8 == 0) else 'polished_blackstone' if u < 3 else 'gilded_blackstone' if (u + z) % 8 == 0 or (u - z) % 8 == 0 else 'polished_blackstone_bricks')
+    b.murs(0, 1, 0, W, 14, L, M); b.murs(0, 14, 0, W, 14, L, 'chiseled_polished_blackstone')
+    # Voûte de la nef et toits des bas-côtés
+    for z in range(L + 1):
+        cote = 'gilded_blackstone' if z % 8 == 4 else None
+        for x in range(0, 13): b.p(x, 14 + x // 4, z, cote or 'polished_blackstone_bricks'); b.p(W - x, 14 + x // 4, z, cote or 'polished_blackstone_bricks')
+        for u in range(0, 13):
+            h = 18 + round(math.sqrt(max(0, 1 - (u / 12.6) ** 2)) * 10)
+            suivant = 18 + round(math.sqrt(max(0, 1 - (min(u + 1, 12.6) / 12.6) ** 2)) * 10)
+            for y in range(16 if u == 12 else min(h, suivant + 1), h + 1):
+                for x in (C - u, C + u): b.p(x, y, z, cote or ('shroomlight' if u in (0, 7) and z % 8 == 0 else 'orange_stained_glass' if u in (4, 5) and z % 8 in (0, 1, 7) else M))
+        if z in (0, L):
+            for u in range(0, 13):
+                for y in range(15, 18 + round(math.sqrt(max(0, 1 - (u / 12.6) ** 2)) * 10)):
+                    for x in (C - u, C + u): b.p(x, y, z, 'orange_stained_glass' if u * u + (y - 20) ** 2 <= 17 else 'gold_block' if u * u + (y - 20) ** 2 <= 27 else M)
+            for x in list(range(0, 12)) + list(range(W - 11, W + 1)):
+                for y in range(14, 14 + min(x, W - x) // 4 + 1): b.p(x, y, z, M)
+    # Piliers, arches et mezzanines
+    for z in range(4, L, 8):
+        for x in (12, W - 12):
+            b.boite(x - 1, 1, z - 1, x + 1, 1, z + 1, 'chiseled_polished_blackstone'); b.boite(x, 2, z, x, 18, z, 'gilded_blackstone')
+            for i, k in ((1, 0), (-1, 0), (0, 1), (0, -1)): b.boite(x + i, 2, z + k, x + i, 17, z + k, 'gilded_blackstone'); b.p(x + i, 6, z + k, 'shroomlight'); b.p(x + i, 13, z + k, 'shroomlight'); b.p(x + i, 5, z + k, 'gold_block'); b.p(x + i, 7, z + k, 'gold_block')
+    for g in (0, 1):
+        X = lambda x: x if g == 0 else W - x
+        for z in range(1, L):
+            for x in range(1, 12): b.p(X(x), 8, z, 'gilded_blackstone' if x == 11 else 'polished_blackstone')
+            if z % 8 != 4: b.p(X(11), 9, z, 'polished_blackstone_wall' if z % 8 == 0 else 'polished_blackstone_brick_wall')
+        for z in range(4, L, 8): b.p(X(6), 8, z, 'shroomlight'); b.p(X(6), 0, z, 'shroomlight'); b.p(X(8), 0, z + 4 if z < L - 4 else z, 'shroomlight'); b.p(X(8), 8, z + 4 if z < L - 4 else z, 'shroomlight'); b.p(X(3), 15 - 1, z, 'shroomlight')
+        f = 'east' if g == 0 else 'west'
+        for z in range(6, 48, 8):
+            b.mur_coffres(X(1), 1, z, f, 3, 4); b.mur_coffres(X(1), 9, z, f, 3, 3)
+            b.boite(X(1), 1, z - 1, X(1), 6, z - 1, 'gold_block'); b.boite(X(1), 5, z, X(1), 5, z + 5, 'polished_blackstone_slab[type=bottom]')
+    # Escaliers vers les mezzanines, au fond
+    for x0 in (4, W - 5):
+        b.escalier(x0, 1, 49, 'south', 8, 2, 'polished_blackstone_brick', 'polished_blackstone_bricks'); b.boite(x0, 8, 49, x0 + 1, 8, 55, 'air')
+        b.escalier(x0, 1, 49, 'south', 8, 2, 'polished_blackstone_brick', 'polished_blackstone_bricks')
+    # Trésor
+    b.boite(C - 8, 1, 48, C + 8, 1, 58, 'polished_blackstone_bricks'); b.boite(C - 6, 2, 50, C + 6, 2, 58, 'gilded_blackstone'); b.boite(C - 4, 3, 52, C + 4, 3, 58, 'gold_block')
+    for z, y in ((47, 1), (49, 2), (51, 3)):
+        for x in range(C - 3, C + 4): b.p(x, y, z, 'polished_blackstone_brick_stairs[facing=south]')
+    b.boite(C - 1, 4, 55, C + 1, 4, 57, 'netherite_block'); b.p(C, 5, 56, 'beacon')
+    for x in (C - 4, C + 4): b.boite(x, 4, 53, x, 7, 53, 'gilded_blackstone'); b.p(x, 8, 53, 'shroomlight')
+    b.mur_coffres(C - 6, 2, 59, 'north', 6, 4); b.boite(C - 8, 2, 48, C - 8, 3, 58, 'raw_gold_block'); b.boite(C + 8, 2, 48, C + 8, 3, 58, 'raw_gold_block')
+    # Spawners et shulkers le long de l'allée
+    for z in range(8, 46, 8):
+        for u in (7, -7):
+            b.boite(C + u - 1, 1, z - 1, C + u + 1, 1, z + 1, 'gold_block'); b.p(C + u, 2, z, 'spawner'); b.p(C + u, 3, z, 'spawner'); b.shulkers(C + u - 1, 1, z + 3, 3, couleurs=('yellow', 'black', 'orange'))
+    # Lustres
+    for z in range(8, L - 4, 16):
+        b.boite(C, 21, z, C, 27, z, 'iron_chain[axis=y]'); b.boite(C - 2, 20, z, C + 2, 20, z, 'gold_block'); b.boite(C, 20, z - 2, C, 20, z + 2, 'gold_block'); b.p(C, 20, z, 'shroomlight')
+        for i, k in ((2, 0), (-2, 0), (0, 2), (0, -2)): b.p(C + i, 19, z + k, 'lantern[hanging=true]')
+    # Portail
+    b.boite(C - 5, 1, 0, C + 5, 10, 0, 'gilded_blackstone'); b.boite(C - 4, 1, 0, C + 4, 9, 0, 'gold_block')
+    for u in range(4):
+        for x in (C - u, C + u): b.boite(x, 1, 0, x, 8 - u, 0, 'air')
+    b.boite(C - 5, 0, -4, C + 5, 0, -1, 'polished_blackstone'); b.boite(C - 3, 0, -4, C + 3, 0, -1, 'gilded_blackstone')
+    for x in (C - 5, C + 5): b.boite(x, 1, -4, x, 4, -4, 'polished_blackstone_brick_wall'); b.p(x, 5, -4, 'shroomlight')
+    b.ecrire('base_gilded')
+
+def base_copper():
+    """Rotonde de cuivre : dôme qui s'oxyde vers le haut, réacteur central, deux étages de coffres et deux ailes."""
+    b = B(18); C, R0 = 32, 22
+    AGES = ['', 'exposed_', 'weathered_', 'oxidized_']
+    def cu(n, piece): return 'waxed_' + AGES[max(0, min(3, n))] + piece
+    def age(y): return lambda: cu(int(y / 9 + b.r.random() * .9), 'cut_copper')
+    def cercle(r, y, bloc, creux=True): b.disque(C, y, C, r, bloc, creux)
+    for x in range(C - R0, C + R0 + 1):
+        for z in range(C - R0, C + R0 + 1):
+            d = math.hypot(x - C, z - C)
+            if d <= R0 + .3: b.p(x, 0, z, 'waxed_copper_block' if round(d) in (7, 14, 20) else 'waxed_chiseled_copper' if x == C or z == C else 'polished_tuff' if round(d) % 2 else 'tuff_bricks')
+    for y in range(1, 15): cercle(R0, y, 'tuff_bricks' if y < 3 else age(y))
+    # Dôme
+    for y in range(0, R0 + 2):
+        for x in range(C - R0 - 1, C + R0 + 2):
+            for z in range(C - R0 - 1, C + R0 + 2):
+                d = math.sqrt((x - C) ** 2 + (y * 1.25) ** 2 + (z - C) ** 2)
+                if R0 - .75 < d <= R0 + .35:
+                    a = math.degrees(math.atan2(z - C, x - C)) % 45
+                    b.p(x, 14 + y, z, cu(3, 'copper') if a < 4 or a > 41 or y % 6 == 0 else 'light_blue_stained_glass' if y < 11 else age(14 + y))
+    for a in range(0, 360, 45):
+        if a == 270: continue
+        x, z = C + round(R0 * math.cos(math.radians(a + 22.5))), C + round(R0 * math.sin(math.radians(a + 22.5)))
+        b.boite(x, 4, z, x, 6, z, 'orange_stained_glass'); b.boite(x, 10, z, x, 12, z, 'orange_stained_glass')
+    # Galerie du premier étage
+    for x in range(C - R0, C + R0 + 1):
+        for z in range(C - R0, C + R0 + 1):
+            d = math.hypot(x - C, z - C)
+            if 15 <= d < R0 - .6: b.p(x, 7, z, 'waxed_copper_grate' if int(d) == 17 else 'waxed_cut_copper')
+            if 14.4 <= d < 15.4: b.p(x, 7, z, 'waxed_copper_block'); b.p(x, 8, z, 'tuff_brick_wall')
+    for a in range(0, 360, 30):
+        x, z = C + round(15 * math.cos(math.radians(a))), C + round(15 * math.sin(math.radians(a)))
+        if a != 270: b.boite(x, 1, z, x, 6, z, 'waxed_chiseled_copper' if a % 60 else 'waxed_copper_block'); b.p(x, 4, z, 'waxed_copper_bulb[lit=true]')
+        b.p(x, 8, z, 'waxed_copper_bulb[lit=true]')
+    # Réacteur central
+    cercle(6, 1, 'waxed_cut_copper', False); cercle(4, 2, 'waxed_exposed_cut_copper', False)
+    for y in range(3, 24): cercle(2, y, 'waxed_copper_grate' if y % 5 else 'waxed_copper_block'); b.p(C, y, C, 'pearlescent_froglight' if y % 2 else 'verdant_froglight')
+    for y in (8, 13, 18): cercle(4, y, cu(y // 6, 'cut_copper'))
+    for i, k in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        for y in (8, 13, 18): b.p(C + 3 * i, y, C + 3 * k, 'waxed_copper_block')
+    b.boite(C, 24, C, C, 31, C, cu(3, 'copper')); b.p(C, max(y for x, y, z in b.m if x == C and z == C) + 1, C, 'waxed_oxidized_lightning_rod[facing=up]')
+    # Coffres contre le mur, sur les deux niveaux
+    for y0, h in ((1, 4), (8, 3)):
+        for k in (-9, -6, 5, 8):
+            for y in range(y0, y0 + h):
+                b.double(C - 19, y, C + k, 'east', 'waxed_copper_chest'); b.double(C + 19, y, C + k, 'west', 'waxed_exposed_copper_chest')
+                b.double(C + k, y, C + 19, 'north', 'waxed_weathered_copper_chest')
+                if y0 == 8 or abs(k) > 5: b.double(C + k, y, C - 19, 'south', 'waxed_oxidized_copper_chest')
+    for a in (45, 135, 225, 315):
+        x, z = C + round(10.5 * math.cos(math.radians(a))), C + round(10.5 * math.sin(math.radians(a)))
+        b.boite(x - 1, 1, z - 1, x + 1, 1, z + 1, 'waxed_chiseled_copper'); b.p(x, 2, z, 'spawner'); b.p(x, 3, z, 'spawner')
+        for i in (-1, 1): b.p(x + i, 2, z, 'orange_shulker_box[facing=up]'); b.p(x, 2, z + i, 'cyan_shulker_box[facing=up]')
+    # Escaliers de part et d'autre de l'entrée du fond
+    for x0 in (C - 12, C + 11):
+        b.escalier(x0, 1, C + 2, 'south', 7, 2, 'waxed_cut_copper', 'waxed_cut_copper'); b.boite(x0, 7, C + 2, x0 + 1, 7, C + 7, 'air')
+        b.escalier(x0, 1, C + 2, 'south', 7, 2, 'waxed_cut_copper', 'waxed_cut_copper')
+        for z in range(C + 8, C + 14): b.p(x0, 7, z, 'waxed_cut_copper'); b.p(x0 + 1, 7, z, 'waxed_cut_copper')
+        for z in range(C + 8, C + 14):
+            for x in (x0, x0 + 1): b.boite(x, 8, z, x, 10, z, 'air')
+    # Ailes de stockage à gauche et à droite
+    for g in (0, 1):
+        x0, x1 = (0, C - R0 + 1) if g == 0 else (C + R0 - 1, 2 * C)
+        if g == 0: x0 = -4
+        else: x1 = 2 * C + 4
+        b.boite(x0, 0, C - 5, x1, 0, C + 5, 'polished_tuff'); b.boite(x0, 0, C, x1, 0, C, 'waxed_chiseled_copper')
+        for x in range(x0, x1 + 1):
+            for y in range(1, 9):
+                for z in (C - 5, C + 5): b.p(x, y, z, 'waxed_copper_block' if (x - x0) % 5 == 0 else age(y * 2))
+            for z in range(C - 5, C + 6): b.p(x, 9, z, cu(3 if abs(z - C) > 3 else 2, 'cut_copper'))
+            if (x - x0) % 5 == 2: b.p(x, 9, C, 'waxed_copper_bulb[lit=true]')
+        m = x0 if g == 0 else x1
+        b.boite(m, 1, C - 4, m, 8, C + 4, 'waxed_oxidized_cut_copper'); b.boite(m, 3, C - 2, m, 6, C + 2, 'orange_stained_glass')
+        o = C - R0 if g == 0 else C + R0
+        for x in range(o - 2, o + 3): b.boite(x, 1, C - 2, x, 4, C + 2, 'air')
+        a0 = x0 + 1 if g == 0 else x1 - 10
+        b.mur_coffres(a0, 1, C - 4, 'south', 5, 5, 'waxed_copper_chest'); b.mur_coffres(a0, 1, C + 4, 'north', 5, 5, 'waxed_oxidized_copper_chest')
+        b.barils(m + (1 if g == 0 else -1), 1, C - 2, 5, 2, 'east' if g == 0 else 'west', 'z')
+    # Entrée
+    e = C - R0
+    b.boite(C - 4, 1, e - 3, C + 4, 8, e + 2, 'waxed_cut_copper'); b.boite(C - 4, 9, e - 3, C + 4, 9, e + 2, 'waxed_oxidized_cut_copper'); b.boite(C - 2, 1, e - 3, C + 2, 6, e + 2, 'air')
+    b.boite(C - 4, 0, e - 6, C + 4, 0, e, 'polished_tuff'); b.boite(C - 1, 0, e - 6, C + 1, 0, e, 'waxed_chiseled_copper')
+    for x in (C - 3, C + 3): b.p(x, 5, e - 3, 'waxed_copper_bulb[lit=true]'); b.p(x, 10, e - 3, 'waxed_oxidized_lightning_rod[facing=up]')
+    b.ecrire('base_copper')
+
+BASES = [base_gilded, base_copper, palais_amethyste, coffre_fort, salle_de_stockage, ferme_a_spawners, villa_moderne, chateau, temple_cerisier, forteresse_nether, citadelle_end, bunker, dome_ocean, tour_de_mage, chalet, pyramide, usine_cuivre]
+def verifier_escaliers(b, nom):
+    """Chaque marche doit laisser la place de passer et mener à la suivante ou à un palier."""
+    PAS = {'north': (0, -1), 'south': (0, 1), 'east': (1, 0), 'west': (-1, 0)}
+    libre = lambda q: q not in b.m or any(k in b.m[q] for k in ('carpet', 'lantern'))
+    for (x, y, z), v in b.m.items():
+        if 'stairs[facing=' not in v or 'dark_oak' in v or 'quartz_stairs[facing=west]' in v: continue
+        dx, dz = PAS[v.split('facing=')[1].rstrip(']')]
+        if not (libre((x, y + 1, z)) and libre((x, y + 2, z))): print('  passage bouché', nom, (x, y, z), v)
+        elif libre((x + dx, y + 1, z + dz)) and libre((x + dx, y, z + dz)): print('  marche dans le vide', nom, (x, y, z), v)
+
 if __name__ == '__main__':
     os.makedirs(R, exist_ok=True)
     for f in BASES: f()

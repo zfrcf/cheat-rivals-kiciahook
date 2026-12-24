@@ -56,7 +56,7 @@ public class Cfg {
 	public double prixSkelly = 1000, debitSkelly = 0.05;
 
 	// Vol
-	public boolean fuseeConsommee = true;
+	public boolean fuseeConsommee = true, volReel = false;
 
 	// Schematic
 	public String fichier = "palais_amethyste.schem";

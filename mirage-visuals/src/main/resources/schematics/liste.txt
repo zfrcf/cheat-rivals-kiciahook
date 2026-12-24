@@ -1,3 +1,5 @@
+base_gilded
+base_copper
 palais_amethyste
 coffre_fort
 salle_de_stockage
