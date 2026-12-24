@@ -42,6 +42,8 @@ public class Cfg {
 	public String nom = "", eclats = "14K", eliminations = "1234", morts = "1411", temps = "87j", equipe = "Mirage", region = "EU";
 	public boolean sArgent = true, sEclats = true, sEliminations = true, sMorts = true, sTemps = true, sEquipe = false, sCommande = true;
 
+	/** Garder le tableau du serveur (icônes comprises) et n'y changer que les valeurs. */
+	public boolean tableauServeur = true;
 	public boolean statsVivantes = true;
 	public double tailleStats = 1, fondStats = .3, hauteurStats = .5;
 
@@ -58,7 +60,7 @@ public class Cfg {
 
 	// Schematic
 	public String fichier = "palais_amethyste.schem";
-	public boolean collisions = true;
+	public boolean collisions = true, coffresPleins = true;
 
 	// Commandes (orders)
 	public String pseudoCommandes = "";
@@ -79,6 +81,8 @@ public class Cfg {
 	private static final Path CHEMIN = FabricLoader.getInstance().getConfigDir().resolve("mirage.json");
 	public static Cfg c = new Cfg();
 
+	/** Version des réglages trouvés au lancement, 0 pour une installation neuve. */
+	static int ancienne;
 	private static boolean enAttente;
 	private static long prochaine;
 
@@ -94,6 +98,7 @@ public class Cfg {
 			if (Files.exists(CHEMIN)) {
 				Cfg lu = GSON.fromJson(Files.readString(CHEMIN), Cfg.class);
 				if (lu != null) c = lu;
+				ancienne = c.version;
 				if (c.version < 2) { c.toutCouper(); c.dejaPaiement = true; }
 			}
 		} catch (Exception e) {
@@ -109,7 +114,7 @@ public class Cfg {
 	private static void ecrire() {
 		enAttente = false;
 		prochaine = System.currentTimeMillis() + 5000;
-		c.version = 2;
+		c.version = 3;
 		c.dejaPaiement |= c.paiement;
 		try {
 			Files.createDirectories(CHEMIN.getParent());

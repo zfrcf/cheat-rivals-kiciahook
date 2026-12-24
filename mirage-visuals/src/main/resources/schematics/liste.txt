@@ -1,0 +1,15 @@
+palais_amethyste
+coffre_fort
+salle_de_stockage
+ferme_a_spawners
+villa_moderne
+chateau
+temple_cerisier
+forteresse_nether
+citadelle_end
+bunker
+dome_ocean
+tour_de_mage
+chalet
+pyramide
+usine_cuivre

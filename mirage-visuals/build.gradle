@@ -24,6 +24,7 @@ dependencies {
 	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
 	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 	productionRuntimeMods "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+	productionRuntimeMods fabricApi.module("fabric-client-gametest-api-v1", project.fabric_api_version)
 }
 
 processResources {
@@ -50,4 +51,26 @@ tasks.register('essaiJar', net.fabricmc.loom.task.prod.ClientProductionRunTask) 
 	if (project.hasProperty('autresMods')) mods.from(fileTree(project.property('autresMods').toString()) { include '*.jar' })
 	runDir = file('build/run/' + (project.findProperty('dossier') ?: 'essai-jar'))
 	if (project.hasProperty('monde')) programArgs.addAll('--quickPlaySingleplayer', project.property('monde').toString())
+}
+
+// Parcours de test dans un jeu normal, avec d'autres mods : ./gradlew essaiTests -Ppartie=jeu -PautresMods=dossier
+tasks.register('jarTests', Jar) {
+	from sourceSets.gametest.output
+	archiveClassifier = 'tests-dev'
+	destinationDirectory = layout.buildDirectory.dir('tests')
+}
+tasks.register('jarTestsRemappe', net.fabricmc.loom.task.RemapJarTask) {
+	inputFile = jarTests.archiveFile
+	dependsOn jarTests
+	archiveClassifier = 'tests'
+	destinationDirectory = layout.buildDirectory.dir('tests')
+	addNestedDependencies = false
+	classpath.from sourceSets.gametest.compileClasspath
+}
+tasks.register('essaiTests', net.fabricmc.loom.task.prod.ClientProductionRunTask) {
+	mods.from(configurations.productionRuntimeMods, jarTestsRemappe)
+	if (project.hasProperty('autresMods')) mods.from(fileTree(project.property('autresMods').toString()) { include '*.jar' })
+	def partie = (project.findProperty('partie') ?: 'jeu').toString()
+	runDir = file("build/run/pack-$partie")
+	jvmArgs.addAll('-Dfabric.client.gametest', '-Dfabric.client.gametest.disableNetworkSynchronizer=true', "-Dmirage.test=$partie", '-Xmx3G')
 }

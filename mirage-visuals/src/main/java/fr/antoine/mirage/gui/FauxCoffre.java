@@ -12,6 +12,7 @@ import net.minecraft.network.chat.Style;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -29,7 +30,7 @@ public abstract class FauxCoffre extends ContainerScreen {
 
 	private static ChestMenu menu(SimpleContainer c) {
 		var inv = Minecraft.getInstance().player.getInventory();
-		return c.getContainerSize() == 54 ? ChestMenu.sixRows(-1, inv, c) : ChestMenu.threeRows(-1, inv, c);
+		return c.getContainerSize() == 9 ? new ChestMenu(MenuType.GENERIC_9x1, -1, inv, c, 1) : c.getContainerSize() == 54 ? ChestMenu.sixRows(-1, inv, c) : ChestMenu.threeRows(-1, inv, c);
 	}
 
 	protected FauxCoffre(SimpleContainer c, Component titre) {
@@ -104,6 +105,31 @@ public abstract class FauxCoffre extends ContainerScreen {
 				if (p.is(Items.BONE)) pile.os -= pris; else pile.fleches -= pris;
 				return pris == p.getCount();
 			}
+		};
+	}
+
+	// ───────── Rangements de la fausse base ─────────
+
+	public static FauxCoffre rangement(SimpleContainer c, Component nom, boolean grand, Runnable fermer) {
+		return new FauxCoffre(c, grand ? Component.translatable("container.chestDouble") : nom) {
+			@Override protected void clic(Slot s, boolean coffre) {
+				var inv = minecraft.player.getInventory();
+				int i = s.getContainerSlot();
+				if (coffre) {
+					ItemStack p = s.getItem();
+					if (p.isEmpty()) return;
+					int reste = Fantomes.ranger(inv, p.copy());
+					c.setItem(i, reste == 0 ? ItemStack.EMPTY : p.copyWithCount(reste));
+				} else {
+					ItemStack p = Fantomes.voir(i, inv.getItem(i));
+					for (int k = 0; !p.isEmpty() && k < c.getContainerSize(); k++) if (c.getItem(k).isEmpty()) {
+						c.setItem(k, p.copy());
+						Fantomes.mettre(inv, i, ItemStack.EMPTY);
+						break;
+					}
+				}
+			}
+			@Override public void removed() { fermer.run(); }
 		};
 	}
 

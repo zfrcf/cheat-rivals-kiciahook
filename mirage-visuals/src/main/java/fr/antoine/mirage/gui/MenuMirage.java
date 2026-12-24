@@ -48,8 +48,8 @@ public class MenuMirage extends Screen {
 		new Module("stats", "Fausses stats", "Tableau à droite et /stats", () -> Cfg.c.stats, () -> Cfg.c.stats ^= true),
 		new Module("media", "Faux média", "Pseudo et badge : tab, chat, étiquette", () -> Cfg.c.media, () -> Cfg.c.media ^= true),
 		new Module("skelly", "Faux spawners", "Spawners squelette empilables", () -> Cfg.c.skelly, () -> Cfg.c.skelly ^= true),
-		new Module("elytre", "Vol elytra", "Voler avec une fausse elytra", () -> Cfg.c.elytre, () -> Cfg.c.elytre ^= true),
-		new Module("schema", "Fausse base", "Affiche un schematic en blocs pleins", () -> Cfg.c.schema, MenuMirage::basculerSchema),
+		new Module("elytre", "Vol elytra", "De fausses élytres pour voler", () -> Cfg.c.elytre, () -> Cfg.c.elytre ^= true),
+		new Module("schema", "Fausse base", "15 bases solides, coffres ouvrables", () -> Cfg.c.schema, MenuMirage::basculerSchema),
 		new Module("retouche", "Retouche d'objet", "Nom, quantité et brillance en main", null, null),
 		new Module("commandes", "Commandes", "Pseudo affiché dans les menus d'ordres", () -> Cfg.c.commandes, () -> Cfg.c.commandes ^= true),
 		new Module("recettes", "Pluie de paiements", "Faux paiements reçus dans le chat", () -> Cfg.c.recettes, () -> Cfg.c.recettes ^= true),
@@ -454,6 +454,11 @@ public class MenuMirage extends Screen {
 		int demi = (CW - 8) / 2;
 		switch (id) {
 			case "butin" -> {
+				essai(g, t, "M'en donner un de chaque", c.butin, () -> c.butin = true, () -> {
+					int n = 0;
+					for (Cfg.Echange e : c.echanges) n += Fantomes.ranger(minecraft.player.getInventory(), new ItemStack(Apparences.objet(e.de))) == 0 ? 1 : 0;
+					statut = n + " faux objets ajoutés à ton inventaire.";
+				});
 				champObjet(g, t, "de", "Objet réel", () -> de, s -> de = resoudre(s));
 				champObjet(g, t, "vers", "Affiché comme", () -> vers, s -> vers = resoudre(s));
 				ligneChamp(g, t, "prix", "Prix affiché à l'unité", () -> prix, s -> prix = s, "ex. 685M");
@@ -475,12 +480,15 @@ public class MenuMirage extends Screen {
 				ligneInter(g, t, "Faux /sell (coffre de vente)", c.fauxVendre, () -> c.fauxVendre ^= true);
 			}
 			case "solde" -> {
+				essai(g, t, "Taper /bal maintenant", c.solde, () -> c.solde = true, () -> { fermerPuis(() -> Argent.commande("bal")); });
 				ligneChamp(g, t, "montant", "Solde", () -> Texte.complet(c.montant), s -> nombre(s, v -> c.montant = v), "ex. 67T, 25.8B, 1000000");
 				for (int i = 0; i < 4; i++) { double v = new double[]{1e6, 1e9, 118e9, 67e12}[i]; int w = (CW - 12) / 4; bouton(g, t, "$" + Texte.court(v), CX + i * (w + 4), w, false, () -> { quitterChamp(); c.montant = v; sauver(); }); }
 				cy += 25;
 				note(g, "Tape /bal, /balance ou /money : la réponse affiche ce montant.");
 			}
 			case "paiement" -> {
+				deux(g, t, "pqui", "Joueur", () -> pQui, s -> pQui = s, "pcombien", "Montant", () -> pCombien, s -> pCombien = s);
+				essai(g, t, "Payer (faux)", c.paiement, () -> c.paiement = true, () -> { String q = pQui, m = pCombien; fermerPuis(() -> Argent.payer(q, Texte.lire(m))); });
 				ligneChamp(g, t, "taxe", "Taxe (%)", () -> Texte.court(c.taxe).equals("2") ? "2" : String.valueOf(c.taxe), s -> nombre(s, v -> c.taxe = Math.clamp(v, 0, 100)), "2");
 				ligneInter(g, t, "M'avertir avant un VRAI /pay", c.alerteVraiPay, () -> c.alerteVraiPay ^= true);
 				note(g, "Tape /pay Joueur 100M : rien ne part au serveur, le joueur ne reçoit rien. Si ce module est coupé, un vrai /pay demande une confirmation.");
@@ -488,6 +496,9 @@ public class MenuMirage extends Screen {
 			}
 			case "maj" -> note(g, "Après un faux /pay, « /bal Joueur » ajoute la somme versée à son solde. En solo, le solde de départ est inventé ; sur un serveur, il vient de la vraie réponse.");
 			case "stats" -> {
+				essai(g, t, "Ouvrir la fenêtre /stats", c.stats, () -> c.stats = true, () -> minecraft.setScreen(FauxCoffre.stats()));
+				ligneInter(g, t, "Garder le tableau du serveur", c.tableauServeur, () -> c.tableauServeur ^= true);
+				note(g, "Sur un serveur, ses icônes restent les siennes : seules les valeurs changent. Sinon, voici le tableau affiché :");
 				int haut = Stats.apercu(g, CX + CW / 2f, cy);
 				cy += haut + 8;
 				String[] profils = {"Débutant", "Riche", "Star", "Légende"};
@@ -514,29 +525,41 @@ public class MenuMirage extends Screen {
 				note(g, "Visible par toi seul : liste Tab, chat et étiquette. Les autres joueurs voient ton vrai pseudo.");
 			}
 			case "skelly" -> {
+				essai(g, t, "Poser 64 spawners devant moi", c.skelly, () -> c.skelly = true, () -> fermerPuis(() -> Mirage.spawners(64)));
 				champObjet(g, t, "oskelly", "Objet transformé en spawner", () -> c.objetSkelly, s -> c.objetSkelly = resoudre(s));
 				ligneChamp(g, t, "nskelly", "Nom", () -> c.nomSkelly, s -> c.nomSkelly = s, Apparences.nomSkelly());
 				ligneChamp(g, t, "pskelly", "Prix à l'unité", () -> Texte.court(c.prixSkelly), s -> nombre(s, v -> c.prixSkelly = v), "1K");
-				curseur(g, t, String.format("Production : %.2f os et flèches/s par spawner", c.debitSkelly), c.debitSkelly, .01, 1, v -> c.debitSkelly = v);
+				curseur(g, t, String.format("Production : %.2f/s par spawner", c.debitSkelly), c.debitSkelly, .01, 1, v -> c.debitSkelly = v);
 				note(g, "Pose l'objet : un spawner apparaît. Clic droit dessus avec d'autres spawners pour empiler (accroupi : toute la pile), à main nue pour ouvrir le butin.");
 				touche(g, t, "Activer / couper", Mirage.SKELLY);
 			}
 			case "elytre" -> {
+				essai(g, t, "Décoller", c.elytre, () -> c.elytre = true, () -> fermerPuis(() -> Vol.decoller(minecraft.player)));
 				ligneInter(g, t, "Décompter les fusées utilisées", c.fuseeConsommee, () -> c.fuseeConsommee ^= true);
-				note(g, "Équipe un plastron remplacé par une elytra (par défaut : plastron en cuivre), saute, puis appuie encore sur saut. Fusée en main : clic droit pour accélérer.");
+				note(g, "Tu portes de fausses élytres dès que le module est actif. Saute, puis appuie encore sur saut. Fusée en main : clic droit pour accélérer.");
 				note(g, "Solo : tu voles vraiment. Serveur privé : ton corps reste au sol, seul ton écran vole, puis tu reviens au départ. Serveur public : vol désactivé.");
 			}
 			case "schema" -> {
-				List<String> l = Schemas.fichiers();
-				libelle(g, "Construction");
-				for (String n : l) boutonLigne(g, t, n, n.equals(c.fichier), () -> { c.fichier = n; sauver(); });
-				if (l.isEmpty()) note(g, "Aucun fichier. Dépose des .schem, .litematic ou .nbt dans le dossier.");
-				bouton(g, t, "Afficher ici", CX, demi, true, this::placerSchema);
-				bouton(g, t, "Retirer", CX + demi + 8, demi, false, () -> { Blocs.enleverSchema(minecraft.level); statut = "Fausse base retirée."; });
+				bouton(g, t, "Devant moi", CX, demi, true, () -> placerSchema(true));
+				bouton(g, t, "Autour de moi", CX + demi + 8, demi, false, () -> placerSchema(false));
 				cy += 23;
+				int q = (CW - 12) / 4;
+				bouton(g, t, "Tourner", CX, q, false, () -> bouger(() -> Schemas.tourner(minecraft.level)));
+				bouton(g, t, "Monter", CX + q + 4, q, false, () -> bouger(() -> Schemas.decaler(minecraft.level, 1)));
+				bouton(g, t, "Baisser", CX + 2 * (q + 4), q, false, () -> bouger(() -> Schemas.decaler(minecraft.level, -1)));
+				bouton(g, t, "Retirer", CX + 3 * (q + 4), q, false, () -> { Blocs.enleverSchema(minecraft.level); statut = "Fausse base retirée."; });
+				cy += 26;
+				List<String> l = fichiers();
+				libelle(g, l.size() + " constructions");
+				for (int i = 0; i < l.size(); i++) {
+					String n = l.get(i);
+					bouton(g, t, Schemas.titre(n), i % 2 == 0 ? CX : CX + demi + 8, demi, n.equals(c.fichier), () -> { c.fichier = n; sauver(); });
+					if (i % 2 == 1 || i == l.size() - 1) cy += 21;
+				}
+				cy += 4;
+				deuxInter(g, t, "Blocs solides", c.collisions, () -> c.collisions ^= true, "Coffres pleins", c.coffresPleins, () -> { c.coffresPleins ^= true; Coffres.oublier(); });
+				note(g, "Blocs affichés : " + Blocs.nombreSchema() + ". Clic droit sur un coffre, un baril ou une shulker pour l'ouvrir, sur une porte pour la pousser. Tout reste sur ton écran.");
 				boutonLigne(g, t, "Ouvrir le dossier", false, () -> Util.getPlatform().openPath(Schemas.DOSSIER));
-				ligneInter(g, t, "Marcher sur les blocs (solo)", c.collisions, () -> c.collisions ^= true);
-				note(g, "Blocs affichés : " + Blocs.nombreSchema() + ". Sur un serveur, on traverse la base car elle n'existe que sur ton écran.");
 			}
 			case "retouche" -> {
 				ligneChamp(g, t, "rnom", "Nom", () -> rNom, s -> rNom = s, "inchangé");
@@ -650,14 +673,31 @@ public class MenuMirage extends Screen {
 		de = vers = prix = "";
 	}
 
-	private void placerSchema() {
+	private String pQui = "LoupTest", pCombien = "100M";
+	private List<String> listeFichiers;
+	private List<String> fichiers() { return listeFichiers != null ? listeFichiers : (listeFichiers = Schemas.fichiers()); }
+
+	/** Gros bouton qui active le module si besoin et montre tout de suite son effet. */
+	private void essai(GuiGraphics g, Theme t, String nom, boolean actif, Runnable activer, Runnable action) {
+		boutonLigne(g, t, nom, true, () -> { quitterChamp(); if (!actif) { activer.run(); sauver(); } action.run(); });
+		cy += 3;
+	}
+
+	private void fermerPuis(Runnable r) { onClose(); Simulation.plusTard(r); }
+
+	private interface Deplacement { void faire() throws java.io.IOException; }
+
+	private void bouger(Deplacement d) {
+		if (!Schemas.posee()) { statut = "Affiche d'abord une base."; return; }
+		try { d.faire(); } catch (java.io.IOException e) { statut = "Fichier illisible : " + e.getMessage(); }
+	}
+
+	private void placerSchema(boolean devant) {
 		try {
-			var l = Schemas.charger(minecraft.level, Cfg.c.fichier, minecraft.player.blockPosition());
-			Blocs.enleverSchema(minecraft.level);
+			int n = Schemas.poser(minecraft.level, minecraft.player, Cfg.c.fichier, devant);
 			Cfg.c.schema = true;
-			Blocs.placer(l);
 			sauver();
-			statut = l.size() + " blocs affichés autour de toi.";
+			statut = n + " blocs affichés.";
 		} catch (Exception e) {
 			Mirage.LOG.warn("Schematic illisible : {}", Cfg.c.fichier, e);
 			statut = "Fichier illisible : " + e.getMessage();

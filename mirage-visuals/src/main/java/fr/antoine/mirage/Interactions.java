@@ -23,13 +23,34 @@ public final class Interactions {
 
 	private Interactions() {}
 
+	/** Perché sur la fausse base, on ne touche pas au vrai monde. */
+	public static boolean loin() { return Corps.loin(Minecraft.getInstance().player); }
+
+	/** Pose une pile de faux spawners devant le joueur, sans objet en main. */
+	public static boolean poserPile(LocalPlayer j, int n) {
+		ClientLevel l = Minecraft.getInstance().level;
+		BlockPos b = BlockPos.containing(j.position().add(j.getLookAngle().multiply(1, 0, 1).normalize().scale(2.5)).add(0, .1, 0));
+		for (int dy : new int[]{0, 1, -1, 2, -2}) {
+			BlockPos p = b.above(dy);
+			if (l.getBlockState(p).canBeReplaced() && !l.getBlockState(p.below()).canBeReplaced() && Blocs.pile(p) == null) {
+				Blocs.poserSpawner(l, p, n);
+				l.playLocalSound(p, SoundEvents.METAL_PLACE, SoundSource.BLOCKS, 1, 1, false);
+				return true;
+			}
+		}
+		return false;
+	}
+
 	/** Renvoie un résultat pour intercepter le clic, null pour laisser le jeu faire. */
 	public static InteractionResult avant(LocalPlayer j, InteractionHand m, BlockHitResult h) {
 		aPoser = null;
 		if (Vol.retenir()) return InteractionResult.PASS;
 		ClientLevel l = Minecraft.getInstance().level;
 		BlockPos p = h.getBlockPos();
-		if (Blocs.estSchema(p)) return InteractionResult.PASS;
+		if (Blocs.estSchema(p)) {
+			if (m == InteractionHand.MAIN_HAND && !j.isShiftKeyDown() && Coffres.utiliser(l, p, l.getBlockState(p))) return InteractionResult.SUCCESS;
+			return InteractionResult.PASS;
+		}
 		ItemStack main = j.getItemInHand(m);
 		boolean skelly = Apparences.estSkelly(main);
 		Blocs.Pile pile = Blocs.pile(p);
@@ -47,6 +68,7 @@ public final class Interactions {
 			} else Minecraft.getInstance().setScreen(FauxCoffre.spawners(p.immutable(), pile));
 			return InteractionResult.SUCCESS;
 		}
+		if (loin()) return InteractionResult.PASS;
 		if (skelly && main.getItem() instanceof BlockItem b) {
 			if (Fantomes.voir(j.getInventory().getSelectedSlot(), main).isEmpty()) return InteractionResult.PASS;
 			BlockPlaceContext c = new BlockPlaceContext(j, m, main, h);

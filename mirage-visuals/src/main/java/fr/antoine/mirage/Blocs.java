@@ -3,6 +3,7 @@ package fr.antoine.mirage;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.BlockGetter;
@@ -12,6 +13,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.SpawnerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -54,7 +56,7 @@ public final class Blocs {
 
 	private Blocs() {}
 
-	public static void oublier() { faux.clear(); parChunk.clear(); file.clear(); actif = false; }
+	public static void oublier() { Coffres.oublier(); Schemas.oublier(); aDegager = false; faux.clear(); parChunk.clear(); file.clear(); actif = false; }
 	public static int nombreSchema() { return (int) faux.values().stream().filter(f -> f.pile == null).count() + file.size(); }
 
 	private static void ecrire(ClientLevel l, BlockPos p, BlockState s) {
@@ -113,9 +115,17 @@ public final class Blocs {
 		return f != null && f.pile == null;
 	}
 
-	public static void placer(List<Schemas.Bloc> blocs) { file.addAll(blocs); }
+	private static boolean aDegager;
+
+	public static void placer(List<Schemas.Bloc> blocs, boolean degager) { file.addAll(blocs); aDegager = degager; }
 
 	public static void enleverSchema(ClientLevel l) {
+		Coffres.oublier();
+		Schemas.oublier();
+		retirerSchema(l);
+	}
+
+	static void retirerSchema(ClientLevel l) {
 		file.clear();
 		List<BlockPos> a = faux.long2ObjectEntrySet().stream().filter(e -> e.getValue().pile == null).map(e -> BlockPos.of(e.getLongKey())).toList();
 		a.forEach(p -> retirer(l, p));
@@ -125,6 +135,16 @@ public final class Blocs {
 		for (int i = 0; i < PAR_TICK && !file.isEmpty(); i++) {
 			Schemas.Bloc b = file.poll();
 			if (l.isInsideBuildHeight(b.pos().getY()) && pile(b.pos()) == null) ajouter(l, b.pos(), b.etat(), null);
+		}
+		if (file.isEmpty() && aDegager) { aDegager = false; degager(net.minecraft.client.Minecraft.getInstance().player); }
+	}
+
+	/** La base est apparue sur le joueur : on le remonte au premier endroit libre. */
+	private static void degager(LocalPlayer j) {
+		if (!Cfg.c.collisions) return;
+		for (double dy = 0; dy <= 40; dy += .5) if (j.level().noCollision(j, j.getBoundingBox().move(0, dy, 0).deflate(.01))) {
+			if (dy > 0) { Vec3 p = j.position().add(0, dy, 0); Corps.soulever(j); j.setPos(p); j.setDeltaMovement(Vec3.ZERO); Corps.suivre(j); }
+			return;
 		}
 	}
 
@@ -156,12 +176,26 @@ public final class Blocs {
 		}
 	}
 
+	/** Vrai bloc du monde, sous la fausse base. */
+	public static BlockState reel(ClientLevel l, BlockPos p) {
+		Faux f = actif ? faux.get(p.asLong()) : null;
+		return f == null ? l.getBlockState(p) : f.reel;
+	}
+
+	/** Change l'apparence d'un bloc de la fausse base (porte, baril). */
+	static void changer(ClientLevel l, BlockPos p, BlockState s) {
+		Faux f = faux.get(p.asLong());
+		if (f == null || f.pile != null) return;
+		faux.put(p.asLong(), new Faux(s, f.reel, null));
+		ecrire(l, p, s);
+	}
+
 	/** Bloc à utiliser pour les collisions, ou null si l'état affiché convient. */
 	public static BlockState pourCollision(BlockState etat, BlockGetter g, BlockPos p) {
-		if (!(g instanceof ClientLevel) && !(g instanceof LevelChunk c && c.getLevel().isClientSide())) return null;
+		if (Cfg.c.collisions || !(g instanceof ClientLevel) && !(g instanceof LevelChunk c && c.getLevel().isClientSide())) return null;
 		Faux f = faux.get(p.asLong());
-		if (f == null || f.pile != null || f.montre != etat || f.reel == etat) return null;
-		// Marcher sur des blocs que le serveur ne voit pas n'est possible qu'en solo.
-		return Cfg.c.collisions && net.minecraft.client.Minecraft.getInstance().hasSingleplayerServer() ? null : f.reel;
+		return f == null || f.pile != null || f.montre != etat || f.reel == etat ? null : f.reel;
 	}
+
+	static boolean enFile() { return !file.isEmpty(); }
 }

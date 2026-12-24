@@ -30,23 +30,6 @@ def pilule():
     w, h = 80, 40; im = Image.new('L', (w * 8, h * 8), 0); ImageDraw.Draw(im).rounded_rectangle((0, 0, w * 8 - 1, h * 8 - 1), h * 4, fill=255)
     o = Image.new('RGBA', (w, h), (255, 255, 255, 0)); o.putalpha(im.resize((w, h), Image.LANCZOS)); o.save(d('textures', 'gui', 'sprites', 'pilule.png'))
 pilule()
-# ───────── Icônes du tableau de statistiques (pixel art 8×8, original) ─────────
-ICONES = {
-    'argent': ({'#': '#3BFF5E', 'o': '#17A834'}, ['...##...', '.######.', '##.##...', '.#####..', '...##.##', '.######.', '...oo...', '........']),
-    'eclats': ({'#': '#A92BFF', 'o': '#6D10B8', '+': '#E2A6FF'}, ['...++...', '..+##o..', '.+####o.', '+######o', '+######o', '.#####o.', '..###o..', '...oo...']),
-    'eliminations': ({'#': '#FF3B3B', 'o': '#A81616', '+': '#FFA0A0'}, ['......++', '.....+##', '....+##.', '#..+##..', '##+##...', '.###....', 'oo##....', 'oo.##...']),
-    'morts': ({'#': '#FF9A2E', 'o': '#7A3A00'}, ['.######.', '########', '#oo##oo#', '#oo##oo#', '########', '.##oo##.', '.######.', '.#.##.#.']),
-    'temps': ({'#': '#FFE23B', 'o': '#FFF6B0'}, ['.######.', '##....##', '#..o...#', '#..o...#', '#..ooo.#', '#......#', '##....##', '.######.']),
-    'equipe': ({'#': '#4FE3FF', 'o': '#C9D3DA'}, ['o###....', 'o######.', 'o#######', 'o######.', 'o###....', 'o.......', 'o.......', 'o.......']),
-    'region': ({'#': '#4F8BFF', 'o': '#3BD46A'}, ['..####..', '.#oo###.', '#ooo##o#', '##oo#oo#', '###o#oo#', '####o###', '.##oo##.', '..####..']),
-}
-for nom, (couleurs, lignes) in ICONES.items():
-    im = Image.new('RGBA', (8, 8), (0, 0, 0, 0))
-    for y, l in enumerate(lignes):
-        for x, k in enumerate(l):
-            if k != '.': im.putpixel((x, y), tuple(int(couleurs[k][i:i + 2], 16) for i in (1, 3, 5)) + (255,))
-    im.save(d('textures', 'gui', 'sprites', 'stat', nom + '.png'))
-
 def logo():
     n = 512; o = Image.new('RGBA', (n, n), (0, 0, 0, 0)); g = ImageDraw.Draw(o)
     # Une « oasis renversée » : soleil et son reflet déformé
@@ -153,49 +136,4 @@ S = {n: {"sounds": ["mirage:" + n]} for n in ('goutte', 'bulle', 'cristal')}
 S.update({n: {"sounds": [{"name": "mirage:" + n, "stream": True}]} for n in ('oasis', 'dunes', 'minuit')}); json.dump(S, open(d('sounds.json'), 'w'), indent=1)
 
 # ───────── Schematic d'exemple (Sponge v2) : palais d'améthyste ─────────
-def nbt(tag, v):
-    if tag == 1: return struct.pack('>b', v)
-    if tag == 2: return struct.pack('>h', v)
-    if tag == 3: return struct.pack('>i', v)
-    if tag == 7: return struct.pack('>i', len(v)) + bytes(v)
-    if tag == 10: return b''.join(struct.pack('>bH', k, len(n)) + n.encode() + nbt(k, x) for n, (k, x) in v.items()) + b'\0'
-def palais():
-    W, H, L = 41, 26, 41; m = {}; P = lambda x, y, z, b: m.__setitem__((x, y, z), 'minecraft:' + b) if 0 <= x < W and 0 <= y < H and 0 <= z < L else None; r = random.Random(7)
-    pierre = lambda: r.choice(['stone_bricks'] * 6 + ['andesite', 'polished_andesite', 'cracked_stone_bricks'])
-    for x in range(W):
-        for z in range(L):
-            u = abs(x - 20); v = abs(z - 20); P(x, 0, z, 'polished_andesite' if (u % 6 == 0 or v % 6 == 0) else ('polished_diorite' if (u + v) % 6 == 3 else 'smooth_stone'))
-            if max(u, v) == 20:
-                for y in range(1, 24): P(x, y, z, pierre())
-                k = v if u == 20 else u
-                if 4 <= k <= 7 or k <= 1:
-                    for y in range(3, 19 if k <= 1 else 14): P(x, y, z, 'purple_stained_glass')
-                if k in (2, 3, 8, 12, 16):
-                    for y in range(1, 24): P(x, y, z, 'polished_deepslate')
-            elif max(u, v) == 19 and (min(u, v) in (3, 9, 15)):
-                for y in range(1, 24): P(x, y, z, 'polished_diorite' if y % 8 else 'chiseled_stone_bricks')
-            if max(u, v) <= 20:
-                h = 24 - max(0, max(u, v) - 17); P(x, 25 if max(u, v) < 17 else h, z, 'polished_deepslate' if (u % 5 and v % 5) else 'purple_stained_glass')
-    for s in range(26):
-        x, z = r.choice([(r.randint(3, 37), r.choice([2, 38])), (r.choice([2, 38]), r.randint(3, 37))]); y = r.randint(7, 20)
-        for dx in (-1, 0, 1):
-            for dy in (-2, -1, 0, 1, 2):
-                for dz in (-1, 0, 1):
-                    if abs(dx) + abs(dy) + abs(dz) <= 2 and (x + dx, y + dy, z + dz) not in m: P(x + dx, y + dy, z + dz, 'amethyst_block' if r.random() < .8 else 'purple_stained_glass')
-    for x in range(17, 24):
-        for z in range(17, 24):
-            if abs(x - 20) + abs(z - 20) <= 4: P(x, 1, z, 'polished_blackstone_bricks')
-    P(20, 1, 20, 'sea_lantern'); P(20, 2, 20, 'purple_stained_glass')
-    for x, z in ((8, 8), (32, 8), (8, 32), (32, 32)):
-        for y in range(1, 5): P(x, y, z, 'amethyst_block' if y == 4 else 'polished_deepslate')
-        for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1)): P(x + a, 1, z + b, 'sea_lantern')
-    for x in range(18, 23):
-        for y in range(1, 7): P(x, y, 0, 'air')
-    pal = {'minecraft:air': 0}; data = bytearray()
-    for y in range(H):
-        for z in range(L):
-            for x in range(W): data.append(pal.setdefault(m.get((x, y, z), 'minecraft:air'), len(pal)))
-    root = {'Version': (3, 2), 'DataVersion': (3, 4671), 'Width': (2, W), 'Height': (2, H), 'Length': (2, L), 'PaletteMax': (3, len(pal)), 'Palette': (10, {k: (3, v) for k, v in pal.items()}), 'BlockData': (7, data)}
-    os.makedirs(os.path.join(R, 'schematics'), exist_ok=True)
-    with gzip.open(os.path.join(R, 'schematics', 'palais_amethyste.schem'), 'wb') as f: f.write(struct.pack('>bH', 10, 9) + b'Schematic' + nbt(10, root))
-palais()
+# Les fausses bases sont générées par generer_bases.py

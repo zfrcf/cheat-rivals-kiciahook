@@ -33,11 +33,11 @@ public final class Vol {
 	private static boolean solo() { return Minecraft.getInstance().hasSingleplayerServer(); }
 	/** Les déplacements ne doivent pas partir vers le serveur. */
 	public static boolean retenir() { return actif && !solo(); }
-	public static void oublier() { actif = false; poussee = 0; }
+	public static void oublier() { actif = false; poussee = 0; decollage = 0; }
 
 	private static boolean porteFausseElytra(LocalPlayer j) {
 		ItemStack r = j.getItemBySlot(EquipmentSlot.CHEST);
-		return !r.is(Items.ELYTRA) && Apparences.montrer(r).is(Items.ELYTRA);
+		return !r.is(Items.ELYTRA);
 	}
 
 	/** Appelé quand le joueur appuie sur saut en l'air. Renvoie true si le faux vol démarre. */
@@ -57,6 +57,16 @@ public final class Vol {
 		return true;
 	}
 
+	private static int decollage;
+
+	/** Bouton « Décoller » : saute, puis lance le vol avec une fusée. */
+	public static void decoller(LocalPlayer j) {
+		if (!Mirage.terrainPrive()) { Mirage.info("§eVol Mirage : solo et serveurs privés uniquement (risque de bannissement ailleurs)."); return; }
+		if (!j.onGround()) return;
+		j.jumpFromGround();
+		decollage = 6;
+	}
+
 	private static Double sol(LocalPlayer j) {
 		AABB b = j.getBoundingBox();
 		for (double d = 0; d <= 3; d += .0625) if (!j.level().noCollision(j, b.move(0, -d - .0625, 0))) return j.getY() - d;
@@ -71,6 +81,11 @@ public final class Vol {
 	}
 
 	static void tick(LocalPlayer j) {
+		if (decollage > 0 && --decollage == 0 && demarrer(j)) {
+			j.setXRot(-35);
+			poussee = 30;
+			j.level().playLocalSound(j.getX(), j.getY(), j.getZ(), SoundEvents.FIREWORK_ROCKET_LAUNCH, SoundSource.AMBIENT, 3, 1, false);
+		}
 		if (!actif) return;
 		duree++;
 		boolean touche = j.onGround() && duree > 3 || j.isInWater() || j.isInLava() || j.onClimbable();

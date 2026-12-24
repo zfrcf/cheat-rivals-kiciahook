@@ -40,18 +40,18 @@ abstract class MultiPlayerGameModeMixin {
 	}
 
 	@Inject(method = {"startDestroyBlock", "continueDestroyBlock"}, at = @At("HEAD"), cancellable = true)
-	private void mirage$casser(BlockPos p, Direction d, CallbackInfoReturnable<Boolean> cir) { if (Vol.retenir() || Blocs.estSchema(p)) cir.setReturnValue(false); }
+	private void mirage$casser(BlockPos p, Direction d, CallbackInfoReturnable<Boolean> cir) { if (Vol.retenir() || Interactions.loin() || Blocs.estSchema(p)) cir.setReturnValue(false); }
 
 	@Inject(method = "destroyBlock", at = @At("HEAD"))
 	private void mirage$detruit(BlockPos p, CallbackInfoReturnable<Boolean> cir) { if (Blocs.pile(p) != null) Blocs.retirer(Minecraft.getInstance().level, p); }
 
 	/** Pendant le vol fantôme, le corps réel est ailleurs : on n'attaque ni n'interagit. */
 	@Inject(method = "attack", at = @At("HEAD"), cancellable = true)
-	private void mirage$attaque(Player p, Entity e, CallbackInfo ci) { if (Vol.retenir()) ci.cancel(); }
+	private void mirage$attaque(Player p, Entity e, CallbackInfo ci) { if (Vol.retenir() || Interactions.loin()) ci.cancel(); }
 
 	@Inject(method = "interact", at = @At("HEAD"), cancellable = true)
-	private void mirage$interagir(Player p, Entity e, InteractionHand m, CallbackInfoReturnable<InteractionResult> cir) { if (Vol.retenir()) cir.setReturnValue(InteractionResult.PASS); }
+	private void mirage$interagir(Player p, Entity e, InteractionHand m, CallbackInfoReturnable<InteractionResult> cir) { if (Vol.retenir() || Interactions.loin()) cir.setReturnValue(InteractionResult.PASS); }
 
 	@Inject(method = "interactAt", at = @At("HEAD"), cancellable = true)
-	private void mirage$interagirA(Player p, Entity e, EntityHitResult h, InteractionHand m, CallbackInfoReturnable<InteractionResult> cir) { if (Vol.retenir()) cir.setReturnValue(InteractionResult.PASS); }
+	private void mirage$interagirA(Player p, Entity e, EntityHitResult h, InteractionHand m, CallbackInfoReturnable<InteractionResult> cir) { if (Vol.retenir() || Interactions.loin()) cir.setReturnValue(InteractionResult.PASS); }
 }

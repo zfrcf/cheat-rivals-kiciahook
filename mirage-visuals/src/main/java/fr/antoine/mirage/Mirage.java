@@ -1,6 +1,8 @@
 package fr.antoine.mirage;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import fr.antoine.mirage.gui.MenuMirage;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
@@ -97,9 +99,39 @@ public class Mirage implements ClientModInitializer {
 			.then(ClientCommandManager.literal("menu").executes(x -> ouvrir("")))
 			.then(ClientCommandManager.literal("stop").executes(x -> { toutCouper(); info("Mirage : §ctout est coupé§r, le jeu est normal."); return 1; }))
 			.then(ClientCommandManager.literal("solde").executes(x -> ouvrir("solde")))
+			.then(ClientCommandManager.literal("spawner").executes(x -> spawners(64))
+				.then(ClientCommandManager.argument("nombre", IntegerArgumentType.integer(1, 100_000)).executes(x -> spawners(IntegerArgumentType.getInteger(x, "nombre")))))
+			.then(ClientCommandManager.literal("voler").executes(x -> { Cfg.c.elytre = true; Cfg.enregistrer(); Vol.decoller(Minecraft.getInstance().player); return 1; }))
+			.then(ClientCommandManager.literal("base").executes(x -> ouvrir("schema"))
+				.then(ClientCommandManager.literal("retirer").executes(x -> { Blocs.enleverSchema(Minecraft.getInstance().level); return 1; }))
+				.then(ClientCommandManager.argument("nom", StringArgumentType.greedyString())
+					.suggests((x, b) -> { for (String n : Schemas.fichiers()) { String s = n.replaceAll("\\.schem$", ""); if (s.startsWith(b.getRemainingLowerCase())) b.suggest(s); } return b.buildFuture(); })
+					.executes(x -> base(StringArgumentType.getString(x, "nom")))))
 			.then(ClientCommandManager.literal("paiements").executes(x -> { Simulation.basculerRecettes(); return 1; }))
 			.then(ClientCommandManager.literal("tp").executes(x -> { Simulation.basculerTp(); return 1; }))));
 		HudElementRegistry.addLast(id("hud"), (g, delta) -> Hud.rendre(g));
+	}
+
+	public static int spawners(int n) {
+		Cfg.c.skelly = true;
+		Cfg.enregistrer();
+		boolean ok = Interactions.poserPile(Minecraft.getInstance().player, n);
+		info(ok ? "§a" + n + " faux spawners posés. Clic droit pour ouvrir." : "§cPas de place devant toi.");
+		return ok ? 1 : 0;
+	}
+
+	private static int base(String nom) {
+		Minecraft mc = Minecraft.getInstance();
+		String f = Schemas.fichiers().stream().filter(n -> n.equalsIgnoreCase(nom) || n.toLowerCase(java.util.Locale.ROOT).startsWith(nom.toLowerCase(java.util.Locale.ROOT) + ".")).findFirst().orElse(null);
+		if (f == null) { info("§cBase inconnue : " + nom); return 0; }
+		try {
+			Cfg.c.schema = true;
+			Cfg.c.fichier = f;
+			int n = Schemas.poser(mc.level, mc.player, f, true);
+			Cfg.enregistrer();
+			info("§a" + Schemas.titre(f) + " : " + n + " blocs.");
+			return 1;
+		} catch (java.io.IOException e) { info("§cFichier illisible : " + e.getMessage()); return 0; }
 	}
 
 	/** Le chat se ferme juste après la commande : on ouvre le menu au tour suivant. */
@@ -122,7 +154,10 @@ public class Mirage implements ClientModInitializer {
 	/** Un raccourci par défaut déjà pris par un autre mod (Iris utilise O et K) lui est laissé. */
 	private static void cederTouches(Minecraft mc) {
 		boolean change = false;
-		for (KeyMapping k : new KeyMapping[]{PAIEMENT, RECETTE_AUTO, RECETTE_UNE, TP_AUTO, TP_UNE, MENU}) {
+		// La 1.1.0 retirait Maj droite à cause d'un raccourci Xaero sans conflit réel.
+		if (Cfg.ancienne < 3 && MENU.isUnbound()) { MENU.setKey(MENU.getDefaultKey()); change = true; }
+		if (Cfg.ancienne < 3) Cfg.enregistrer();
+		for (KeyMapping k : new KeyMapping[]{PAIEMENT, RECETTE_AUTO, RECETTE_UNE, TP_AUTO, TP_UNE}) {
 			if (k.isUnbound() || !k.isDefault()) continue;
 			for (KeyMapping autre : mc.options.keyMappings) if (autre != k && !autre.isUnbound() && !autre.getName().startsWith("key.debug.") && autre.same(k)) {
 				LOG.info("Touche {} déjà utilisée par {} : raccourci Mirage retiré", k.saveString(), autre.getName());
@@ -138,6 +173,7 @@ public class Mirage implements ClientModInitializer {
 		Blocs.oublier();
 		Fantomes.vider();
 		Vol.oublier();
+		Corps.oublier();
 		Simulation.arreter();
 		Apparences.vider();
 		Argent.payes.clear();

@@ -4,8 +4,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.resources.Identifier;
 import net.minecraft.util.Util;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -19,7 +17,7 @@ import java.util.List;
 /** Tableau de statistiques fictives : dessin, chiffres vivants et historique des paiements simulés. */
 public final class Stats {
 	public record Paiement(String qui, double montant) {}
-	private record Ligne(Identifier icone, String valeur) {}
+	private record Ligne(String icone, int couleur, String valeur) {}
 
 	/** Du plus récent au plus ancien. */
 	public static final Deque<Paiement> paiements = new ArrayDeque<>();
@@ -32,9 +30,6 @@ public final class Stats {
 	private static boolean mort;
 
 	private Stats() {}
-
-	private static Identifier icone(String n) { return Mirage.id("stat/" + n); }
-	private static final Identifier ARGENT = icone("argent"), ECLATS = icone("eclats"), ELIM = icone("eliminations"), MORTS = icone("morts"), TEMPS = icone("temps"), EQUIPE = icone("equipe"), REGION = icone("region");
 
 	public static String nom() { return Cfg.c.nom.isBlank() ? Texte.pseudoReel() : Cfg.c.nom; }
 
@@ -76,7 +71,7 @@ public final class Stats {
 	}
 
 	/** Le solde défile jusqu'à sa nouvelle valeur au lieu de sauter. */
-	private static String argent() {
+	static String argent() {
 		double v = Cfg.c.montant;
 		long t = Util.getMillis();
 		float dt = Math.min(.1f, (t - derniereImage) / 1000f);
@@ -94,12 +89,12 @@ public final class Stats {
 	private static List<Ligne> lignes() {
 		Cfg c = Cfg.c;
 		List<Ligne> l = new ArrayList<>(7);
-		if (c.sArgent) l.add(new Ligne(ARGENT, argent()));
-		if (c.sEclats) l.add(new Ligne(ECLATS, c.eclats));
-		if (c.sEliminations) l.add(new Ligne(ELIM, c.eliminations));
-		if (c.sMorts) l.add(new Ligne(MORTS, c.morts));
-		if (c.sTemps) l.add(new Ligne(TEMPS, c.temps));
-		if (c.sEquipe) { l.add(new Ligne(EQUIPE, c.equipe)); l.add(new Ligne(REGION, c.region)); }
+		if (c.sArgent) l.add(new Ligne("$", 0x55FF55, argent()));
+		if (c.sEclats) l.add(new Ligne("★", 0xFF55FF, c.eclats));
+		if (c.sEliminations) l.add(new Ligne("🗡", 0xFF5555, c.eliminations));
+		if (c.sMorts) l.add(new Ligne("☠", 0xFFAA00, c.morts));
+		if (c.sTemps) l.add(new Ligne("⌚", 0xFFFF55, c.temps));
+		if (c.sEquipe) { l.add(new Ligne("⚑", 0x55FFFF, c.equipe)); l.add(new Ligne("☄", 0x5555FF, c.region)); }
 		return l;
 	}
 
@@ -117,10 +112,10 @@ public final class Stats {
 		g.drawString(f, nom(), 4, 4, 0xFFFFFFFF, true);
 		int y = 14;
 		for (Ligne x : l) {
-			g.blitSprite(RenderPipelines.GUI_TEXTURED, x.icone, 4, y, 8, 8, 0xFFFFFFFF);
+			g.drawString(f, x.icone, 8 - f.width(x.icone) / 2, y, 0xFF000000 | x.couleur, true);
 			g.drawString(f, x.valeur, 16, y, 0xFFFFFFFF, true);
 			long reste = finGain - Util.getMillis();
-			if (x.icone == ARGENT && plusGauche && reste > 0 && Cfg.c.statsVivantes) {
+			if (x.icone.equals("$") && plusGauche && reste > 0 && Cfg.c.statsVivantes) {
 				String s = (gain < 0 ? "-$" : "+$") + Texte.court(Math.abs(gain));
 				int a = (int) Math.clamp(reste * 255 / 500, 8, 255);
 				g.drawString(f, s, -5 - f.width(s), y, a << 24 | (gain < 0 ? 0xFF6B6B : 0x6BFF8A), true);

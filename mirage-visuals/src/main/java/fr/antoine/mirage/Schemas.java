@@ -4,7 +4,9 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.commands.arguments.blocks.BlockStateParser;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
@@ -14,6 +16,7 @@ import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.io.IOException;
@@ -32,12 +35,67 @@ public final class Schemas {
 
 	private Schemas() {}
 
+	private static final List<String> FOURNIES = new ArrayList<>();
+
 	static void preparerDossier() {
-		try {
+		try (InputStream i = Schemas.class.getResourceAsStream("/schematics/liste.txt")) {
 			Files.createDirectories(DOSSIER);
-			Path p = DOSSIER.resolve("palais_amethyste.schem");
-			if (!Files.exists(p)) try (InputStream i = Schemas.class.getResourceAsStream("/schematics/palais_amethyste.schem")) { if (i != null) Files.copy(i, p); }
+			if (i != null) for (String n : new String(i.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).split("\\R")) if (!n.isBlank()) FOURNIES.add(n.trim() + ".schem");
+			for (String n : FOURNIES) try (InputStream f = Schemas.class.getResourceAsStream("/schematics/" + n)) {
+				// Les bases fournies suivent la version du mod ; les tiennes ne sont jamais touchées.
+				if (f != null) Files.copy(f, DOSSIER.resolve(n), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+			}
 		} catch (IOException e) { Mirage.LOG.warn("Dossier des schematics inaccessible", e); }
+	}
+
+	/** palais_amethyste.schem → Palais amethyste */
+	public static String titre(String f) {
+		String n = f.replaceAll("\\.(schem|litematic|nbt)$", "").replace('_', ' ');
+		String joli = switch (n) {
+			case "palais amethyste" -> "Palais d'améthyste";
+			case "coffre fort" -> "Coffre-fort";
+			case "ferme a spawners" -> "Ferme à spawners";
+			case "chateau" -> "Château";
+			case "temple cerisier" -> "Temple cerisier";
+			case "forteresse nether" -> "Forteresse Nether";
+			case "citadelle end" -> "Citadelle de l'End";
+			case "dome ocean" -> "Dôme océan";
+			case "usine cuivre" -> "Usine de cuivre";
+			default -> null;
+		};
+		if (joli != null) return joli;
+		return n.isEmpty() ? f : Character.toUpperCase(n.charAt(0)) + n.substring(1);
+	}
+
+	// ───────── Placement ─────────
+
+	private static String nom;
+	private static BlockPos centre;
+	private static Rotation tour = Rotation.NONE;
+	private static int profondeur;
+
+	/** Pose la base choisie, entrée face au joueur ({@code devant}) ou centrée sur lui. */
+	public static int poser(ClientLevel l, LocalPlayer j, String fichier, boolean devant) throws IOException {
+		Direction d = j.getDirection();
+		tour = switch (d) { case WEST -> Rotation.CLOCKWISE_90; case NORTH -> Rotation.CLOCKWISE_180; case EAST -> Rotation.COUNTERCLOCKWISE_90; default -> Rotation.NONE; };
+		nom = fichier;
+		BlockPos p = j.blockPosition();
+		charger(l, fichier, p, tour);
+		centre = devant ? p.relative(d, profondeur / 2 + 3) : p;
+		return rafraichir(l, true);
+	}
+
+	public static boolean posee() { return centre != null; }
+	static void oublier() { centre = null; }
+
+	public static void tourner(ClientLevel l) throws IOException { tour = tour.getRotated(Rotation.CLOCKWISE_90); rafraichir(l, true); }
+	public static void decaler(ClientLevel l, int dy) throws IOException { centre = centre.above(dy); rafraichir(l, true); }
+
+	private static int rafraichir(ClientLevel l, boolean degager) throws IOException {
+		List<Bloc> b = charger(l, nom, centre, tour);
+		Blocs.retirerSchema(l);
+		Blocs.placer(b, degager);
+		return b.size();
 	}
 
 	public static List<String> fichiers() {
@@ -47,11 +105,15 @@ public final class Schemas {
 	}
 
 	/** Charge et centre la construction sur {@code base} (sol au niveau des pieds - 1). */
-	public static List<Bloc> charger(ClientLevel l, String nom, BlockPos base) throws IOException {
+	public static List<Bloc> charger(ClientLevel l, String nom, BlockPos base, Rotation tour) throws IOException {
 		CompoundTag t = NbtIo.readCompressed(DOSSIER.resolve(Path.of(nom).getFileName()), NbtAccounter.create(512L << 20));
 		HolderLookup<Block> r = l.registryAccess().lookupOrThrow(Registries.BLOCK);
 		List<Bloc> b = nom.endsWith(".litematic") ? litematic(t, r) : nom.endsWith(".nbt") ? structure(t, r) : sponge(t, r);
 		if (b.isEmpty()) throw new IOException("aucun bloc");
+		int za = Integer.MAX_VALUE, zb = Integer.MIN_VALUE;
+		for (Bloc c : b) { za = Math.min(za, c.pos.getZ()); zb = Math.max(zb, c.pos.getZ()); }
+		profondeur = zb - za + 1;
+		if (tour != Rotation.NONE) b.replaceAll(c -> new Bloc(c.pos.rotate(tour), c.etat.rotate(tour)));
 		int x0 = Integer.MAX_VALUE, y0 = x0, z0 = x0, x1 = Integer.MIN_VALUE, z1 = x1;
 		for (Bloc c : b) {
 			x0 = Math.min(x0, c.pos.getX()); x1 = Math.max(x1, c.pos.getX()); y0 = Math.min(y0, c.pos.getY());

@@ -8,7 +8,7 @@ Mod client Fabric pour Minecraft Java **1.21.11** : il change ce que **toi seul*
 2. Télécharger [Fabric API](https://modrinth.com/mod/fabric-api) pour 1.21.11.
 3. Mettre les deux fichiers dans le dossier `mods` du profil :
    - `fabric-api-….jar`
-   - `mirage-visuals-1.21.11-1.1.0.jar`
+   - `mirage-visuals-1.21.11-1.2.0.jar`
 4. Lancer le jeu, entrer dans un monde, taper **`/mirage`** (ou Maj droite).
 
 À l'installation, **tout est coupé** : le jeu reste normal tant que tu n'actives rien.
@@ -19,6 +19,9 @@ Mod client Fabric pour Minecraft Java **1.21.11** : il change ce que **toi seul*
 |---|---|
 | `/mirage` | Ouvrir le menu |
 | `/mirage stop` | Tout couper d'un coup |
+| `/mirage base <nom>` | Afficher une fausse base devant toi (`/mirage base retirer` pour l'enlever) |
+| `/mirage spawner <nombre>` | Poser une pile de faux spawners |
+| `/mirage voler` | Décoller avec de fausses élytres |
 | `/mirage solde` | Ouvrir le menu sur le faux solde |
 | `/mirage paiements` | Pluie de paiements : marche / arrêt |
 | `/mirage tp` | Pluie de demandes de TP : marche / arrêt |
@@ -40,11 +43,11 @@ Si un autre mod utilise déjà une de ces touches (Iris prend O et K), Mirage la
 | Faux solde | Répond à `/bal`. |
 | Faux /pay | Simule `/pay Joueur 100M` avec la taxe. Rien n'est envoyé au serveur. |
 | Solde des autres | `/bal Joueur` ajoute ce que tu lui as « versé ». |
-| Fausses stats | Tableau à droite et fenêtre `/stats` : 4 profils tout prêts, taille, fond et hauteur réglables, solde qui défile, morts et éliminations comptées. |
+| Fausses stats | Change les valeurs du tableau du serveur en gardant ses icônes (ou affiche le sien s'il n'y en a pas), et ouvre une fenêtre `/stats` : 4 profils tout prêts, taille, fond et hauteur réglables, solde qui défile, morts et éliminations comptées. |
 | Faux média | Pseudo et badge dans la liste Tab, le chat et l'étiquette. |
 | Faux spawners | Poser une bûche de sapin affiche un spawner squelette empilable, avec son coffre d'os et de flèches. |
-| Vol elytra | Voler avec une fausse elytra. Saut, puis saut en l'air, fusée au clic droit. |
-| Fausse base | Affiche un `.schem`, `.litematic` ou `.nbt` en blocs pleins. |
+| Vol elytra | Tu portes de fausses élytres dès que le module est actif. Saut, puis saut en l'air, fusée au clic droit. |
+| Fausse base | 15 bases fournies, ou tes `.schem`, `.litematic` et `.nbt`. Blocs solides, coffres, barils, shulkers et portes qui s'ouvrent (contenu visuel). |
 | Retouche d'objet | Change le nom, la quantité et la brillance de l'objet en main. |
 | Commandes | Remplace ton pseudo dans les menus d'ordres. |
 | Pluies | Faux paiements et fausses demandes de TP dans le chat. |
@@ -57,7 +60,7 @@ Pour ajouter tes constructions : `.minecraft/mirage/schematics` (bouton « Ouvri
 
 - **Serveurs publics** : une petite mention « MIRAGE · visuels fictifs » s'affiche tant que de faux montants sont visibles. Elle évite qu'une capture serve à arnaquer quelqu'un. Elle n'apparaît ni en solo, ni en LAN, ni sur une adresse locale.
 - **Vol** : réel en solo. Sur un serveur privé, ton corps reste au sol et seul ton écran vole. Désactivé sur les serveurs publics, où ce serait une triche.
-- **Fausse base** : on marche dessus en solo, on la traverse sur un serveur.
+- **Fausse base en multijoueur** : le serveur ne connaît pas ces blocs. Il reçoit la position d'un « corps réel » qui te suit sur le vrai terrain, et un vrai obstacle t'arrête aussi. Les autres joueurs te voient donc au sol. En hauteur, tu ne peux pas agir sur le vrai monde. Sur un serveur public, on ne monte pas à plus de 4 blocs, et un anti-triche peut quand même réagir.
 - Même purement visuel, ce type de mod peut être interdit par le règlement d'un serveur public. À vérifier avant de l'utiliser.
 
 ## Pour développer
@@ -66,9 +69,11 @@ Java 25 est requis pour compiler (le mod tourne avec Java 21).
 
 ```
 ./gradlew build                                  # crée build/libs/mirage-visuals-….jar
-./gradlew runClientGameTest -Ppartie=menu        # parcours automatique avec captures (menu, jeu ou serveur)
+./gradlew runClientGameTest -Ppartie=menu        # parcours automatique avec captures (menu, jeu, serveur, base, galerie)
+./gradlew essaiTests -Ppartie=jeu -PautresMods=X # même parcours avec le vrai .jar et d'autres mods
 ./gradlew essaiJar                               # lance le vrai .jar dans un jeu normal
-python3 outils/generer_ressources.py             # régénère textures, sons et palais de démonstration
+python3 outils/generer_ressources.py             # régénère textures et sons
+python3 outils/generer_bases.py                  # régénère les 15 fausses bases
 ```
 
 Images, sons et musiques générés pour ce projet.
