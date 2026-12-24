@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "mirage-test",
+  "version": "1",
+  "name": "Tests Mirage",
+  "environment": "*",
+  "entrypoints": { "fabric-client-gametest": ["fr.antoine.mirage.test.TestMirage"] },
+  "mixins": ["mirage-test.mixins.json"],
+  "depends": { "mirage": "*" }
+}

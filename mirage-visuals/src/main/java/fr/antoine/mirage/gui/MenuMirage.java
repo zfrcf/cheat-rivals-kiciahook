@@ -332,7 +332,7 @@ public class MenuMirage extends Screen {
 		Dessin.texte(g, n1, CX, cy, .85f, 0xFFD9CFD8, true);
 		Dessin.texte(g, n2, CX + w + 8, cy, .85f, 0xFFD9CFD8, true);
 		cy += 11;
-		champ(g, t, i1, CX, cy, w, l1, e1, "");
+		champ(g, t, i1, CX, cy, w, l1, e1, i1.equals("nom") ? Texte.pseudoReel() : "");
 		champ(g, t, i2, CX + w + 8, cy, w, l2, e2, "");
 		cy += 23;
 	}
@@ -436,11 +436,11 @@ public class MenuMirage extends Screen {
 					icone(g, Apparences.objet(e.de), CX + 4, cy + 2, .85f);
 					Dessin.texte(g, "→", CX + 21, cy + 5, .9f, GRIS, false);
 					icone(g, Apparences.objet(e.vers), CX + 32, cy + 2, .85f);
-					Dessin.texte(g, Dessin.tronquer(e.vers.replace("minecraft:", ""), CW - 120, .85f, false), CX + 50, cy + 5.5f, .85f, TXT, false);
+					Dessin.texte(g, Dessin.tronquer(Apparences.nom(e.vers), CW - 120, .85f, false), CX + 50, cy + 5.5f, .85f, TXT, false);
 					String p = "$" + Texte.court(e.prix);
 					Dessin.texte(g, p, CX + CW - 22 - Dessin.largeur(p, true) * .85f, cy + 5.5f, .85f, 0xFF7CF29A, true);
 					Dessin.texte(g, "×", CX + CW - 13, cy + 4, 1.1f, 0xFFFF7A7A, true);
-					zone(CX + CW - 18, cy, 18, 18, () -> { Sons.clic(); c.echanges.remove(e); sauver(); statut = "Retiré : " + e.de; });
+					zone(CX + CW - 18, cy, 18, 18, () -> { Sons.clic(); c.echanges.remove(e); sauver(); statut = "Retiré : " + Apparences.nom(e.de); });
 					cy += 21;
 				}
 				ligneInter(g, t, "Faux /sell (coffre de vente)", c.fauxVendre, () -> c.fauxVendre ^= true);
@@ -611,7 +611,7 @@ public class MenuMirage extends Screen {
 		Cfg.c.echanges.removeIf(e -> e.de.equals(de));
 		Cfg.c.echanges.add(new Cfg.Echange(de, vers, p));
 		sauver();
-		statut = "Ajouté : " + de.replace("minecraft:", "") + " → " + vers.replace("minecraft:", "");
+		statut = "Ajouté : " + Apparences.nom(de) + " → " + Apparences.nom(vers);
 		de = vers = prix = "";
 	}
 
@@ -710,7 +710,8 @@ public class MenuMirage extends Screen {
 		Quaternionf q = new Quaternionf().rotateZ((float) Math.PI), q2 = new Quaternionf().rotateX((float) Math.toRadians(vert * 12));
 		q.mul(q2);
 		int x0 = Math.round(ox + x * ech), y0 = Math.round(oy + y * ech), x1 = Math.round(ox + (x + w) * ech), y1 = Math.round(oy + (y + h) * ech);
-		g.submitEntityRenderState(e, 62 * ech, new Vector3f(0, 1.8f / 2 + .06f, 0), q, q2, x0, y0, x1, y1);
+		boolean dragon = c.chapeau.equals("dragon");
+		g.submitEntityRenderState(e, (dragon ? 46 : 62) * ech, new Vector3f(0, 1.8f / 2 + (dragon ? .3f : .06f), 0), q, q2, x0, y0, x1, y1);
 		if (c.modeLarp) {
 			int i = 0;
 			for (int k = 0; k < VOITURES.length; k++) if (VOITURES[k][0].equals(c.voiture)) i = k;

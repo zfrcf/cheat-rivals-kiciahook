@@ -21,7 +21,7 @@ public final class Hud {
 		boolean menu = mc.screen instanceof MenuMirage;
 		if (Cfg.c.liste && !menu && !mc.getDebugOverlay().showDebugScreen()) liste(g);
 		if (Cfg.c.solde && Cfg.c.cadreSolde && !menu) solde(g);
-		if (Cfg.c.stats) stats(g);
+		if (Cfg.c.stats && !menu) stats(g);
 		if (!(mc.screen instanceof fr.antoine.mirage.gui.FauxCoffre)) badge(g);
 	}
 
@@ -36,27 +36,25 @@ public final class Hud {
 
 	private static void ligne(GuiGraphics g, String nom, boolean on, int y, Theme t) {
 		Dessin.texte(g, nom, 12, y, .85f, 0xFFECE6EC, false);
-		Dessin.carte(g, 92, y - 1, 22, 9, on ? Theme.a(0xE0, t.accent) : 0x50FFFFFF, 0);
-		Dessin.centre(g, on ? "ON" : "OFF", 103, y, .7f, on ? Theme.SUR_ACCENT : 0xFFB0B0B0, true);
+		Dessin.carte(g, 108, y - 1, 22, 9, on ? Theme.a(0xE0, t.accent) : 0x50FFFFFF, 0);
+		Dessin.centre(g, on ? "ON" : "OFF", 119, y, .7f, on ? Theme.SUR_ACCENT : 0xFFB0B0B0, true);
 	}
 
 	private static void liste(GuiGraphics g) {
 		Theme t = Theme.actuel();
 		List<String> l = new ArrayList<>();
-		if (Cfg.c.butin) for (Cfg.Echange e : Cfg.c.echanges) l.add(court(e.de) + " → " + court(e.vers));
+		if (Cfg.c.butin) for (Cfg.Echange e : Cfg.c.echanges) l.add(Apparences.nom(e.de) + " → " + Apparences.nom(e.vers));
 		int n = Math.min(4, l.size()), h = 54 + (l.isEmpty() ? 0 : 12 + n * 9 + (l.size() > n ? 9 : 0));
-		Dessin.panneau(g, 5, 5, 116, h, Theme.a(0xC8, t.sombre), Theme.a(0x55, t.accent));
+		Dessin.panneau(g, 5, 5, 132, h, Theme.a(0xC8, t.sombre), Theme.a(0x55, t.accent));
 		Dessin.texte(g, "Mirage Visuals", 12, 11, 1, Theme.a(0xFF, t.accent), true);
 		ligne(g, "Faux butin", Cfg.c.butin, 25, t);
 		ligne(g, "Faux solde", Cfg.c.solde, 35, t);
 		ligne(g, "Faux /pay", Cfg.c.paiement, 45, t);
 		if (l.isEmpty()) return;
 		Dessin.texte(g, "Objets remplacés", 12, 57, .85f, Theme.a(0xFF, t.accent), true);
-		for (int i = 0; i < n; i++) Dessin.texte(g, Dessin.tronquer(l.get(i), 100, .8f, false), 14, 67 + i * 9, .8f, 0xFFD8D2DA, false);
+		for (int i = 0; i < n; i++) Dessin.texte(g, Dessin.tronquer(l.get(i), 118, .8f, false), 14, 67 + i * 9, .8f, 0xFFD8D2DA, false);
 		if (l.size() > n) Dessin.texte(g, "+" + (l.size() - n) + " de plus", 14, 67 + n * 9, .8f, 0xFF9A949C, false);
 	}
-
-	private static String court(String id) { return id.replace("minecraft:", ""); }
 
 	private static void solde(GuiGraphics g) {
 		Theme t = Theme.actuel();

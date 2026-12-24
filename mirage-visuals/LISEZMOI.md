@@ -1,0 +1,64 @@
+# Mirage Visuals
+
+Mod client Fabric pour Minecraft Java **1.21.11** : il change ce que **toi seul** vois à l'écran (faux solde, faux paiements, objets remplacés, faux spawners, fausse base…) pour tes vidéos et tes délires. Le serveur et les autres joueurs ne voient rien.
+
+## Installation
+
+1. Installer [Fabric](https://fabricmc.net/use/installer/) pour Minecraft 1.21.11 (loader 0.17 ou plus récent).
+2. Télécharger [Fabric API](https://modrinth.com/mod/fabric-api) pour 1.21.11.
+3. Mettre les deux fichiers dans le dossier `mods` du profil :
+   - `fabric-api-….jar`
+   - `mirage-visuals-1.21.11-1.0.0.jar`
+4. Lancer le jeu, entrer dans un monde, appuyer sur **Maj droite**.
+
+## Touches
+
+| Touche | Action |
+|---|---|
+| Maj droite | Ouvrir le menu |
+| O | Activer / couper le faux `/pay` |
+| K / J | Pluie de paiements : marche-arrêt / un seul |
+| I / U | Pluie de demandes de TP : marche-arrêt / une seule |
+
+Elles se changent dans Options → Commandes → Mirage Visuals.
+
+## Modules
+
+| Module | Effet |
+|---|---|
+| Faux butin | Remplace un objet par un autre (icône, nom, prix, objet porté). Par défaut : plastron en cuivre et redstone → élytres, diamant → netherite, sable → débris antiques. Ajoute un faux `/sell`. |
+| Faux solde | Répond à `/bal` et affiche un cadre en haut à droite. |
+| Faux /pay | Simule `/pay Joueur 100M` avec la taxe. Rien n'est envoyé au serveur. |
+| Solde des autres | `/bal Joueur` ajoute ce que tu lui as « versé ». |
+| Fausses stats | Tableau à droite de l'écran et fenêtre `/stats`. |
+| Faux média | Pseudo et badge dans la liste Tab, le chat et l'étiquette. |
+| Faux spawners | Poser une bûche de sapin affiche un spawner squelette empilable, avec son coffre d'os et de flèches. |
+| Vol elytra | Voler avec une fausse elytra. Saut, puis saut en l'air, fusée au clic droit. |
+| Fausse base | Affiche un `.schem`, `.litematic` ou `.nbt` en blocs pleins. |
+| Retouche d'objet | Change le nom, la quantité et la brillance de l'objet en main. |
+| Commandes | Remplace ton pseudo dans les menus d'ordres. |
+| Pluies | Faux paiements et fausses demandes de TP dans le chat. |
+
+Côté « Client » : réglages (sons, musiques, langue des messages), avatar et 13 thèmes.
+
+Pour ajouter tes constructions : `.minecraft/mirage/schematics` (bouton « Ouvrir le dossier »).
+
+## Limites voulues
+
+- **Serveurs publics** : une petite mention « MIRAGE · visuels fictifs » s'affiche tant que de faux montants sont visibles. Elle évite qu'une capture serve à arnaquer quelqu'un. Elle n'apparaît ni en solo, ni en LAN, ni sur une adresse locale.
+- **Vol** : réel en solo. Sur un serveur privé, ton corps reste au sol et seul ton écran vole. Désactivé sur les serveurs publics, où ce serait une triche.
+- **Fausse base** : on marche dessus en solo, on la traverse sur un serveur.
+- Même purement visuel, ce type de mod peut être interdit par le règlement d'un serveur public. À vérifier avant de l'utiliser.
+
+## Pour développer
+
+Java 25 est requis pour compiler (le mod tourne avec Java 21).
+
+```
+./gradlew build                                  # crée build/libs/mirage-visuals-….jar
+./gradlew runClientGameTest -Ppartie=menu        # parcours automatique avec captures (menu, jeu ou serveur)
+./gradlew essaiJar                               # lance le vrai .jar dans un jeu normal
+python3 outils/generer_ressources.py             # régénère textures, sons et palais de démonstration
+```
+
+Police Inter sous licence SIL OFL (`assets/mirage/font/licence_inter.txt`). Images, sons et musiques générés pour ce projet.

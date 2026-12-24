@@ -40,8 +40,14 @@ public final class Apparences {
 		return i == null ? Items.AIR : BuiltInRegistries.ITEM.getOptional(i).orElse(Items.AIR);
 	}
 
+	/** Nom affiché d'un objet dans la langue du jeu. */
+	public static String nom(String id) {
+		Item i = objet(id);
+		return i == null ? id.replace("minecraft:", "") : Component.translatable(i.getDescriptionId()).getString();
+	}
+
 	public static String nomSkelly() {
-		return !Cfg.c.nomSkelly.isBlank() ? Cfg.c.nomSkelly : Texte.t("Générateur", "Spawner");
+		return !Cfg.c.nomSkelly.isBlank() ? Cfg.c.nomSkelly : Texte.t("Spawner squelette", "Skeleton Spawner");
 	}
 
 	private static Modele modele(Item item) {

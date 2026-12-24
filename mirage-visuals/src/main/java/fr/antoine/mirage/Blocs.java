@@ -89,6 +89,13 @@ public final class Blocs {
 		return f == null ? null : f.pile;
 	}
 
+	/** Un faux spawner se casse à la vitesse du vrai bloc qu'il cache. */
+	public static BlockState reelSousPile(BlockGetter g, BlockPos p) {
+		if (!(g instanceof ClientLevel)) return null;
+		Faux f = faux.get(p.asLong());
+		return f == null || f.pile == null ? null : f.reel;
+	}
+
 	public static void poserSpawner(ClientLevel l, BlockPos p, int n) { ajouter(l, p.immutable(), Blocks.SPAWNER.defaultBlockState(), new Pile(n)); }
 
 	// ───────── Schematic ─────────
