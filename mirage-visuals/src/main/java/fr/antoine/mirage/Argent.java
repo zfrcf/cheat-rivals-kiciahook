@@ -55,14 +55,13 @@ public final class Argent {
 					dire(Component.literal(Texte.t("Tu as ", "You have ")).append(Texte.argentTexte(Texte.complet(c.montant)).withStyle(ChatFormatting.GREEN)));
 					return false;
 				}
-				if (!c.majSolde || connue("bal", "balance", "money")) return true;
-				double base = 1e5 * (1 + Math.floorMod(a[1].toLowerCase(Locale.ROOT).hashCode(), 900));
-				dire(soldeAutrui(a[1], base + payes.getOrDefault(a[1].toLowerCase(Locale.ROOT), 0.0)));
+				if (!c.majSolde || connue("bal", "balance", "money") && !c.soldes.containsKey(a[1].toLowerCase(Locale.ROOT))) return true;
+				dire(soldeAutrui(a[1], soldeDe(a[1])));
 				return false;
 			}
 			case "stats" -> {
-				if (!c.stats || !c.sCommande || a.length > 1) return true;
-				ouvrir(FauxCoffre.stats());
+				if (!c.stats || !c.sCommande || a.length > 2) return true;
+				ouvrir(a.length == 1 || a[1].equalsIgnoreCase(Texte.pseudoReel()) || a[1].equalsIgnoreCase(Stats.nom()) ? FauxCoffre.stats() : FauxCoffre.statsDe(a[1]));
 				return false;
 			}
 			case "sell" -> {
@@ -70,8 +69,47 @@ public final class Argent {
 				ouvrir(FauxCoffre.vente());
 				return false;
 			}
+			case "baltop" -> {
+				if (!c.solde || !c.fauxClassement) return true;
+				classement();
+				return false;
+			}
+			case "order", "orders" -> {
+				if (!c.commandes || !c.fauxOrdres || a.length > 1) return true;
+				ouvrir(FauxCoffre.ordres());
+				return false;
+			}
 			default -> { return true; }
 		}
+	}
+
+	/** Solde affiché pour un joueur : celui choisi dans le menu, sinon un montant inventé mais stable, plus nos faux paiements. */
+	public static double soldeDe(String qui) {
+		String k = qui.toLowerCase(Locale.ROOT);
+		return Cfg.c.soldes.getOrDefault(k, 1e5 * (1 + Math.floorMod(k.hashCode(), 900))) + payes.getOrDefault(k, 0.0);
+	}
+
+	/** Faux /baltop : des pseudos inventés, et le joueur à la place que lui vaut son solde. */
+	private static void classement() {
+		var r = new java.util.Random(System.currentTimeMillis() / 86_400_000L);
+		java.util.List<Map.Entry<String, Double>> l = new java.util.ArrayList<>();
+		double v = 412e9;
+		for (int i = 0; i < 10; i++) { l.add(Map.entry(Simulation.pseudo(r), v)); v *= .55 + r.nextDouble() * .35; }
+		Cfg.c.soldes.forEach((q, s) -> l.add(Map.entry(q, soldeDe(q))));
+		Map.Entry<String, Double> moi = Map.entry(Stats.nom(), Cfg.c.montant);
+		l.add(moi);
+		l.sort(Map.Entry.<String, Double>comparingByValue().reversed());
+		dire(Component.literal(Texte.t("─── Les plus riches ───", "─── Richest players ───")).withStyle(ChatFormatting.GOLD));
+		for (int i = 0; i < l.size(); i++) {
+			boolean m = l.get(i) == moi;
+			if (i >= 10 && !m) continue;
+			dire(Component.literal("#" + (i + 1) + " ").withStyle(ChatFormatting.GRAY).append(Component.literal(l.get(i).getKey()).withStyle(m ? ChatFormatting.YELLOW : ChatFormatting.WHITE)).append(" ").append(Texte.argent(l.get(i).getValue())));
+		}
+	}
+
+	/** Petit tintement de paiement. */
+	static void tinter(float ton) {
+		if (Cfg.c.sonPaiement) Minecraft.getInstance().getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.EXPERIENCE_ORB_PICKUP, ton, .5f));
 	}
 
 	/** L'écran de chat se ferme juste après l'envoi : on ouvre le nôtre au tour suivant. */
@@ -99,6 +137,7 @@ public final class Argent {
 		if (taxe > 0) m.append(Component.literal(" (+").withStyle(ChatFormatting.GRAY)).append(Component.literal("$").withStyle(ChatFormatting.GREEN))
 			.append(Component.literal(Texte.court(taxe) + Texte.t(" de taxe)", " tax)")).withStyle(ChatFormatting.GRAY));
 		dire(m);
+		tinter(.8f);
 	}
 
 	public static void crediter(double v) { Cfg.c.montant += v; Cfg.plusTard(); Stats.gain(v); }
@@ -114,6 +153,7 @@ public final class Argent {
 		if (!Cfg.c.majSolde || payes.isEmpty()) return c;
 		Matcher m = SOLDE.matcher(c.getString().trim());
 		if (!m.matches()) return c;
+		if (Cfg.c.soldes.containsKey(m.group(1).toLowerCase(Locale.ROOT))) return c;
 		Double plus = payes.get(m.group(1).toLowerCase(Locale.ROOT));
 		double base = Texte.lire(m.group(2));
 		return plus == null || Double.isNaN(base) ? c : Component.literal(m.group(1) + (c.getString().contains(" has ") ? " has " : " a ")).append(Texte.argent(base + plus));

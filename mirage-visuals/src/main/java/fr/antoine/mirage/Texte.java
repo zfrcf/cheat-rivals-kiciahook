@@ -61,7 +61,7 @@ public final class Texte {
 	public static MutableComponent pseudoMedia() {
 		String n = Cfg.c.pseudoMedia.isBlank() ? pseudoReel() : Cfg.c.pseudoMedia;
 		MutableComponent r = Component.empty();
-		if (!Cfg.c.badge.isBlank()) r.append(Component.literal("[" + Cfg.c.badge + "] ").withStyle(ChatFormatting.LIGHT_PURPLE));
+		if (!Cfg.c.badge.isBlank()) r.append(Component.literal("[" + Cfg.c.badge + "] ").withStyle(java.util.Objects.requireNonNullElse(ChatFormatting.getByName(Cfg.c.couleurBadge), ChatFormatting.LIGHT_PURPLE)));
 		return r.append(Component.literal(n).withStyle(ChatFormatting.WHITE));
 	}
 

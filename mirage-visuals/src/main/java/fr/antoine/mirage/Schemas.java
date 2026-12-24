@@ -88,6 +88,37 @@ public final class Schemas {
 	}
 
 	public static boolean posee() { return centre != null; }
+
+	/** Écrit la base affichée, changements compris, dans un nouveau .schem ; renvoie son nom. */
+	public static String enregistrer(ClientLevel l) throws IOException {
+		Rotation inverse = tour == Rotation.CLOCKWISE_90 ? Rotation.COUNTERCLOCKWISE_90 : tour == Rotation.COUNTERCLOCKWISE_90 ? Rotation.CLOCKWISE_90 : tour;
+		List<Bloc> b = Blocs.construction().stream().map(c -> new Bloc(c.pos.rotate(inverse), c.etat.rotate(inverse))).toList();
+		if (b.isEmpty()) throw new IOException("aucune base affichée");
+		int x0 = Integer.MAX_VALUE, y0 = x0, z0 = x0, x1 = Integer.MIN_VALUE, y1 = x1, z1 = x1;
+		for (Bloc c : b) {
+			x0 = Math.min(x0, c.pos.getX()); y0 = Math.min(y0, c.pos.getY()); z0 = Math.min(z0, c.pos.getZ());
+			x1 = Math.max(x1, c.pos.getX()); y1 = Math.max(y1, c.pos.getY()); z1 = Math.max(z1, c.pos.getZ());
+		}
+		int w = x1 - x0 + 1, h = y1 - y0 + 1, p = z1 - z0 + 1;
+		java.util.Map<String, Integer> pal = new java.util.LinkedHashMap<>();
+		pal.put("minecraft:air", 0);
+		int[] cases = new int[w * h * p];
+		for (Bloc c : b) cases[((c.pos.getY() - y0) * p + c.pos.getZ() - z0) * w + c.pos.getX() - x0] = pal.computeIfAbsent(BlockStateParser.serialize(c.etat), k -> pal.size());
+		var d = new java.io.ByteArrayOutputStream(cases.length);
+		for (int v : cases) { while (v > 127) { d.write(v & 127 | 128); v >>>= 7; } d.write(v); }
+		CompoundTag t = new CompoundTag(), pt = new CompoundTag();
+		pal.forEach(pt::putInt);
+		t.putInt("Version", 2);
+		t.putInt("DataVersion", net.minecraft.SharedConstants.getCurrentVersion().dataVersion().version());
+		t.putShort("Width", (short) w); t.putShort("Height", (short) h); t.putShort("Length", (short) p);
+		t.putInt("PaletteMax", pal.size());
+		t.put("Palette", pt);
+		t.putByteArray("BlockData", d.toByteArray());
+		String base = nom.replaceAll("\\.(schem|litematic|nbt)$", "").replaceAll("_perso\\d*$", "") + "_perso", f = base + ".schem";
+		for (int i = 2; Files.exists(DOSSIER.resolve(f)); i++) f = base + i + ".schem";
+		NbtIo.writeCompressed(t, DOSSIER.resolve(f));
+		return f;
+	}
 	static void oublier() { centre = null; }
 
 	public static void tourner(ClientLevel l) throws IOException { tour = tour.getRotated(Rotation.CLOCKWISE_90); rafraichir(l, true); }

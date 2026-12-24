@@ -39,18 +39,18 @@ Si un autre mod utilise déjà une de ces touches (Iris prend O et K), Mirage la
 
 | Module | Effet |
 |---|---|
-| Faux butin | Remplace un objet par un autre (icône, nom, prix, objet porté). Par défaut : plastron en cuivre et redstone → élytres, diamant → netherite, sable → débris antiques. Ajoute un faux `/sell`. |
-| Faux solde | Répond à `/bal`. |
-| Faux /pay | Simule `/pay Joueur 100M` avec la taxe. Rien n'est envoyé au serveur. |
-| Solde des autres | `/bal Joueur` ajoute ce que tu lui as « versé ». |
-| Fausses stats | Change les valeurs du tableau du serveur en gardant ses icônes (ou affiche le sien s'il n'y en a pas), et ouvre une fenêtre `/stats` : 4 profils tout prêts, taille, fond et hauteur réglables, solde qui défile, morts et éliminations comptées. |
-| Faux média | Pseudo et badge dans la liste Tab, le chat et l'étiquette. |
-| Faux spawners | Poser une bûche de sapin affiche un spawner squelette empilable, avec son coffre d'os et de flèches. |
-| Vol elytra | Le plastron en cuivre prend l'apparence des élytres. Il faut le porter pour voler. Saut, puis saut en l'air, fusée au clic droit. |
-| Fausse base | 17 bases fournies, ou tes `.schem`, `.litematic` et `.nbt`. Blocs solides, coffres, barils, shulkers et portes qui s'ouvrent (contenu visuel). |
-| Retouche d'objet | Change le nom, la quantité et la brillance de l'objet en main. |
-| Commandes | Remplace ton pseudo dans les menus d'ordres. |
-| Pluies | Faux paiements et fausses demandes de TP dans le chat. |
+| Faux butin | Remplace un objet par un autre (icône, nom, prix, objet porté), avec 3 packs tout prêts : Richesse, Nether, End. Ajoute un faux `/sell`. |
+| Faux solde | Répond à `/bal` et te place dans un faux `/baltop`. |
+| Faux /pay | Simule `/pay Joueur 100M` avec la taxe et un son. Rien n'est envoyé au serveur. |
+| Solde des autres | Choisis ce que `/bal Joueur` affiche. Tes faux paiements s'y ajoutent. |
+| Fausses stats | Change les valeurs du tableau du serveur en gardant ses icônes (ou affiche le sien s'il n'y en a pas). `/stats` et `/stats Joueur` ouvrent une fausse fenêtre. 4 profils, taille, fond et hauteur réglables. |
+| Faux média | Pseudo et badge (MEDIA, YOUTUBE, TIKTOK, TWITCH ou au choix, 9 couleurs) dans la liste Tab, le chat et l'étiquette. |
+| Faux spawners | 7 créatures : squelette, zombie, creeper, araignée, blaze, golem de fer, enderman. Empilables, avec leur butin, sa valeur et le gain par heure. |
+| Vol elytra | Le plastron en cuivre prend l'apparence des élytres. Il faut le porter pour voler. Saut, puis saut en l'air, fusée au clic droit, puissance réglable. |
+| Fausse base | 17 bases fournies, ou tes `.schem`, `.litematic` et `.nbt`. Blocs solides, coffres et portes qui s'ouvrent, spawners avec leur interface. Tu peux poser et casser des blocs (clic molette : 64 du bloc visé) et enregistrer le résultat dans un nouveau `.schem`. |
+| Retouche d'objet | Change le nom, sa couleur, la quantité, la brillance et les enchantements de l'objet en main. |
+| Commandes | Faux menu `/order` où livrer tes faux objets, et ton pseudo remplacé dans les menus d'ordres. |
+| Pluies | Faux paiements (avec son) et fausses demandes de TP, vers toi ou vers eux. |
 
 Côté « Client » : réglages (sons, musiques, langue des messages), avatar et 13 thèmes.
 
@@ -60,7 +60,7 @@ Pour ajouter tes constructions : `.minecraft/mirage/schematics` (bouton « Ouvri
 
 - **Serveurs publics** : une petite mention « MIRAGE · visuels fictifs » s'affiche tant que de faux montants sont visibles. Elle évite qu'une capture serve à arnaquer quelqu'un. Elle n'apparaît ni en solo, ni en LAN, ni sur une adresse locale.
 - **Vol** : seulement visuel. Ton vrai personnage reste sur place et tu y reviens en te posant. Sur un serveur public, tu restes à moins de 40 blocs de lui, et ton client ne peut rien toucher pendant ce temps. Un réglage permet de vraiment voler en solo.
-- **Extérieur caché** : une fois dans la base, une paroi de roche l'entoure et rien du dehors ne se voit (ciel, terrain, joueurs, animaux). On la traverse pour sortir. De l'extérieur, la façade reste visible. Se coupe avec « Cacher l'extérieur ». Les minicartes et les coordonnées des autres mods ne sont pas masquées.
+- **Extérieur caché** : une fois dans la base, une paroi de roche l'entoure et rien du dehors ne se voit (ciel, terrain, joueurs, animaux). On la traverse pour sortir. De l'extérieur, la façade reste visible. Se coupe avec « Cacher l'extérieur ». La minicarte Xaero, ses repères et la position dans F3 sont masqués aussi (réglage « Cacher carte et coordonnées »). La grande carte Xaero (touche M) reste accessible.
 - **Personnage immobile** : dès que tu y entres, ton personnage s'immobilise à l'entrée pour le serveur et seul ton écran se promène. En sortant, tu reprends là où il attend. Pendant ce temps, tu ne peux pas agir sur le vrai monde ; des dégâts te ramènent à lui. Sur un serveur public, tu ne t'éloignes pas de plus de 80 blocs. Attention : le serveur te voit inactif, il peut donc t'expulser pour inactivité.
 - Même purement visuel, ce type de mod peut être interdit par le règlement d'un serveur public. À vérifier avant de l'utiliser.
 

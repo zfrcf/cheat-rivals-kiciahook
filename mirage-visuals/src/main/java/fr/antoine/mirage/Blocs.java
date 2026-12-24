@@ -6,7 +6,6 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
@@ -27,11 +26,12 @@ public final class Blocs {
 	private static final int DRAPEAUX = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS;
 	private static final int PAR_TICK = 6000;
 
-	/** Pile de spawners squelette posée. */
+	/** Pile de faux spawners posée. os et fleches comptent les deux produits de la créature. */
 	public static final class Pile {
 		public int nombre;
 		public double os, fleches;
 		public long dernier = System.currentTimeMillis();
+		public final Creature creature = Creature.actuelle();
 		Pile(int n) { nombre = n; }
 
 		/** Production depuis le dernier passage, plafonnée à la capacité affichée. */
@@ -64,7 +64,7 @@ public final class Blocs {
 
 	private static void ecrire(ClientLevel l, BlockPos p, BlockState s) {
 		l.setBlock(p, s, DRAPEAUX);
-		if (s.is(Blocks.SPAWNER) && l.getBlockEntity(p) instanceof SpawnerBlockEntity b) b.setEntityId(EntityType.SKELETON, l.getRandom());
+		if (s.is(Blocks.SPAWNER) && l.getBlockEntity(p) instanceof SpawnerBlockEntity b) { Pile n = pileOuverte(p); b.setEntityId((n == null ? Creature.actuelle() : n.creature).entite, l.getRandom()); }
 	}
 
 	private static void ajouter(ClientLevel l, BlockPos p, BlockState montre, Pile pile) {
@@ -251,6 +251,16 @@ public final class Blocs {
 		long t = System.nanoTime();
 		if (voulu) enfermer(l); else liberer(l);
 		Mirage.LOG.debug("Extérieur {} en {} ms", voulu ? "caché" : "rendu", (System.nanoTime() - t) / 1_000_000);
+	}
+
+	/** Des faux blocs sont affichés, ou une base est en train de l'être. */
+	static boolean present() { return actif || zone != null; }
+
+	/** La fausse base telle qu'elle est affichée, sans la paroi ni le terrain effacé. */
+	static List<Schemas.Bloc> construction() {
+		List<Schemas.Bloc> l = new java.util.ArrayList<>();
+		for (long k : base.toLongArray()) { Faux f = faux.get(k); if (f != null && f.pile == null && !f.montre.isAir()) l.add(new Schemas.Bloc(BlockPos.of(k), f.montre)); }
+		return l;
 	}
 
 	/** Le joueur est-il dans l'emprise de la fausse base ? */

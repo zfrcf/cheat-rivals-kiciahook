@@ -123,11 +123,15 @@ public class TestMirage implements FabricClientGameTest {
 			clic(657, 416);
 			verifier("module coupé au clic", mc -> !Cfg.c.media);
 			clic(400, 118); // carte « Faux butin »
-			clic(960, 192); x.getInput().typeChars("cobblestone"); x.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_RETURN);
-			clic(960, 257); x.getInput().typeChars("beacon"); x.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_RETURN);
-			clic(960, 322); x.getInput().typeChars("2.5M");
+			clic(828, 194);
+			verifier("pack ajouté", mc -> Cfg.c.echanges.stream().anyMatch(e -> e.vers.equals("minecraft:diamond_block")));
+			x.runOnClient(mc -> Cfg.c.echanges.removeIf(e -> !List.of("minecraft:copper_chestplate", "minecraft:diamond", "minecraft:redstone", "minecraft:sand").contains(e.de)));
+			x.waitTicks(3);
+			clic(960, 259); x.getInput().typeChars("cobblestone"); x.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_RETURN);
+			clic(960, 324); x.getInput().typeChars("beacon"); x.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_RETURN);
+			clic(960, 389); x.getInput().typeChars("2.5M");
 			photo("saisie");
-			clic(864, 365);
+			clic(864, 432);
 			verifier("échange ajouté", mc -> Cfg.c.echanges.stream().anyMatch(e -> e.de.equals("minecraft:cobblestone") && e.vers.equals("minecraft:beacon") && e.prix == 2.5e6));
 			photo("ajoute");
 			clic(180, 116); x.getInput().typeChars("vol");
@@ -317,6 +321,52 @@ public class TestMirage implements FabricClientGameTest {
 			s.runCommand("tp @a 0.5 -60 0.5 0 45");
 			x.waitTicks(20);
 		});
+		etape("nouveautés des modules", () -> {
+			x.runOnClient(mc -> { Fantomes.vider(); Cfg.c.commandes = true; Cfg.c.soldes.put("louptest", 2.5e9); Cfg.enregistrer(); fr.antoine.mirage.Argent.payes.clear(); });
+			taper("/bal LoupTest");
+			verifier("solde choisi", mc -> dernier(mc).equals("LoupTest a $2.5B"));
+			taper("/baltop");
+			photo("module_baltop");
+			verifier("classement", mc -> dernier(mc).startsWith("#"));
+			taper("/stats LoupTest");
+			x.waitTicks(3);
+			verifier("stats d'un autre", mc -> mc.screen instanceof FauxCoffre f && f.getTitle().getString().equals("Stats de LoupTest"));
+			fermer();
+			taper("/order");
+			x.waitTicks(3);
+			photo("module_ordres");
+			var voulu = x.computeOnClient(mc -> ((FauxCoffre) mc.screen).getMenu().getSlot(0).getItem().getItem());
+			x.runOnClient(mc -> Fantomes.mettre(mc.player.getInventory(), 8, new ItemStack(voulu, 1)));
+			double avant = x.computeOnClient(mc -> Cfg.c.montant);
+			x.getInput().setCursorPos(640 + (8 + 8 - 88) * 2, 380 - hauteur() + (18 + 8) * 2);
+			x.waitTicks(2);
+			x.getInput().pressMouse(0);
+			x.waitTicks(4);
+			verifier("ordre livré", mc -> Cfg.c.montant > avant && dernier(mc).startsWith("Tu as livré"));
+			fermer();
+			x.runOnClient(mc -> { Cfg.c.commandes = false; Cfg.c.typeSkelly = "blaze"; mc.player.setXRot(20); });
+			s.runCommand("tp @a 0.5 -60 0.5 0 20");
+			x.waitTicks(6);
+			x.runOnClient(mc -> Mirage.spawners(256));
+			x.waitTicks(4);
+			BlockPos q = x.computeOnClient(mc -> { for (BlockPos a : BlockPos.betweenClosed(-4, -62, -4, 4, -57, 5)) if (Blocs.pile(a) != null) return a.immutable(); return null; });
+			regarder(q);
+			x.runOnClient(mc -> { Blocs.pile(q).dernier -= 600_000; mc.player.getInventory().setSelectedSlot(7); });
+			x.getInput().pressMouse(1);
+			x.waitTicks(5);
+			verifier("spawner blaze", mc -> mc.screen instanceof FauxCoffre f && f.getTitle().getString().equals("256 SPAWNERS BLAZE") && f.getMenu().getSlot(0).getItem().is(Items.BLAZE_ROD));
+			photo("module_blaze");
+			fermer();
+			x.runOnClient(mc -> { Cfg.c.typeSkelly = "squelette"; Blocs.toutEnlever(mc.level); mc.player.getInventory().setSelectedSlot(0); mc.setScreen(new MenuMirage()); MenuMirage.allerA("retouche"); });
+			x.waitTicks(4);
+			clic(1174, 294);
+			clic(960, 380);
+			photo("module_retouche");
+			fermer();
+			verifier("enchantements", mc -> Fantomes.a(0));
+			x.runOnClient(mc -> { Fantomes.vider(); Cfg.c.soldes.clear(); });
+			x.waitTicks(3);
+		});
 		etape("spawner", () -> {
 			x.runOnClient(mc -> { mc.player.getInventory().setSelectedSlot(2); });
 			s.runCommand("tp @a 0.5 -60 0.5 0 45");
@@ -367,6 +417,8 @@ public class TestMirage implements FabricClientGameTest {
 		});
 		vol(s, true);
 	}
+
+	private static String dernier(Minecraft mc) { return ((fr.antoine.mirage.test.mixin.ChatAcces) mc.gui.getChat()).mirage$messages().getFirst().content().getString(); }
 
 	/** Ouvre la page d'un module et clique sur son gros bouton. */
 	private void essayer(String page) {
@@ -658,6 +710,20 @@ public class TestMirage implements FabricClientGameTest {
 				verifier("sol percé, roche dessous", mc -> mc.level.getBlockState(sol).isAir() && mc.level.getBlockState(sol.below()).isSolidRender() && !mc.level.getBlockState(sol.below()).is(Blocks.DIRT));
 				if (s.computeOnServer(sv -> sv.overworld().getBlockState(sol)) != vraiSol) throw new AssertionError("le vrai sol a changé");
 				if (s.computeOnServer(sv -> !sv.overworld().getBlockState(sol.above()).isAir())) throw new AssertionError("bloc posé pour de vrai");
+				// Les changements s'enregistrent, orientation comprise
+				x.runOnClient(mc -> {
+					Schemas.tourner(mc.level);
+				});
+				x.waitTicks(20);
+				x.runOnClient(mc -> {
+					String f = Schemas.enregistrer(mc.level);
+					int a = Schemas.charger(mc.level, "base_copper.schem", BlockPos.ZERO, net.minecraft.world.level.block.Rotation.NONE).size();
+					var o = new java.util.HashSet<>(Schemas.charger(mc.level, "base_copper.schem", BlockPos.ZERO, net.minecraft.world.level.block.Rotation.NONE));
+					var n = new java.util.HashSet<>(Schemas.charger(mc.level, f, BlockPos.ZERO, net.minecraft.world.level.block.Rotation.NONE));
+					java.nio.file.Files.delete(Schemas.DOSSIER.resolve(f));
+					if (!o.equals(n)) { var d = new java.util.HashSet<>(o); d.removeAll(n); throw new AssertionError("base enregistrée différente : " + a + " / " + n.size() + " ex. " + d.stream().limit(3).toList()); }
+				});
+				for (int i = 0; i < 3; i++) { x.runOnClient(mc -> Schemas.tourner(mc.level)); x.waitTicks(20); }
 				// Paroi incassable
 				verifier("paroi incassable", mc -> { BlockPos r = null; for (BlockPos a : BlockPos.betweenClosed(-2, -58, -4, 2, -57, 6)) if (Blocs.estSchema(a) && mc.level.getBlockState(a).is(Blocks.DEEPSLATE)) r = a.immutable(); return r != null && !fr.antoine.mirage.Chantier.frapper(r); });
 				// Coffre posé à la main : vide ; porte : deux moitiés

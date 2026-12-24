@@ -64,7 +64,7 @@ public abstract class FauxCoffre extends ContainerScreen {
 	// ───────── Pile de spawners ─────────
 
 	public static FauxCoffre spawners(BlockPos pos, Blocs.Pile pile) {
-		return new FauxCoffre(new SimpleContainer(54), Component.literal(pile.nombre + Texte.t(" SPAWNERS SQUELETTE", " SKELETON SPAWNERS"))) {
+		return new FauxCoffre(new SimpleContainer(54), Component.literal(pile.creature.titre(pile.nombre))) {
 			{ maj(); }
 
 			private int remplir(int i, Item item, int n) {
@@ -76,12 +76,15 @@ public abstract class FauxCoffre extends ContainerScreen {
 				if (Blocs.pileOuverte(pos) != pile) { onClose(); return; }
 				pile.produire();
 				for (int i = 0; i < 45; i++) c.setItem(i, ItemStack.EMPTY);
-				remplir(remplir(0, Items.BONE, (int) pile.os), Items.ARROW, (int) pile.fleches);
+				remplir(remplir(0, pile.creature.a, (int) pile.os), pile.creature.b, (int) pile.fleches);
 				int pc = (int) (100 * (pile.os + pile.fleches) / Blocs.CAPACITE);
 				c.setItem(48, icone(Items.GOLD_INGOT, Texte.t("Tout vendre", "Sell All"), ChatFormatting.GOLD, Texte.t("Clique pour vendre tout le butin", "Click to sell all loot")));
-				c.setItem(49, icone(Items.SKELETON_SKULL, title.getString(), ChatFormatting.GREEN, "(" + pc + Texte.t(" % rempli)", "% filled)")));
+				c.setItem(49, icone(pile.creature.icone, title.getString(), ChatFormatting.GREEN, "(" + pc + Texte.t(" % rempli)", "% filled)"),
+					Texte.t("Vaut $", "Worth $") + Texte.court(valeur()), Texte.t("Rapporte $", "Makes $") + Texte.court(pile.nombre * Cfg.c.debitSkelly * 3600 * (pile.creature.prixA + pile.creature.prixB)) + Texte.t(" par heure", " per hour")));
 				c.setItem(50, icone(Items.DROPPER, Texte.t("Tout récupérer", "Take all"), ChatFormatting.AQUA));
 			}
+
+			private double valeur() { return (int) pile.os * pile.creature.prixA + (int) pile.fleches * pile.creature.prixB; }
 
 			@Override protected void clic(Slot s, boolean coffre) {
 				if (!coffre) return;
@@ -91,7 +94,7 @@ public abstract class FauxCoffre extends ContainerScreen {
 				if (i == 48) {
 					int n = (int) pile.os + (int) pile.fleches;
 					if (n == 0) return;
-					double v = (int) pile.os * 90.0 + (int) pile.fleches * 45.0;
+					double v = valeur();
 					pile.os = pile.fleches = 0;
 					Argent.crediter(v);
 					Argent.dire(Component.literal(Texte.t("Tu as vendu " + n + " objets pour ", "You sold " + n + " items for ")).append(Texte.argent(v)));
@@ -102,7 +105,7 @@ public abstract class FauxCoffre extends ContainerScreen {
 
 			private boolean prendre(ItemStack p) {
 				int pris = p.getCount() - Fantomes.ranger(minecraft.player.getInventory(), p);
-				if (p.is(Items.BONE)) pile.os -= pris; else pile.fleches -= pris;
+				if (p.is(pile.creature.a)) pile.os -= pris; else pile.fleches -= pris;
 				return pris == p.getCount();
 			}
 		};
@@ -177,24 +180,103 @@ public abstract class FauxCoffre extends ContainerScreen {
 
 	public static FauxCoffre stats() {
 		Cfg k = Cfg.c;
-		FauxCoffre f = new FauxCoffre(new SimpleContainer(27), Component.literal(Texte.t("Stats de " + Stats.nom(), Stats.nom() + "'s stats"))) {
+		return stats(Stats.nom(), ResolvableProfile.createResolved(Minecraft.getInstance().getGameProfile()), k.montant, k.eclats, k.eliminations, k.morts, k.temps, k.equipe, k.region);
+	}
+
+	/** Statistiques inventées pour un autre joueur : toujours les mêmes pour un même pseudo. */
+	public static FauxCoffre statsDe(String nom) {
+		var r = new java.util.Random(nom.toLowerCase(java.util.Locale.ROOT).hashCode());
+		int e = r.nextInt(3000), m = 20 + r.nextInt(2500);
+		return stats(nom, ResolvableProfile.createUnresolved(nom), Argent.soldeDe(nom), Texte.court(r.nextInt(40_000)), String.valueOf(e), String.valueOf(m), 1 + r.nextInt(160) + Texte.t("j", "D"), "—", new String[]{"EU", "NA", "AS"}[r.nextInt(3)]);
+	}
+
+	private static FauxCoffre stats(String nom, ResolvableProfile profil, double argent, String eclats, String elim, String morts, String temps, String equipe, String region) {
+		FauxCoffre f = new FauxCoffre(new SimpleContainer(27), Component.literal(Texte.t("Stats de " + nom, nom + "'s stats"))) {
 			@Override protected void clic(Slot s, boolean coffre) { if (coffre && !s.getItem().is(Items.BLACK_STAINED_GLASS_PANE)) Sons.clic(); }
 		};
+		vitrer(f, 0, 27);
+		ItemStack tete = icone(Items.PLAYER_HEAD, nom, ChatFormatting.YELLOW, Texte.t("Équipe : ", "Team: ") + equipe, Texte.t("Région : ", "Region: ") + region);
+		tete.set(DataComponents.PROFILE, profil);
+		f.c.setItem(4, tete);
+		stat(f, 10, Items.EMERALD, Texte.t("Argent", "Money"), ChatFormatting.GREEN, "$" + Texte.court(argent), "$" + Texte.complet(argent));
+		stat(f, 11, Items.AMETHYST_SHARD, Texte.t("Éclats", "Shards"), ChatFormatting.LIGHT_PURPLE, eclats, null);
+		stat(f, 12, Items.DIAMOND_SWORD, Texte.t("Éliminations", "Kills"), ChatFormatting.RED, elim, null);
+		stat(f, 13, Items.SKELETON_SKULL, Texte.t("Morts", "Deaths"), ChatFormatting.GOLD, morts, null);
+		double e = Texte.lire(elim), m = Texte.lire(morts);
+		stat(f, 14, Items.TARGET, "Ratio", ChatFormatting.WHITE, Double.isNaN(e) || Double.isNaN(m) ? "—" : String.format(java.util.Locale.ROOT, "%.2f", e / Math.max(1, m)), null);
+		stat(f, 15, Items.CLOCK, Texte.t("Temps de jeu", "Playtime"), ChatFormatting.YELLOW, temps, null);
+		stat(f, 16, Items.COMPASS, Texte.t("Équipe", "Team"), ChatFormatting.AQUA, equipe, region);
+		return f;
+	}
+
+	private static void vitrer(FauxCoffre f, int a, int b) {
 		ItemStack vitre = new ItemStack(Items.BLACK_STAINED_GLASS_PANE);
 		vitre.set(DataComponents.TOOLTIP_DISPLAY, new TooltipDisplay(true, new java.util.LinkedHashSet<>()));
-		for (int i = 0; i < 27; i++) f.c.setItem(i, vitre.copy());
-		ItemStack tete = icone(Items.PLAYER_HEAD, Stats.nom(), ChatFormatting.YELLOW, Texte.t("Équipe : ", "Team: ") + k.equipe, Texte.t("Région : ", "Region: ") + k.region);
-		tete.set(DataComponents.PROFILE, ResolvableProfile.createResolved(Minecraft.getInstance().getGameProfile()));
-		f.c.setItem(4, tete);
-		stat(f, 10, Items.EMERALD, Texte.t("Argent", "Money"), ChatFormatting.GREEN, "$" + Texte.court(k.montant), "$" + Texte.complet(k.montant));
-		stat(f, 11, Items.AMETHYST_SHARD, Texte.t("Éclats", "Shards"), ChatFormatting.LIGHT_PURPLE, k.eclats, null);
-		stat(f, 12, Items.DIAMOND_SWORD, Texte.t("Éliminations", "Kills"), ChatFormatting.RED, k.eliminations, null);
-		stat(f, 13, Items.SKELETON_SKULL, Texte.t("Morts", "Deaths"), ChatFormatting.GOLD, k.morts, null);
-		double e = Texte.lire(k.eliminations), m = Texte.lire(k.morts);
-		stat(f, 14, Items.TARGET, "Ratio", ChatFormatting.WHITE, Double.isNaN(e) || Double.isNaN(m) ? "—" : String.format(java.util.Locale.ROOT, "%.2f", e / Math.max(1, m)), null);
-		stat(f, 15, Items.CLOCK, Texte.t("Temps de jeu", "Playtime"), ChatFormatting.YELLOW, k.temps, null);
-		stat(f, 16, Items.COMPASS, Texte.t("Équipe", "Team"), ChatFormatting.AQUA, k.equipe, k.region);
-		return f;
+		for (int i = a; i < b; i++) f.c.setItem(i, vitre.copy());
+	}
+
+	// ───────── /order ─────────
+
+	private record Ordre(Item objet, double prix, int voulu, String qui) {}
+	private static final Object[][] DEMANDES = {{Items.BONE, 90}, {Items.ARROW, 45}, {Items.NETHERITE_INGOT, 18e6}, {Items.ELYTRA, 685e6}, {Items.DIAMOND, 25e3}, {Items.TOTEM_OF_UNDYING, 1.2e6}, {Items.ENCHANTED_GOLDEN_APPLE, 9e6},
+		{Items.OBSIDIAN, 150}, {Items.END_CRYSTAL, 6e3}, {Items.GUNPOWDER, 160}, {Items.ENDER_PEARL, 300}, {Items.GOLDEN_CARROT, 420}, {Items.EXPERIENCE_BOTTLE, 900}, {Items.SHULKER_SHELL, 2.4e6}, {Items.BLAZE_ROD, 260},
+		{Items.SPAWNER, 4.5e6}, {Items.IRON_INGOT, 220}, {Items.ANCIENT_DEBRIS, 7.7e6}, {Items.SPRUCE_LOG, 60}, {Items.KELP, 12}, {Items.SUGAR_CANE, 18}};
+
+	/** Faux menu d'ordres : on livre ce qu'on a (à l'écran) dans l'inventaire et le faux solde monte. */
+	public static FauxCoffre ordres() {
+		return new FauxCoffre(new SimpleContainer(54), Component.literal(Texte.t("Ordres", "Orders"))) {
+			private final java.util.List<Ordre> l = new java.util.ArrayList<>();
+			{ melanger(); }
+
+			private void melanger() {
+				l.clear();
+				var r = new java.util.Random();
+				// Un objet déjà remplacé par « Faux butin » s'afficherait autrement que ce qui est demandé.
+				List<Object[]> possibles = java.util.Arrays.stream(DEMANDES).filter(d -> Apparences.montrer(new ItemStack((Item) d[0])).is((Item) d[0])).toList();
+				for (int i = 0; i < 45; i++) {
+					Object[] d = possibles.get(r.nextInt(possibles.size()));
+					double prix = ((Number) d[1]).doubleValue() * (.8 + r.nextDouble() * .5);
+					l.add(new Ordre((Item) d[0], prix, prix > 1e5 ? 1 + r.nextInt(64) : 1000 * (1 + r.nextInt(900)), Simulation.pseudo()));
+				}
+				l.sort(java.util.Comparator.comparingDouble(o -> -o.prix * o.voulu));
+				for (int i = 0; i < 45; i++) dessiner(i);
+				vitrer(this, 45, 54);
+				c.setItem(49, icone(Items.SUNFLOWER, Texte.t("Actualiser", "Refresh"), ChatFormatting.GOLD, Texte.t("Affiche d'autres ordres", "Show other orders")));
+			}
+
+			private void dessiner(int i) {
+				Ordre o = l.get(i);
+				ItemStack p = new ItemStack(o.objet);
+				p.set(DataComponents.LORE, new ItemLore(List.of(gris("$" + Texte.court(o.prix) + Texte.t(" l'unité", " each"), ChatFormatting.GREEN), gris(Texte.court(o.voulu) + Texte.t(" demandés", " wanted"), ChatFormatting.WHITE),
+					gris(Texte.t("par ", "by ") + o.qui, ChatFormatting.GRAY), gris(Texte.t("Clique pour livrer", "Click to deliver"), ChatFormatting.YELLOW))));
+				c.setItem(i, p);
+			}
+
+			private Component gris(String t, ChatFormatting f) { return Component.literal(t).withStyle(Style.EMPTY.withItalic(false).withColor(f)); }
+
+			@Override protected void clic(Slot s, boolean coffre) {
+				if (!coffre) return;
+				int i = s.getContainerSlot();
+				Sons.clic();
+				if (i == 49) { melanger(); return; }
+				if (i >= 45) return;
+				Ordre o = l.get(i);
+				var inv = minecraft.player.getInventory();
+				int n = 0;
+				for (int k = 0; k < 36 && n < o.voulu; k++) {
+					ItemStack p = Fantomes.voir(k, inv.getItem(k));
+					if (p.isEmpty() || !Apparences.montrer(p).is(o.objet)) continue;
+					int pris = Math.min(p.getCount(), o.voulu - n);
+					Fantomes.enlever(inv, k, pris);
+					n += pris;
+				}
+				if (n == 0) { Argent.dire(Component.literal(Texte.t("Tu n'as pas cet objet.", "You don't have this item.")).withStyle(ChatFormatting.RED)); return; }
+				Argent.crediter(n * o.prix);
+				Argent.dire(Component.literal(Texte.t("Tu as livré ", "You delivered ") + n + " ").append(new ItemStack(o.objet).getHoverName()).append(Texte.t(" pour ", " for ")).append(Texte.argent(n * o.prix)));
+				l.set(i, new Ordre(o.objet, o.prix, Math.max(1, o.voulu - n), o.qui));
+				dessiner(i);
+			}
+		};
 	}
 
 	private static void stat(FauxCoffre f, int i, Item objet, String nom, ChatFormatting coul, String valeur, String detail) {

@@ -23,7 +23,9 @@ public final class Simulation {
 	public static boolean tpActifs() { return tps; }
 	public static void arreter() { recettes = tps = false; attente.clear(); }
 
-	public static String pseudo() {
+	public static String pseudo() { return pseudo(R); }
+
+	static String pseudo(Random R) {
 		String s = A[R.nextInt(A.length)] + (R.nextInt(3) == 0 ? "_" : "") + B[R.nextInt(B.length)];
 		if (R.nextInt(3) != 0) s += R.nextInt(R.nextBoolean() ? 100 : 10000);
 		return (R.nextInt(4) == 0 ? "." : "") + s;
@@ -49,12 +51,14 @@ public final class Simulation {
 		if (Cfg.c.recetteCredite) Argent.crediter(v);
 		String qui = pseudo();
 		Stats.historique(qui, v);
+		Argent.tinter(1.1f);
 		Argent.dire(Component.literal(qui + Texte.t(" t'a payé ", " paid you ")).append(Texte.argent(v)));
 	}
 
 	public static void demandeTp() {
 		if (!Cfg.c.tp) return;
-		Argent.dire(Component.literal(pseudo()).withStyle(ChatFormatting.WHITE).append(Component.literal(Texte.t(" t'a envoyé une demande de téléportation", " sent you a teleport here request")).withStyle(ChatFormatting.GRAY)));
+		boolean ici = Cfg.c.typeTp.equals("ici") || Cfg.c.typeTp.equals("melange") && R.nextBoolean();
+		Argent.dire(Component.literal(pseudo()).withStyle(ChatFormatting.WHITE).append(Component.literal(ici ? Texte.t(" t'invite à te téléporter à lui", " sent you a teleport here request") : Texte.t(" veut se téléporter à toi", " sent you a teleport request")).withStyle(ChatFormatting.GRAY)));
 		Argent.dire(Component.literal(Texte.t("Tape ", "Type ")).withStyle(ChatFormatting.GRAY).append(Component.literal("/tpaccept").withStyle(ChatFormatting.GREEN)).append(Component.literal(Texte.t(" pour accepter", " to accept"))));
 	}
 

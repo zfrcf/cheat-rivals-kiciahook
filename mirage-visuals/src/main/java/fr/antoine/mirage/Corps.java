@@ -44,7 +44,7 @@ public final class Corps {
 	public static void oublier() { fige = interieur = libre = false; reel = avant = null; }
 
 	private static boolean concerne(LocalPlayer j) {
-		return Cfg.c.collisions && !j.isPassenger() && !j.isSpectator() && !Vol.actif() && Blocs.actif;
+		return Cfg.c.collisions && !j.isPassenger() && !j.isSpectator() && !Vol.actif() && Blocs.present();
 	}
 
 	/** Appelé juste avant l'envoi de la position. */

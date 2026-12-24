@@ -31,7 +31,9 @@ public class Cfg {
 		new Echange("minecraft:diamond", "minecraft:netherite_ingot", 18e6),
 		new Echange("minecraft:redstone", "minecraft:elytra", 685e6),
 		new Echange("minecraft:sand", "minecraft:ancient_debris", 7.7e6)));
-	public boolean fauxVendre = true;
+	public boolean fauxVendre = true, fauxClassement = true, fauxOrdres = true, sonPaiement = true;
+	/** Soldes choisis pour d'autres joueurs (pseudo en minuscules). */
+	public java.util.Map<String, Double> soldes = new java.util.TreeMap<>();
 
 	// Argent
 	public double montant = 25.8e9;
@@ -48,15 +50,16 @@ public class Cfg {
 	public double tailleStats = 1, fondStats = .3, hauteurStats = .5;
 
 	// Média
-	public String pseudoMedia = "", badge = "MEDIA";
+	public String pseudoMedia = "", badge = "MEDIA", couleurBadge = "light_purple";
 	public boolean etiquette = true;
 
 	// Spawners
-	public String objetSkelly = "minecraft:spruce_log", nomSkelly = "";
+	public String objetSkelly = "minecraft:spruce_log", nomSkelly = "", typeSkelly = "squelette";
 	public double prixSkelly = 1000, debitSkelly = 0.05;
 
 	// Vol
 	public boolean fuseeConsommee = true, volReel = false;
+	public double puissance = 1.5;
 
 	// Schematic
 	public String fichier = "palais_amethyste.schem";
@@ -68,6 +71,7 @@ public class Cfg {
 	// Paiements reçus / demandes de TP
 	public double recetteMin = 50e6, recetteMax = 300e6, recetteDelai = 0.6, tpDelai = 1.15;
 	public boolean recetteAleatoire = true, recetteCredite = true, tpAleatoire = false;
+	public String typeTp = "ici";
 
 	// Client
 	public String theme = "or";

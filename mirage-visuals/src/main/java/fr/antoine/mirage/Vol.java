@@ -103,7 +103,8 @@ public final class Vol {
 		if (poussee > 0) {
 			poussee--;
 			Vec3 r = j.getLookAngle(), v = j.getDeltaMovement();
-			j.setDeltaMovement(v.add(r.x * .1 + (r.x * 1.5 - v.x) * .5, r.y * .1 + (r.y * 1.5 - v.y) * .5, r.z * .1 + (r.z * 1.5 - v.z) * .5));
+			double f = Cfg.c.puissance;
+			j.setDeltaMovement(v.add(r.x * .1 + (r.x * f - v.x) * .5, r.y * .1 + (r.y * f - v.y) * .5, r.z * .1 + (r.z * f - v.z) * .5));
 			j.level().addParticle(ParticleTypes.FIREWORK, j.getX(), j.getY(), j.getZ(), j.getRandom().nextGaussian() * .05, -v.y * .5, j.getRandom().nextGaussian() * .05);
 		}
 		if (vraiVol()) sansDegats(j);
