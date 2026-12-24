@@ -5,6 +5,6 @@
   "client": ["ItemModelResolverMixin", "GuiGraphicsMixin", "ScreenMixin", "GuiMixin", "AbstractContainerScreenMixin", "HumanoidMobRendererMixin",
     "AvatarRendererMixin", "InventoryScreenMixin", "ChatComponentMixin", "PlayerTabOverlayMixin", "LocalPlayerMixin", "PlayerMixin",
     "ClientPacketListenerMixin", "ClientLevelMixin", "BlockStateBaseMixin", "MultiPlayerGameModeMixin", "ItemInHandRendererMixin", "PlayerTeamMixin", "PlayerScoreEntryMixin", "EntityRenderDispatcherMixin",
-    "DebugScreenEntryListMixin", "CarteXaeroMixin", "RepereXaeroMixin", "MinecraftMixin", "ArmedEntityRenderStateMixin"],
+    "DebugScreenEntryListMixin", "CarteXaeroMixin", "RepereXaeroMixin", "MinecraftMixin", "LevelRendererMixin", "FogRendererMixin", "ArmedEntityRenderStateMixin"],
   "injectors": { "defaultRequire": 1 }
 }

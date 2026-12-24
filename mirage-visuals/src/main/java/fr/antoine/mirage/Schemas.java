@@ -55,12 +55,12 @@ public final class Schemas {
 	public record Entite(Vec3 pos, CompoundTag nbt) {}
 	/** Contenu d'un bloc : texte d'un panneau, objets d'un coffre, motif d'une bannière. */
 	public record Donnee(BlockPos pos, CompoundTag nbt) {}
-	/** {@code sol} : hauteur du sol dans le fichier, ou {@link #BAS} pour la couche la plus basse. */
-	public record Plan(List<Bloc> blocs, List<Entite> entites, List<Donnee> donnees, int sol) {
+	/** {@code sol} : hauteur du sol, ou {@link #BAS} pour la couche la plus basse ; {@code creux} : cases vides sous ce sol (caves). */
+	public record Plan(List<Bloc> blocs, List<Entite> entites, List<Donnee> donnees, List<BlockPos> creux, int sol) {
 		Plan() { this(new ArrayList<>(), new ArrayList<>(), new ArrayList<>()); }
-		public Plan(List<Bloc> blocs, List<Entite> entites, List<Donnee> donnees) { this(blocs, entites, donnees, BAS); }
+		public Plan(List<Bloc> blocs, List<Entite> entites, List<Donnee> donnees) { this(blocs, entites, donnees, new ArrayList<>(), BAS); }
 	}
-	private static final int BAS = Integer.MIN_VALUE;
+	static final int BAS = Integer.MIN_VALUE;
 	/** Repère invisible écrit par nos constructions : où apparaître quand on entre. */
 	static final String ARRIVEE = "mirage:arrivee";
 	/** Construction d'un créateur : son titre, son auteur et l'adresse où elle est publiée. */
@@ -191,10 +191,13 @@ public final class Schemas {
 		nom = fichier;
 		BlockPos p = j.blockPosition();
 		Plan b = lire(l, fichier);
-		int za = Integer.MAX_VALUE, zb = Integer.MIN_VALUE;
-		for (Bloc c : b.blocs) { za = Math.min(za, c.pos.getZ()); zb = Math.max(zb, c.pos.getZ()); }
+		int za = Integer.MAX_VALUE, zb = Integer.MIN_VALUE, bas = za, haut = zb;
+		for (Bloc c : b.blocs) { za = Math.min(za, c.pos.getZ()); zb = Math.max(zb, c.pos.getZ()); bas = Math.min(bas, c.pos.getY()); haut = Math.max(haut, c.pos.getY()); }
 		profondeur = zb - za + 1;
 		centre = devant ? p.relative(d, profondeur / 2 + 3) : p;
+		// Une cave plus profonde que le monde, ou une tour plus haute : on décale tout pour ne rien perdre.
+		int sol = b.sol == BAS ? bas : b.sol, min = l.getMinY() + 1 + sol - bas, max = l.getMaxY() + 1 + sol - haut;
+		centre = centre.atY(Math.max(min, Math.min(max, centre.getY())));
 		return rafraichir(l, b);
 	}
 
@@ -237,7 +240,8 @@ public final class Schemas {
 		}
 		BlockPos d = new BlockPos(base.getX() - (x0 + x1) / 2, base.getY() - 1 - (b.sol == BAS ? y0 : b.sol), base.getZ() - (z0 + z1) / 2);
 		Vec3 v = Vec3.atLowerCornerOf(d);
-		Plan r = new Plan();
+		Plan r = new Plan(new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), b.sol == BAS ? BAS : base.getY() - 1);
+		for (BlockPos c : b.creux) r.creux.add(c.rotate(tour).offset(d));
 		for (Bloc c : b.blocs) r.blocs.add(new Bloc(c.pos.rotate(tour).offset(d), c.etat.rotate(tour)));
 		for (Donnee c : b.donnees) r.donnees.add(new Donnee(c.pos.rotate(tour).offset(d), c.nbt));
 		for (Entite e : b.entites) r.entites.add(new Entite(StructureTemplate.transform(e.pos, Mirror.NONE, tour, BlockPos.ZERO).add(v), e.nbt));
@@ -253,7 +257,7 @@ public final class Schemas {
 		Plan b = new Plan();
 		if (n.endsWith(".litematic")) litematic(t, r, b); else if (n.endsWith(".nbt")) structure(t, r, b); else sponge(t, r, b);
 		if (b.blocs.isEmpty()) throw new IOException("aucun bloc");
-		return t.contains("Mirage") && t.contains("Sol") ? new Plan(b.blocs, b.entites, b.donnees, t.getIntOr("Sol", 0)) : b;
+		return t.contains("Mirage") && t.contains("Sol") ? new Plan(b.blocs, b.entites, b.donnees, b.creux, t.getIntOr("Sol", 0)) : b;
 	}
 
 	private static void ajouter(List<Bloc> b, int x, int y, int z, BlockState s) throws IOException {
@@ -292,7 +296,7 @@ public final class Schemas {
 		for (int i = 0, n = 0; i < d.length; n++) {
 			int v = 0, s = 0;
 			do { v |= (d[i] & 127) << s; s += 7; } while (i < d.length && (d[i++] & 128) != 0 && i < d.length);
-			if (v < p.length) ajouter(b.blocs, n % w, n / (w * l), n / w % l, p[v]);
+			if (v < p.length) { if (p[v] != null && p[v].is(Blocks.CAVE_AIR)) b.creux.add(new BlockPos(n % w, n / (w * l), n / w % l)); else ajouter(b.blocs, n % w, n / (w * l), n / w % l, p[v]); }
 		}
 		ListTag es = t.getListOrEmpty("Entities"), bs = (trois ? v3 : t).getListOrEmpty("BlockEntities");
 		int[] o = t.getIntArray("Offset").orElse(new int[]{0, 0, 0});
@@ -389,6 +393,11 @@ public final class Schemas {
 		pal.put("minecraft:air", 0);
 		int[] cases = new int[w * h * p];
 		for (Bloc c : b) cases[((c.pos.getY() - y0) * p + c.pos.getZ() - z0) * w + c.pos.getX() - x0] = pal.computeIfAbsent(BlockStateParser.serialize(c.etat), k -> pal.size());
+		for (BlockPos q : Blocs.creux()) {
+			BlockPos c = q.rotate(inverse);
+			int i = ((c.getY() - y0) * p + c.getZ() - z0) * w + c.getX() - x0;
+			if (c.getX() >= x0 && c.getX() <= x1 && c.getY() >= y0 && c.getY() <= y1 && c.getZ() >= z0 && c.getZ() <= z1 && cases[i] == 0) cases[i] = pal.computeIfAbsent("minecraft:cave_air", k -> pal.size());
+		}
 		var d = new java.io.ByteArrayOutputStream(cases.length);
 		for (int v : cases) { while (v > 127) { d.write(v & 127 | 128); v >>>= 7; } d.write(v); }
 		CompoundTag t = new CompoundTag(), pt = new CompoundTag();

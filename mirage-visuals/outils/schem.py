@@ -239,7 +239,7 @@ class B:
                 for h in range(1, y): s.p(a, h, z, P['marche'])
                 if k == 0: s.p(a, y, z, f"{P['marche_esc']}_stairs[facing={OPP[f]}]")
                 elif k % 2 == 1 and z + 1 <= z1:
-                    s.double(a, y, z, f)
+                    s.double(a, y, z, f, P['coffre'](t) if callable(P.get('coffre')) else P.get('coffre', 'chest'))
                     if cadres and t == min(1, etages - 1): s.cadre(a - sens, y, z + (0 if k == 1 else 1), f)
                 elif k % 2 == 1: s.p(a, y, z, P['marche'])
             a = x + sens * etages
@@ -337,15 +337,35 @@ class B:
         s.entree = 0
 
     # ── écriture ──
+    def caves(s):
+        """Cases vides sous le sol reliées à la surface : le mod les creuse et laisse le terrain ailleurs."""
+        fond = {}
+        for x, y, z in s.m: fond[(x, z)] = min(fond.get((x, z), 99), y)
+        plein = lambda q: q in s.m and not (_mince(s.m[q]) or any(k in s.m[q] for k in ('stairs', 'slab', 'fence', '_wall', 'door', 'bars', 'pane', 'chest', 'spawner', 'ladder', 'shelf[', 'hopper')))
+        file = [(x, 0, z) for x, z in fond if fond[(x, z)] < 0 and not plein((x, 0, z)) and not plein((x, 1, z))]; vus = set(file)
+        while file:
+            x, y, z = file.pop()
+            for i, j, k in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)):
+                q = (x + i, y + j, z + k)
+                if q in vus or q[1] > 0 or q[1] <= fond.get((q[0], q[2]), 99) or plein(q): continue
+                vus.add(q); file.append(q)
+        return {q for q in vus if q not in s.m}
+    TERRE = ('grass_block', 'moss_block', 'pale_moss_block', 'podzol', 'dirt', 'sand', 'snow_block', 'crimson_nylium', 'netherrack', 'blackstone', 'magma_block', 'mycelium')
+    HERBES = ('short_grass', 'fern', 'red_mushroom', 'brown_mushroom', 'crimson_roots', 'crimson_fungus', 'dead_bush', 'allium', 'short_dry_grass')
+    def desherber(s):
+        """Les plantes semées sur le terrain disparaissent là où l'on a construit."""
+        for (x, y, z), v in list(s.m.items()):
+            if v[10:] in s.HERBES and s.lire(x, y - 1, z)[10:] not in s.TERRE: del s.m[(x, y, z)]
     def ecrire(s, nom, silencieux=False):
+        s.desherber()
         verifier_blocs(s, nom); verifier_escaliers(s, nom)
         xs, ys, zs = zip(*s.m); x0, y0, z0 = min(xs), min(ys), min(zs)
         W, H, L = max(xs) - x0 + 1, max(ys) - y0 + 1, max(zs) - z0 + 1
-        pal = {'minecraft:air': 0}; d = bytearray()
+        pal = {'minecraft:air': 0}; d = bytearray(); creux = s.caves() if y0 < 0 else set()
         for y in range(H):
             for z in range(L):
                 for x in range(W):
-                    v = pal.setdefault(s.m.get((x + x0, y + y0, z + z0), 'minecraft:air'), len(pal))
+                    v = pal.setdefault(s.m.get((x + x0, y + y0, z + z0), 'minecraft:cave_air' if (x + x0, y + y0, z + z0) in creux else 'minecraft:air'), len(pal))
                     while v > 127: d.append(v & 127 | 128); v >>= 7
                     d.append(v)
         if getattr(s, 'arrivee', None): x, y, z, cap = s.arrivee; s.ent.append(('mirage:arrivee', (x + .5, float(y), z + .5), {'Rotation': [Flottant(LACET.get(cap, cap)), Flottant(0)]}))
@@ -357,26 +377,29 @@ class B:
         cadres = sum('frame' in e[0] for e in s.ent); arm = sum('armor' in e[0] for e in s.ent)
         print(f'{nom:22} {W}×{H}×{L}  {len(s.m):6} blocs  {cof} rangements  {cadres} cadres  {arm} armures  {os.path.getsize(os.path.join(R, nom + ".schem")) // 1024} Ko')
         verifier_acces(s, nom); verifier_decor(s, nom)
+        if y0 < 0:
+            n = [q for q in s.vus if q[1] <= 0 and q not in s.m and q not in creux]
+            if n: print(f'  {len(n)} cases de cave non creusées, ex. {sorted(n)[:3]}')
 
 class Vue(B):
     """La même construction dans un repère décalé et tourné de q quarts de tour (sens horaire)."""
-    def __init__(s, b, ox, oy, oz, q): s.b0, s.o, s.q, s.r = b, (ox, oy, oz), q % 4, b.r
+    def __init__(s, b, ox, oy, oz, q): s.b0, s.o, s.tours, s.r = b, (ox, oy, oz), q % 4, b.r
     vit = property(lambda s: s.b0.vit, lambda s, v: setattr(s.b0, 'vit', v))
     def _c(s, x, z):
-        for _ in range(s.q): x, z = -z, x
+        for _ in range(s.tours): x, z = -z, x
         return x + s.o[0], z + s.o[2]
     def p(s, x, y, z, b):
         if callable(b): b = b()
-        if b is not None: a, c = s._c(x, z); s.b0.p(a, y + s.o[1], c, tourner_etat(b, s.q))
+        if b is not None: a, c = s._c(x, z); s.b0.p(a, y + s.o[1], c, tourner_etat(b, s.tours))
     def lire(s, x, y, z): a, c = s._c(x, z); return s.b0.lire(a, y + s.o[1], c)
     def texte(s, x, y, z, i, n): a, c = s._c(x, z); s.b0.texte(a, y + s.o[1], c, i, n)
     def entite(s, i, x, y, z, **n):
         a, c = s._c(x - .5, z - .5)
         if 'Facing' in n:
             f = [k for k, v in FACE.items() if v == n['Facing']][0]
-            for _ in range(s.q): f = TOURNE.get(f, f)
+            for _ in range(s.tours): f = TOURNE.get(f, f)
             n['Facing'] = Octet(FACE[f])
-        if 'Rotation' in n: n['Rotation'] = [Flottant(n['Rotation'][0] + 90 * s.q), n['Rotation'][1]]
+        if 'Rotation' in n: n['Rotation'] = [Flottant(n['Rotation'][0] + 90 * s.tours), n['Rotation'][1]]
         s.b0.entite(i, a + .5, y + s.o[1], c + .5, **n)
 
 # ───────── Vérifications ─────────
@@ -428,7 +451,7 @@ def parcours(b):
                 q = (a, y + dy, c)
                 if y + dy < 1 - max(0, -min(ys)) or q in vus or not debout(*q): continue
                 if dy == 1 and dur(x, y + 2, z): continue
-                if dy < 0 and (dur(a, y, c) or dur(a, y + 1, c)): continue
+                if dy < 0 and any(dur(a, h, c) for h in range(y + dy, y + 2)): continue
                 vus.add(q); file.append(q)
                 break
     return vus
@@ -452,6 +475,6 @@ def verifier_decor(b, nom):
             if q in b.m and not _mince(b.m[q]): print('  cadre dans un bloc', nom, q, b.m[q])
         elif q in b.m and not _mince(b.m[q]) and 'slab' not in b.m[q] or (q[0], q[1] + 1, q[2]) in b.m and not _mince(b.m[(q[0], q[1] + 1, q[2])]): print('  armure dans un bloc', nom, q, b.m.get(q), b.m.get((q[0], q[1] + 1, q[2])))
         elif (q[0], q[1] - 1, q[2]) not in b.m and q not in b.m: print('  armure en l\'air', nom, q)
-    PLEIN = lambda v: not any(k in v for k in ('chest[', 'stairs', 'slab', 'glass', 'hopper', 'trapdoor', 'leaves', 'pane', 'fence', '_wall', 'spawner', 'iron_bars', 'lantern[', 'froglight', 'beacon')) and not _mince(v)
+    PLEIN = lambda v: not any(k in v for k in ('chest[', 'stairs', 'slab', 'glass', 'hopper', 'trapdoor', 'leaves', 'pane', 'fence', '_wall', 'spawner', 'iron_bars', 'lantern[', 'froglight', 'beacon', 'shelf[')) and not _mince(v)
     n = [k for k, v in b.m.items() if 'chest[' in v and 'ender' not in v and PLEIN(b.m.get((k[0], k[1] + 1, k[2]), 'minecraft:chest['))]
     if n: print(f'  {len(n)} coffres coincés sous un bloc plein, ex. {n[:3]}')

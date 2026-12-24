@@ -159,6 +159,33 @@ def chapelle(b, P, sx, zc, D, quoi, prof=9, demi=4, mur=5):
         v.boite(-1, 1, prof - 2, 0, 1, prof - 2, 'crying_obsidian')
         for x in (-demi, demi): v.boite(x, 1, 4, x, 2, 4, P['accent']); v.p(x, 3, 4, 'wither_skeleton_skull[rotation=0]'); v.armure(x, 1, 2, 'east' if x < 0 else 'west', **P['armure']())
         v.mur_coffres(2, 1, prof - 1, 'north', 1, 3)
+    elif quoi == 'commandement':
+        # Mur d'écrans, pupitres et fauteuils
+        for x in range(-3, 4):
+            for y in range(2, 5): v.p(x, y, prof - 1, 'black_concrete' if x in (-3, 0, 3) and y != 3 else v.r.choice(['lime_stained_glass', 'light_blue_stained_glass', 'lime_stained_glass']))
+            v.boite(x, 2, prof, x, 4, prof, 'sea_lantern'); v.p(x, 1, prof - 1, 'black_concrete')
+            v.p(x, 1, prof - 4, 'smooth_stone_slab[type=top]' if x % 2 else 'black_concrete')
+        for x, k in ((-3, 'lever[face=floor,facing=north,powered=false]'), (-1, 'stone_button[face=floor,facing=north]'), (1, 'lectern[facing=south]'), (3, 'daylight_detector')): v.p(x, 2, prof - 4, k)
+        for x in (-2, 0, 2): v.p(x, 1, prof - 6, 'dark_oak_stairs[facing=north]')
+        for x in (-demi, demi): v.boite(x, 1, 2, x, 3, 2, 'redstone_lamp[lit=true]')
+    elif quoi == 'dortoir':
+        for x in (-demi, demi):
+            for i, z in enumerate((2, 5)): v.lit(x, 1, z, 'south', 'gray'); v.p(x, 3, z, 'dark_oak_slab[type=bottom]'); v.p(x, 3, z + 1, 'dark_oak_slab[type=bottom]')
+        for x in (-3, -2, 2, 3): v.p(x, 1, prof - 1, 'barrel[facing=north]'); v.p(x, 2, prof - 1, 'barrel[facing=north]')
+        v.armure(0, 1, prof - 1, 'north', ('iron', 'sentry'))
+    elif quoi == 'generateur':
+        v.boite(-2, 1, prof - 5, 2, 4, prof - 2, 'waxed_copper_block'); v.boite(-1, 2, prof - 5, 1, 3, prof - 5, 'redstone_lamp[lit=true]')
+        for x in (-3, 3): v.boite(x, 1, prof - 4, x, 5, prof - 4, 'waxed_copper_grate'); v.p(x, 1, prof - 2, 'redstone_block'); v.p(x, 2, prof - 2, 'waxed_lightning_rod[facing=up]')
+        for x in (-demi, demi): v.p(x, 1, 2, 'barrel[facing=up]'); v.p(x, 2, 2, 'redstone_torch'); v.p(x, 1, 4, 'crafter')
+    elif quoi == 'armurerie':
+        for x in (-demi, demi):
+            for z in range(2, prof - 1, 2): v.armure(x, 1, z, 'east' if x < 0 else 'west', **P['armure']())
+        for x in range(-demi + 1, demi): v.etagere(x, 3, prof - 1, 'north', P['bois'], [epee(), pioche(), masse()] if x % 2 else [elytres(), 'totem_of_undying', piece('chest')]); v.etagere(x, 4, prof - 1, 'north', P['bois'])
+        v.mur_coffres(-2, 1, prof - 1, 'north', 2, 2)
+    elif quoi == 'lingots':
+        for z in range(2, prof - 1, 2):
+            for x, k in ((-demi, 'gold_block'), (demi, 'netherite_block')): v.boite(x, 1, z, x, 1 + z // 3, z, k); v.p(x, 1, z + 1, k)
+        v.tresor(0, 1, prof - 4, 2, ('diamond_block', 'emerald_block')); v.mur_coffres(-demi, 1, prof - 1, 'north', 4, 3, cadres=True)
     elif quoi == 'potions':
         for x in (-demi, demi):
             for z in range(2, prof - 1, 2): v.p(x, 1, z, P['accent']); v.p(x, 2, z, 'brewing_stand[has_bottle_0=true,has_bottle_1=true,has_bottle_2=true]')

@@ -61,7 +61,7 @@ public class TestMirage implements FabricClientGameTest {
 		String partie = System.getProperty("mirage.test", "jeu");
 		if (partie.equals("serveur")) serveur();
 		else if (partie.equals("base")) base();
-		else try (TestSingleplayerContext m = x.worldBuilder().create()) {
+		else try (TestSingleplayerContext m = x.worldBuilder().adjustSettings(TestMirage::sol).create()) {
 			m.getClientWorld().waitForChunksRender();
 			grand();
 			if (partie.equals("menu")) francais();
@@ -885,6 +885,20 @@ public class TestMirage implements FabricClientGameTest {
 		}
 	}
 
+	/** Hauteur des pieds dans le monde de la galerie : assez de terre dessous pour les caves. */
+	private static final int G = 1;
+
+	private static void sol(net.minecraft.client.gui.screens.worldselection.WorldCreationUiState ui) {
+		if (!System.getProperty("mirage.test", "").equals("galerie")) return;
+		ui.updateDimensions((r, d) -> {
+			var g = net.minecraft.world.level.levelgen.flat.FlatLevelGeneratorSettings.getDefault(r.lookupOrThrow(net.minecraft.core.registries.Registries.BIOME), r.lookupOrThrow(net.minecraft.core.registries.Registries.STRUCTURE_SET), r.lookupOrThrow(net.minecraft.core.registries.Registries.PLACED_FEATURE));
+			g.getLayersInfo().clear();
+			g.getLayersInfo().addAll(List.of(new net.minecraft.world.level.levelgen.flat.FlatLayerInfo(1, Blocks.BEDROCK), new net.minecraft.world.level.levelgen.flat.FlatLayerInfo(60, Blocks.STONE), new net.minecraft.world.level.levelgen.flat.FlatLayerInfo(3, Blocks.DIRT), new net.minecraft.world.level.levelgen.flat.FlatLayerInfo(1, Blocks.GRASS_BLOCK)));
+			g.updateLayers();
+			return d.replaceOverworldGenerator(r, new net.minecraft.world.level.levelgen.FlatLevelSource(g));
+		});
+	}
+
 	private void galerie(TestServerContext s) {
 		s.runCommand("gamemode spectator @a");
 		s.runCommand("time set 6000");
@@ -895,16 +909,24 @@ public class TestMirage implements FabricClientGameTest {
 		if (filtre.isEmpty() && l.size() < 17) throw new AssertionError("bases manquantes : " + l);
 		for (String f : l) if (java.util.Arrays.stream(filtre.split("[|]")).anyMatch(f::startsWith)) etape(f, () -> {
 			String n = f.replaceAll("[.](schem|litematic|nbt)$", "").replace('/', '_');
-			s.runCommand("tp @a 0.5 -60 0.5 0 0");
+			s.runCommand("tp @a 0.5 " + G + " 0.5 0 0");
 			x.waitTicks(4);
 			if (dehors) {
 				x.runOnClient(mc -> Schemas.poser(mc.level, mc.player, f, true));
 				x.waitTicks(10);
-				s.runCommand("tp @a -26 -36 -14 -38 32");
-				x.waitTicks(12);
+				// De trois quarts, à une distance qui dépend de la taille.
+				String vue = x.computeOnClient(mc -> {
+					int[] m = {99, 99, 99, -99, -99, -99};
+					for (int i = -50; i <= 50; i++) for (int j = G - 30; j <= G + 70; j++) for (int k = 0; k <= 96; k++) if (Blocs.estSchema(new BlockPos(i, j, k))) { m[0] = Math.min(m[0], i); m[1] = Math.min(m[1], j); m[2] = Math.min(m[2], k); m[3] = Math.max(m[3], i); m[4] = Math.max(m[4], j); m[5] = Math.max(m[5], k); }
+					double w = m[3] - m[0], h = m[4] - G, p = m[5] - m[2], cx = (m[0] + m[3]) / 2.0, cz = (m[2] + m[5]) / 2.0, e = Math.max(w, p);
+					double X = cx - w * .5 - e * .12 - 3, Y = G + h * .72 + e * .16 + 3, Z = m[2] - e * .2 - 3, dx = cx + w * .02 - X, dy = G + h * .32 - Y - 1.6, dz = cz - p * .16 - Z;
+					return String.format(java.util.Locale.ROOT, "tp @a %.1f %.1f %.1f %.1f %.1f", X, Y, Z, Math.toDegrees(Math.atan2(-dx, dz)), -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz))));
+				});
+				s.runCommand(vue);
+				x.waitTicks(25);
 				photo("ext_" + n);
 				verifier("façade visible du dehors", mc -> !Blocs.enferme());
-				s.runCommand("tp @a 0.5 -60 0.5 0 0");
+				s.runCommand("tp @a 0.5 " + G + " 0.5 0 0");
 				x.waitTicks(3);
 			}
 			x.runOnClient(mc -> { if (!Schemas.arriver(f)) throw new AssertionError("illisible"); });
@@ -913,7 +935,7 @@ public class TestMirage implements FabricClientGameTest {
 			x.waitFor(mc -> !fr.antoine.mirage.Fondu.actif(), 400);
 			String bilan = x.computeOnClient(mc -> {
 				int coffres = 0, distrib = 0;
-				for (BlockPos p : BlockPos.betweenClosed(-48, -62, -48, 48, -20, 48)) if (Blocs.estSchema(p)) { var b = mc.level.getBlockState(p); if (b.is(Blocks.CHEST) || b.is(Blocks.BARREL)) coffres++; if (b.getBlock() instanceof net.minecraft.world.level.block.DispenserBlock) distrib++; }
+				for (BlockPos p : BlockPos.betweenClosed(-50, G - 30, -50, 50, G + 60, 50)) if (Blocs.estSchema(p)) { var b = mc.level.getBlockState(p); if (b.is(Blocks.CHEST) || b.is(Blocks.BARREL)) coffres++; if (b.getBlock() instanceof net.minecraft.world.level.block.DispenserBlock) distrib++; }
 				return Blocs.nombreSchema() + " blocs, " + coffres + " coffres, " + distrib + " distributeurs, décor " + fr.antoine.mirage.Decor.nombre() + ", arrivée " + mc.player.blockPosition().toShortString() + " cap " + (int) mc.player.getYRot();
 			});
 			System.out.println("[MIRAGE-TEST] " + n + " : " + bilan);
@@ -929,7 +951,7 @@ public class TestMirage implements FabricClientGameTest {
 			photo("c_" + n);
 			BlockPos t = x.computeOnClient(mc -> {
 				BlockPos mieux = null;
-				for (BlockPos p : BlockPos.betweenClosed(-48, -62, -48, 48, -20, 48)) {
+				for (BlockPos p : BlockPos.betweenClosed(-50, G - 30, -50, 50, G + 60, 50)) {
 					var b = mc.level.getBlockState(p).getBlock();
 					if ((b instanceof net.minecraft.world.level.block.NoteBlock || b instanceof net.minecraft.world.level.block.ButtonBlock) && Blocs.estSchema(p) && fr.antoine.mirage.Regear.station(mc.level, p)) { mieux = p.immutable(); if (b instanceof net.minecraft.world.level.block.ButtonBlock) break; }
 				}
@@ -957,7 +979,23 @@ public class TestMirage implements FabricClientGameTest {
 				x.waitTicks(40);
 				photo("r_" + n);
 				verifier("auto regear", mc -> Fantomes.a(36) && Fantomes.a(37) && Fantomes.a(38) && Fantomes.a(39) && Fantomes.voir(40, ItemStack.EMPTY).is(Items.TOTEM_OF_UNDYING) && Fantomes.a(0) && Fantomes.a(35));
-				x.runOnClient(mc -> { mc.options.hideGui = true; Fantomes.vider(); });
+				x.runOnClient(mc -> {
+					mc.options.hideGui = true;
+					Fantomes.vider();
+					// La salle de la station, vue de loin et d'un peu plus haut.
+					var mieux = net.minecraft.core.Direction.NORTH;
+					int long_ = 0;
+					for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) { int k = 1; while (k < 24 && mc.level.getBlockState(t.relative(d, k)).getCollisionShape(mc.level, t).isEmpty() && mc.level.getBlockState(t.relative(d, k).above()).getCollisionShape(mc.level, t).isEmpty()) k++; if (k > long_) { long_ = k; mieux = d; } }
+					BlockPos q = t.relative(mieux, Math.max(1, long_ - 2));
+					int h = 0;
+					while (h < 2 && mc.level.getBlockState(q.above(h + 2)).isAir()) h++;
+					mc.player.setPos(q.getX() + .5, q.getY() - .6 + h, q.getZ() + .5);
+					mc.player.setOldPosAndRot();
+					mc.player.setYRot(mieux.getOpposite().toYRot());
+					mc.player.setXRot(10);
+				});
+				x.waitTicks(3);
+				photo("s_" + n);
 			} else System.out.println("[MIRAGE-TEST] " + n + " : pas de station");
 			x.runOnClient(mc -> Blocs.enleverSchema(mc.level));
 			x.waitTicks(3);

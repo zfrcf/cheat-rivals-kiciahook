@@ -224,6 +224,9 @@ public final class Blocs {
 		x0 = y0 = z0 = Integer.MAX_VALUE;
 		x1 = y1 = z1 = Integer.MIN_VALUE;
 		base.clear();
+		creux.clear();
+		plan.creux().forEach(p -> creux.add(p.asLong()));
+		niveau = plan.sol();
 		for (Schemas.Bloc b : blocs) {
 			BlockPos p = b.pos();
 			x0 = Math.min(x0, p.getX()); y0 = Math.min(y0, p.getY()); z0 = Math.min(z0, p.getZ());
@@ -250,11 +253,16 @@ public final class Blocs {
 	/** Le joueur est dans la base et ne voit plus rien du dehors. */
 	public static boolean enferme() { return enferme; }
 
+	/** Cases vides des caves, et niveau du sol : en dessous, le vrai terrain reste en place partout ailleurs. */
+	private static final LongOpenHashSet creux = new LongOpenHashSet();
+	private static int niveau;
+	static List<BlockPos> creux() { return java.util.Arrays.stream(creux.toLongArray()).mapToObj(BlockPos::of).toList(); }
+
 	/** Efface de l'écran le vrai terrain qui dépasserait dans la base (arbres, collines, eau). */
 	private static void vider(ClientLevel l, int xa, int za, int xb, int zb) {
 		BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
 		for (int x = Math.max(xa, x0); x <= Math.min(xb, x1); x++) for (int z = Math.max(za, z0); z <= Math.min(zb, z1); z++) for (int y = y0 + 1; y <= y1; y++)
-			if (!l.getBlockState(p.set(x, y, z)).isAir() && !base.contains(p.asLong()) && !faux.containsKey(p.asLong())) ajouter(l, p.immutable(), Blocks.AIR.defaultBlockState(), null);
+			if ((y > niveau || creux.contains(BlockPos.asLong(x, y, z))) && !l.getBlockState(p.set(x, y, z)).isAir() && !base.contains(p.asLong()) && !faux.containsKey(p.asLong())) ajouter(l, p.immutable(), Blocks.AIR.defaultBlockState(), null);
 	}
 
 	/** Vérifie que l'enveloppe est complète : renvoie le premier trou, ou null (tests). */
@@ -341,6 +349,7 @@ public final class Blocs {
 		enferme = false;
 		coque.clear();
 		base.clear();
+		creux.clear();
 		pilesBase.clear();
 		file.clear();
 		List<BlockPos> a = faux.long2ObjectEntrySet().stream().filter(e -> e.getValue().pile == null).map(e -> BlockPos.of(e.getLongKey())).toList();
