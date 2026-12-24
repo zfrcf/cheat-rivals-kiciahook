@@ -779,7 +779,7 @@ public class MenuMirage extends Screen {
 
 	private static final String[][] COULEURS = {{"light_purple", "Rose"}, {"dark_purple", "Violet"}, {"red", "Rouge"}, {"gold", "Or"}, {"yellow", "Jaune"}, {"green", "Vert"}, {"aqua", "Cyan"}, {"blue", "Bleu"}, {"white", "Blanc"}};
 	private static final String[][] GRADES = {{"camera", "Média"}, {"plus1", "+"}, {"plus2", "++"}, {"plus3", "+++"}, {"couronne", "Roi"}, {"etoile", "Étoile"}, {"texte", "Texte"}, {"aucun", "Aucun"}};
-	private static final String[] RUBRIQUES = {"Stashs", "Bases", "Créateurs", "Les miens"};
+	private static final String[] RUBRIQUES = {"Stashs", "Bases", "Créateurs", "Perso"};
 	private static int rubrique = -1;
 	private static Kits.Kit kitVu;
 	private static String kitNom = "";

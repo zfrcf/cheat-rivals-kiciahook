@@ -59,7 +59,7 @@ Côté « Client » : réglages (sons, musiques, langue des messages), avatar et
 
 ## Ajouter des constructions
 
-- **Glisse** un `.litematic`, un `.schem`, un `.nbt` ou un `.zip` sur la fenêtre du menu Mirage : il apparaît dans « Les miens ».
+- **Glisse** un `.litematic`, un `.schem`, un `.nbt` ou un `.zip` sur la fenêtre du menu Mirage : il apparaît dans « Perso ».
 - Le dossier de Litematica (`.minecraft/schematics`) est lu aussi : tout ce que tu télécharges avec Litematica ou le mod « Donut Schematics » est déjà là.
 - Un auto regear téléchargé marche tout seul dès qu'il a au moins 4 distributeurs ou droppers autour du bloc musical, du bouton ou du levier.
 - Les constructions d'un créateur restent les siennes : cite-le si tu montres son stash. Aucune n'est incluse dans ce dépôt, les 26 fournies sont originales.
