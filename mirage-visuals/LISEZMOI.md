@@ -8,7 +8,7 @@ Mod client Fabric pour Minecraft Java **1.21.11** : il change ce que **toi seul*
 2. Télécharger [Fabric API](https://modrinth.com/mod/fabric-api) pour 1.21.11.
 3. Mettre les deux fichiers dans le dossier `mods` du profil :
    - `fabric-api-….jar`
-   - `mirage-visuals-1.21.11-1.3.0.jar`
+   - `mirage-visuals-1.21.11-1.4.0.jar`
 4. Lancer le jeu, entrer dans un monde, taper **`/mirage`** (ou Maj droite).
 
 À l'installation, **tout est coupé** : le jeu reste normal tant que tu n'actives rien.
@@ -60,7 +60,8 @@ Pour ajouter tes constructions : `.minecraft/mirage/schematics` (bouton « Ouvri
 
 - **Serveurs publics** : une petite mention « MIRAGE · visuels fictifs » s'affiche tant que de faux montants sont visibles. Elle évite qu'une capture serve à arnaquer quelqu'un. Elle n'apparaît ni en solo, ni en LAN, ni sur une adresse locale.
 - **Vol** : seulement visuel. Ton vrai personnage reste sur place et tu y reviens en te posant. Sur un serveur public, tu restes à moins de 40 blocs de lui, et ton client ne peut rien toucher pendant ce temps. Un réglage permet de vraiment voler en solo.
-- **Fausse base en multijoueur** : dès que tu y entres, ton personnage s'immobilise à l'entrée pour le serveur et seul ton écran se promène. En sortant, tu reprends là où il attend. Pendant ce temps, tu ne peux pas agir sur le vrai monde ; des dégâts te ramènent à lui. Sur un serveur public, tu ne t'éloignes pas de plus de 80 blocs. Attention : le serveur te voit inactif, il peut donc t'expulser pour inactivité.
+- **Extérieur caché** : une fois dans la base, une paroi de roche l'entoure et rien du dehors ne se voit (ciel, terrain, joueurs, animaux). On la traverse pour sortir. De l'extérieur, la façade reste visible. Se coupe avec « Cacher l'extérieur ». Les minicartes et les coordonnées des autres mods ne sont pas masquées.
+- **Personnage immobile** : dès que tu y entres, ton personnage s'immobilise à l'entrée pour le serveur et seul ton écran se promène. En sortant, tu reprends là où il attend. Pendant ce temps, tu ne peux pas agir sur le vrai monde ; des dégâts te ramènent à lui. Sur un serveur public, tu ne t'éloignes pas de plus de 80 blocs. Attention : le serveur te voit inactif, il peut donc t'expulser pour inactivité.
 - Même purement visuel, ce type de mod peut être interdit par le règlement d'un serveur public. À vérifier avant de l'utiliser.
 
 ## Pour développer

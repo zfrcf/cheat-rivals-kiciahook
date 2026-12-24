@@ -560,6 +560,7 @@ public class MenuMirage extends Screen {
 				}
 				cy += 4;
 				deuxInter(g, t, "Blocs solides", c.collisions, () -> c.collisions ^= true, "Coffres pleins", c.coffresPleins, () -> { c.coffresPleins ^= true; Coffres.oublier(); });
+				ligneInter(g, t, "Cacher l'extérieur", c.cacherExterieur, () -> c.cacherExterieur ^= true);
 				note(g, "Blocs affichés : " + Blocs.nombreSchema() + ". Clic droit sur un coffre, un baril ou une shulker pour l'ouvrir, sur une porte pour la pousser. Tout reste sur ton écran.");
 				boutonLigne(g, t, "Ouvrir le dossier", false, () -> Util.getPlatform().openPath(Schemas.DOSSIER));
 			}

@@ -60,7 +60,7 @@ public class Cfg {
 
 	// Schematic
 	public String fichier = "palais_amethyste.schem";
-	public boolean collisions = true, coffresPleins = true;
+	public boolean collisions = true, coffresPleins = true, cacherExterieur = true;
 
 	// Commandes (orders)
 	public String pseudoCommandes = "";

@@ -595,6 +595,7 @@ public class TestMirage implements FabricClientGameTest {
 				float tete = s.computeOnServer(sv -> sv.getPlayerList().getPlayers().get(0).getYRot());
 				System.out.println("[MIRAGE-TEST] promenade : vu " + v + " / réel " + r);
 				photo("base_promenade");
+				verifier("extérieur caché", mc -> Blocs.enferme() && Blocs.trou(mc.level) == null);
 				if (v.z < 12) throw new AssertionError("pas entré : " + v);
 				if (r.z > 3.6 || Math.abs(r.y + 60) > .01) throw new AssertionError("le personnage est entré : " + r);
 				x.runOnClient(mc -> mc.player.setYRot(120));
@@ -610,6 +611,29 @@ public class TestMirage implements FabricClientGameTest {
 				System.out.println("[MIRAGE-TEST] ressorti : vu " + vu() + " / réel " + vrai(s));
 				if (vu().distanceTo(vrai(s)) > .1) throw new AssertionError("pas réunis à la sortie : " + vu() + " " + vrai(s));
 				if (vu().z > 3.6) throw new AssertionError("pas sorti : " + vu());
+				verifier("dehors de nouveau visible", mc -> !Blocs.enferme() && mc.level.getBlockState(new BlockPos(0, -55, 2)).isAir() && mc.level.getBlockState(new BlockPos(-30, -61, 20)).is(Blocks.GRASS_BLOCK));
+			});
+			etape("terrain et animaux qui dépassent", () -> {
+				x.runOnClient(mc -> Blocs.enleverSchema(mc.level));
+				s.runCommand("tp @a 0.5 -60 0.5 0 0");
+				s.runCommand("fill -4 -60 14 4 -50 20 minecraft:oak_log");
+				s.runCommand("summon minecraft:cow 0 -60 25 {NoAI:1b}");
+				x.waitTicks(15);
+				poser("salle_de_stockage", true);
+				verifier("colline effacée", mc -> mc.level.getBlockState(new BlockPos(0, -55, 16)).isAir());
+				x.getInput().holdKeyFor(o -> o.keyUp, 80);
+				System.out.println("[MIRAGE-TEST] à travers la colline : vu " + vu() + " / réel " + vrai(s));
+				if (vu().z < 14) throw new AssertionError("arrêté par le vrai terrain : " + vu());
+				photo("base_sans_terrain");
+				verifier("vache cachée", mc -> { for (var e : mc.level.entitiesForRendering()) if (e instanceof net.minecraft.world.entity.animal.cow.Cow) return !mc.getEntityRenderDispatcher().shouldRender(e, new net.minecraft.client.renderer.culling.Frustum(new org.joml.Matrix4f(), new org.joml.Matrix4f()), 0, 0, 0); return false; });
+				x.runOnClient(mc -> { fr.antoine.mirage.Corps.revenir(mc.player); Blocs.enleverSchema(mc.level); });
+				x.waitTicks(10);
+				verifier("colline rendue", mc -> mc.level.getBlockState(new BlockPos(0, -55, 16)).is(Blocks.OAK_LOG));
+				s.runCommand("fill -4 -60 14 4 -50 20 minecraft:air");
+				s.runCommand("kill @e[type=cow]");
+				s.runCommand("tp @a 0.5 -60 0.5 0 0");
+				x.waitTicks(15);
+				poser("base_copper", true);
 			});
 			etape("dégâts : retour au personnage", () -> {
 				x.runOnClient(mc -> mc.player.setYRot(0));
@@ -740,12 +764,18 @@ public class TestMirage implements FabricClientGameTest {
 			s.runCommand("tp @a -26 -36 -14 -38 32");
 			x.waitTicks(12);
 			photo("ext_" + n);
+			verifier("façade visible du dehors", mc -> !Blocs.enferme());
 			s.runCommand("tp @a 0.5 -57 12.5 0 8");
-			x.waitTicks(8);
+			x.waitTicks(2);
+			verifier("extérieur caché", mc -> Blocs.enferme());
+			if (n.startsWith("base_")) { verifier("fondu", mc -> fr.antoine.mirage.Fondu.actif()); photo("noir_" + n); }
+			x.waitFor(mc -> !fr.antoine.mirage.Fondu.actif(), 400);
+			String trou = x.computeOnClient(mc -> String.valueOf(Blocs.trou(mc.level)));
+			if (!trou.equals("null")) throw new AssertionError("on voit dehors par " + trou);
 			photo("int_" + n);
 			if (n.startsWith("base_")) {
 				String[][] vues = {{"a", "-44 -30 -20 -40 28"}, {"b", "0.5 -58 8 0 5"}, {"c", "0.5 -47 18 0 25"}, {"d", "-9 -58 30 115 5"}, {"e", "12 -48 24 40 25"}, {"f", "0.5 -56 34 0 15"}, {"g", "0.5 -57 48 180 5"}};
-				for (String[] v : vues) { s.runCommand("tp @a " + v[1]); x.waitTicks(10); photo(v[0] + "_" + n); }
+				for (String[] v : vues) { s.runCommand("tp @a " + v[1]); x.waitTicks(6); x.waitFor(mc -> !fr.antoine.mirage.Fondu.actif(), 400); photo(v[0] + "_" + n); }
 			}
 			x.runOnClient(mc -> Blocs.enleverSchema(mc.level));
 			x.waitTicks(3);

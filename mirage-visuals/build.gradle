@@ -73,5 +73,6 @@ tasks.register('essaiTests', net.fabricmc.loom.task.prod.ClientProductionRunTask
 	if (project.hasProperty('autresMods')) mods.from(fileTree(project.property('autresMods').toString()) { include '*.jar' })
 	def partie = (project.findProperty('partie') ?: 'jeu').toString()
 	runDir = file("build/run/pack-$partie")
+	if (project.hasProperty('bases')) jvmArgs.add("-Dmirage.bases=${project.property('bases')}")
 	jvmArgs.addAll('-Dfabric.client.gametest', '-Dfabric.client.gametest.disableNetworkSynchronizer=true', "-Dmirage.test=$partie", '-Xmx3G')
 }

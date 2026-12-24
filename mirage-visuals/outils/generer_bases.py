@@ -100,6 +100,7 @@ class B:
                'Palette': (10, {k: (3, v) for k, v in pal.items()}), 'BlockData': (7, d)}
         with open(os.path.join(R, nom + '.schem'), 'wb') as f: f.write(gzip.compress(struct.pack('>bH', 10, 9) + b'Schematic' + nbt(10, rac), 9, mtime=0))
         cof = sum(any(k in b for k in ('chest[', 'barrel[', 'shulker_box', 'hopper')) for b in s.m.values())
+        verifier_acces(s, nom)
         print(f'{nom:22} {W}×{H}×{L}  {len(s.m):6} blocs  {cof} rangements')
 
 def palais_amethyste():
@@ -161,7 +162,7 @@ def salle_de_stockage():
             for y in range(1, 6): b.double(x, y, z, 'west'); b.double(x + 2, y, z, 'east')
         for z in list(range(5, 19)) + list(range(23, 35)):
             b.boite(x + 1, 1, z, x + 1, 5, z, 'dark_oak_planks'); b.boite(x, 6, z, x + 2, 6, z, 'dark_oak_slab[type=bottom]')
-    b.barils(2, 1, L - 1, 13, 4, 'north'); b.barils(19, 1, L - 1, 14, 4, 'north'); b.boite(15, 1, 2, 19, 1, 2, 'crafting_table'); b.shulkers(15, 2, 2, 5)
+    b.barils(2, 1, L - 1, 13, 4, 'north'); b.barils(19, 1, L - 1, 14, 4, 'north'); b.boite(8, 1, 1, 12, 1, 1, 'crafting_table'); b.shulkers(8, 2, 1, 5); b.shulkers(22, 1, 1, 5)
     b.boite(16, 0, 1, 18, 0, L - 1, 'red_concrete'); b.boite(16, 1, 0, 18, 4, 0, 'air'); b.boite(15, 1, 0, 15, 5, 0, 'stripped_dark_oak_log'); b.boite(19, 1, 0, 19, 5, 0, 'stripped_dark_oak_log')
     b.ecrire('salle_de_stockage')
 
@@ -211,11 +212,13 @@ def chateau():
         for z in (4, N - 4): b.p(x, 9, z, M); b.p(z, 9, x, M)
     for cx, cz in ((5, 5), (N - 5, 5), (5, N - 5), (N - 5, N - 5)):
         for y in range(1, 15): b.disque(cx, y, cz, 4, M, True)
+        for y in range(1, 15): b.disque(cx, y, cz, 3, 'air')
         b.disque(cx, 0, cz, 4, 'stone_bricks'); b.disque(cx, 8, cz, 3, 'spruce_planks')
         for i in range(6): b.disque(cx, 15 + i, cz, 5 - i, 'dark_oak_planks')
         for a, c in ((4, 0), (-4, 0), (0, 4), (0, -4)): b.boite(cx + a, 11, cz + c, cx + a, 12, cz + c, 'iron_bars')
         for y in (1, 9): b.p(cx, y, cz, 'lantern'); b.double(cx - 1, y, cz + 2, 'north'); b.barils(cx - 1, y, cz - 2, 3, 2, 'south')
         sx, sz = (1 if cx < N / 2 else -1), (1 if cz < N / 2 else -1)
+        for y in range(1, 9): b.p(cx - 3 * sx, y, cz, f"ladder[facing={'east' if sx > 0 else 'west'}]")
         for y in (1, 2):
             for t in range(1, 5): b.p(cx + sx * t, y, cz + sz * t, 'air'); b.p(cx + sx * t, y, cz + sz * (t - 1), 'air')
     b.boite(12, 0, 24, 34, 0, 39, 'polished_andesite'); b.murs(12, 1, 24, 34, 14, 39, M); b.boite(12, 7, 24, 34, 7, 39, 'spruce_planks'); b.toit(11, 15, 24, 35, 39, 'dark_oak', 'dark_oak_planks', M)
@@ -341,11 +344,13 @@ def tour_de_mage():
     b.disque(C, 34, C, 9, 'dark_oak_planks')
     for i in range(11): b.disque(C, 35 + i, C, max(0, 9 - i), 'purple_concrete' if i % 3 else 'magenta_concrete')
     b.p(C, 46, C, 'amethyst_block')
-    marches = [(5, 0, 'south'), (4, 3, 'west'), (3, 4, 'west'), (0, 5, 'west'), (-3, 4, 'west'), (-4, 3, 'north'), (-5, 0, 'north')]
-    tour = [(C + round(5 * math.cos(math.radians(a))), C + round(5 * math.sin(math.radians(a)))) for a in range(0, 360, 12)]
-    u = [];
+    tour = [(C + round(5 * math.cos(math.radians(a))), C + round(5 * math.sin(math.radians(a)))) for a in range(0, 360, 4)]
+    u = []
     for q in tour:
-        if not u or u[-1] != q: u.append(q)
+        if u and u[-1] == q: continue
+        if u and u[-1][0] != q[0] and u[-1][1] != q[1]: u.append((u[-1][0], q[1]) if math.hypot(u[-1][0] - C, q[1] - C) > math.hypot(q[0] - C, u[-1][1] - C) else (q[0], u[-1][1]))
+        u.append(q)
+    if u[0][0] != u[-1][0] and u[0][1] != u[-1][1]: u.append((u[-1][0], u[0][1]))
     for i in range(56):  # escalier en colimaçon en dalles : deux dalles par bloc de hauteur
         x, z = u[i % len(u)]; y, h = 1 + i // 2, i % 2
         for t in range(1, 5): b.p(x, y + t, z, 'air')
@@ -574,6 +579,33 @@ def verifier_escaliers(b, nom):
         dx, dz = PAS[v.split('facing=')[1].rstrip(']')]
         if not (libre((x, y + 1, z)) and libre((x, y + 2, z))): print('  passage bouché', nom, (x, y, z), v)
         elif libre((x + dx, y + 1, z + dz)) and libre((x + dx, y, z + dz)): print('  marche dans le vide', nom, (x, y, z), v)
+
+RANGE = ('chest[', 'barrel[', 'shulker_box', 'hopper', 'dropper', 'dispenser')
+def verifier_acces(b, nom):
+    """Parcourt la base à pied depuis l'entrée (saut d'un bloc) et compte les rangements à portée."""
+    import collections
+    dur = lambda x, y, z: (x, y, z) in b.m and not any(k in b.m[(x, y, z)].split('[')[0].split(':')[1] for k in ('carpet', '_door', 'ladder'))
+    haut = lambda x, y, z: any(k in b.m.get((x, y, z), '') for k in ('wall', 'fence'))
+    xs, ys, zs = zip(*b.m); z0, z1 = min(zs), max(zs)
+    debout = lambda x, y, z: not dur(x, y, z) and not dur(x, y + 1, z) and (dur(x, y - 1, z) or y == 1 or 'ladder' in b.m.get((x, y, z), '')) and not haut(x, y - 1, z)
+    vus, file = set(), collections.deque()
+    for x in range((min(xs) + max(xs)) // 2 - 1, (min(xs) + max(xs)) // 2 + 2): file.append((x, 1, z0 - 1)); vus.add((x, 1, z0 - 1))
+    while file:
+        x, y, z = file.popleft()
+        if 'ladder' in b.m.get((x, y, z), '') and not dur(x, y + 1, z) and not dur(x, y + 2, z) and 'ladder' in b.m.get((x, y + 1, z), '') and (x, y + 1, z) not in vus: vus.add((x, y + 1, z)); file.append((x, y + 1, z))
+        for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            a, c = x + dx, z + dz
+            if not (min(xs) <= a <= max(xs) and z0 <= c <= z1): continue
+            for dy in (0, 1, -1, -2, -3):
+                q = (a, y + dy, c)
+                if y + dy < 1 or q in vus or not debout(*q): continue
+                if dy == 1 and dur(x, y + 2, z): continue
+                if dy < 0 and (dur(a, y, c) or dur(a, y + 1, c)): continue
+                vus.add(q); file.append(q)
+                break
+    tous = [k for k, v in b.m.items() if any(t in v for t in RANGE)]
+    portee = [k for k in tous if any((k[0] + i, k[1] + j, k[2] + n) in vus for i in range(-3, 4) for j in range(-4, 3) for n in range(-3, 4))]
+    print(f'  accès : {len(vus)} cases, {len(portee)}/{len(tous)} rangements à portée' + ('' if len(portee) == len(tous) else '  <-- inaccessibles, ex. ' + str(sorted(set(tous) - set(portee))[:3])))
 
 if __name__ == '__main__':
     os.makedirs(R, exist_ok=True)

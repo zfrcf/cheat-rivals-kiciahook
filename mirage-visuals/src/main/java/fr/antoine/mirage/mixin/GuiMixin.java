@@ -6,8 +6,10 @@ import fr.antoine.mirage.Apparences;
 import fr.antoine.mirage.Cfg;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import fr.antoine.mirage.Fantomes;
+import fr.antoine.mirage.Fondu;
 import fr.antoine.mirage.Hud;
 import fr.antoine.mirage.Tableau;
+import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
@@ -17,6 +19,8 @@ import net.minecraft.world.item.Rarity;
 import net.minecraft.world.scores.Objective;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(Gui.class)
 abstract class GuiMixin {
@@ -37,4 +41,7 @@ abstract class GuiMixin {
 		Tableau.enCours = true;
 		try { op.call(g, o); } finally { Tableau.enCours = false; }
 	}
+
+	@Inject(method = "render", at = @At("HEAD"))
+	private void mirage$fondu(GuiGraphics g, DeltaTracker d, CallbackInfo ci) { Fondu.rendre(g); }
 }

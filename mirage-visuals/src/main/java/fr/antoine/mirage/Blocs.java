@@ -3,6 +3,7 @@ package fr.antoine.mirage;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.EntityType;
@@ -10,6 +11,7 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LightBlock;
 import net.minecraft.world.level.block.entity.SpawnerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -57,8 +59,8 @@ public final class Blocs {
 
 	private Blocs() {}
 
-	public static void oublier() { Coffres.oublier(); Schemas.oublier(); aDegager = false; zone = null; faux.clear(); parChunk.clear(); file.clear(); actif = false; }
-	public static int nombreSchema() { return (int) faux.values().stream().filter(f -> f.pile == null).count() + file.size(); }
+	public static void oublier() { Coffres.oublier(); Schemas.oublier(); aDegager = false; zone = null; coque.clear(); base.clear(); enferme = false; Fondu.oublier(); faux.clear(); parChunk.clear(); file.clear(); actif = false; }
+	public static int nombreSchema() { return (int) faux.long2ObjectEntrySet().stream().filter(e -> e.getValue().pile == null && !e.getValue().montre.isAir() && !coque.contains(e.getLongKey())).count() + file.size(); }
 
 	private static void ecrire(ClientLevel l, BlockPos p, BlockState s) {
 		l.setBlock(p, s, DRAPEAUX);
@@ -119,17 +121,96 @@ public final class Blocs {
 	private static boolean aDegager;
 
 	private static AABB zone;
+	/** Au-delà, le terrain n'est pas dégagé ni l'extérieur caché : la construction est trop grande. */
+	private static final long VOLUME_MAX = 1_500_000;
+	private static int x0, y0, z0, x1, y1, z1;
+	private static boolean cachable;
 
 	public static void placer(List<Schemas.Bloc> blocs, boolean degager) {
 		file.addAll(blocs);
 		aDegager = degager;
-		int x0 = Integer.MAX_VALUE, y0 = x0, z0 = x0, x1 = Integer.MIN_VALUE, y1 = x1, z1 = x1;
+		x0 = y0 = z0 = Integer.MAX_VALUE;
+		x1 = y1 = z1 = Integer.MIN_VALUE;
+		base.clear();
 		for (Schemas.Bloc b : blocs) {
 			BlockPos p = b.pos();
 			x0 = Math.min(x0, p.getX()); y0 = Math.min(y0, p.getY()); z0 = Math.min(z0, p.getZ());
 			x1 = Math.max(x1, p.getX()); y1 = Math.max(y1, p.getY()); z1 = Math.max(z1, p.getZ());
+			base.add(p.asLong());
 		}
-		zone = blocs.isEmpty() ? null : new AABB(x0, y0 - 1, z0, x1 + 1, y1 + 9, z1 + 1);
+		y1 += 6;
+		zone = blocs.isEmpty() ? null : new AABB(x0, y0 - 1, z0, x1 + 1, y1 + 2, z1 + 1);
+		cachable = zone != null && (long) (x1 - x0 + 3) * (y1 - y0 + 2) * (z1 - z0 + 3) <= VOLUME_MAX;
+		if (cachable) vider(Minecraft.getInstance().level, x0, z0, x1, z1);
+	}
+
+	// ───────── Cacher l'extérieur ─────────
+
+	/** Blocs de la construction elle-même, puis ceux de la paroi rocheuse montrée quand on est dedans. */
+	private static final LongOpenHashSet base = new LongOpenHashSet(), coque = new LongOpenHashSet();
+	private static boolean enferme;
+
+	/** Le joueur est dans la base et ne voit plus rien du dehors. */
+	public static boolean enferme() { return enferme; }
+
+	/** Efface de l'écran le vrai terrain qui dépasserait dans la base (arbres, collines, eau). */
+	private static void vider(ClientLevel l, int xa, int za, int xb, int zb) {
+		BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+		for (int x = Math.max(xa, x0); x <= Math.min(xb, x1); x++) for (int z = Math.max(za, z0); z <= Math.min(zb, z1); z++) for (int y = y0 + 1; y <= y1; y++)
+			if (!l.getBlockState(p.set(x, y, z)).isAir() && !base.contains(p.asLong()) && !faux.containsKey(p.asLong())) ajouter(l, p.immutable(), Blocks.AIR.defaultBlockState(), null);
+	}
+
+	/** Vérifie que l'enveloppe est complète : renvoie le premier trou, ou null (tests). */
+	public static BlockPos trou(ClientLevel l) {
+		for (BlockPos p : BlockPos.betweenClosed(x0 - 1, y0, z0 - 1, x1 + 1, y1 + 1, z1 + 1))
+			if ((p.getX() < x0 || p.getX() > x1 || p.getZ() < z0 || p.getZ() > z1 || p.getY() > y1) && !l.getBlockState(p).isSolidRender()) return p.immutable();
+		return null;
+	}
+
+	private static BlockState roche(int x, int y, int z) {
+		int h = Math.floorMod((x * 73428767) ^ (y * 912931) ^ (z * 42317861), 100);
+		return (h < 62 ? Blocks.DEEPSLATE : h < 82 ? Blocks.TUFF : h < 96 ? Blocks.COBBLED_DEEPSLATE : h < 98 ? Blocks.DEEPSLATE_DIAMOND_ORE : Blocks.DEEPSLATE_GOLD_ORE).defaultBlockState();
+	}
+
+	/** Entoure la base d'une paroi de roche qu'on traverse pour sortir, bouche les trous du sol et éclaire l'intérieur. */
+	private static void enfermer(ClientLevel l) {
+		BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+		for (int x = x0 - 1; x <= x1 + 1; x++) for (int y = y0; y <= y1 + 1; y++) for (int z = z0 - 1; z <= z1 + 1; z++) {
+			boolean lampe = false;
+			if (y > y0 && y <= y1 && x >= x0 && x <= x1 && z >= z0 && z <= z1) {
+				lampe = (x - x0) % 6 == 3 && (y - y0) % 6 == 3 && (z - z0) % 6 == 3;
+				if (!lampe) continue;
+			}
+			p.set(x, y, z);
+			boolean construit = base.contains(p.asLong());
+			// Sous un sol en verre, on verrait le vrai terrain.
+			if (y == y0 && construit && !l.getBlockState(p).isSolidRender()) garnir(l, new BlockPos(x, y - 1, z), roche(x, y - 1, z));
+			if (construit || pile(p) != null || !l.isInsideBuildHeight(y)) continue;
+			if (!lampe) garnir(l, p.immutable(), roche(x, y, z));
+			else if (l.getBlockState(p).isAir()) garnir(l, p.immutable(), Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, 13));
+		}
+	}
+
+	private static void garnir(ClientLevel l, BlockPos p, BlockState s) {
+		// Une case du terrain déjà vidée garde la trace de son vrai bloc.
+		coque.add(p.asLong());
+		ajouter(l, p, s, null);
+	}
+
+	private static void liberer(ClientLevel l) {
+		for (long k : coque.toLongArray()) retirer(l, BlockPos.of(k));
+		coque.clear();
+		if (zone != null && cachable) vider(l, x0, z0, x1, z1);
+	}
+
+	private static void ajusterCoque(ClientLevel l, LocalPlayer j) {
+		boolean voulu = Cfg.c.cacherExterieur && cachable && file.isEmpty() && !Corps.traverse() && dansLaBase(j.position(), enferme ? .3 : 0);
+		if (voulu == enferme) return;
+		enferme = voulu;
+		Fondu.lancer();
+		long t = System.nanoTime();
+		if (voulu) enfermer(l); else liberer(l);
+		Mirage.LOG.debug("Extérieur {} en {} ms", voulu ? "caché" : "rendu", (System.nanoTime() - t) / 1_000_000);
 	}
 
 	/** Le joueur est-il dans l'emprise de la fausse base ? */
@@ -143,6 +224,9 @@ public final class Blocs {
 
 	static void retirerSchema(ClientLevel l) {
 		zone = null;
+		enferme = false;
+		coque.clear();
+		base.clear();
 		file.clear();
 		List<BlockPos> a = faux.long2ObjectEntrySet().stream().filter(e -> e.getValue().pile == null).map(e -> BlockPos.of(e.getLongKey())).toList();
 		a.forEach(p -> retirer(l, p));
@@ -153,7 +237,8 @@ public final class Blocs {
 			Schemas.Bloc b = file.poll();
 			if (l.isInsideBuildHeight(b.pos().getY()) && pile(b.pos()) == null) ajouter(l, b.pos(), b.etat(), null);
 		}
-		if (file.isEmpty() && aDegager) { aDegager = false; degager(net.minecraft.client.Minecraft.getInstance().player); }
+		if (file.isEmpty() && aDegager) { aDegager = false; degager(Minecraft.getInstance().player); }
+		ajusterCoque(l, Minecraft.getInstance().player);
 	}
 
 	/** La base est apparue sur le joueur : on le remonte au premier endroit libre. */
@@ -184,6 +269,7 @@ public final class Blocs {
 	}
 
 	static void chunkCharge(ClientLevel l, LevelChunk c) {
+		if (zone != null && cachable) vider(l, c.getPos().getMinBlockX(), c.getPos().getMinBlockZ(), c.getPos().getMaxBlockX(), c.getPos().getMaxBlockZ());
 		LongOpenHashSet s = actif ? parChunk.get(c.getPos().toLong()) : null;
 		if (s == null) return;
 		for (long k : s.toLongArray()) {
@@ -209,7 +295,9 @@ public final class Blocs {
 
 	/** Bloc à utiliser pour les collisions, ou null si l'état affiché convient. */
 	public static BlockState pourCollision(BlockState etat, BlockGetter g, BlockPos p) {
-		if (Cfg.c.collisions && !Corps.traverse() || !(g instanceof ClientLevel) && !(g instanceof LevelChunk c && c.getLevel().isClientSide())) return null;
+		if (!(g instanceof ClientLevel) && !(g instanceof LevelChunk c && c.getLevel().isClientSide())) return null;
+		// La paroi se traverse à pied pour sortir, mais son sol porte, et elle arrête un vol.
+		if (Cfg.c.collisions && !Corps.traverse() && (p.getY() <= y0 || Vol.actif() || !coque.contains(p.asLong()))) return null;
 		Faux f = faux.get(p.asLong());
 		return f == null || f.pile != null || f.montre != etat || f.reel == etat ? null : f.reel;
 	}

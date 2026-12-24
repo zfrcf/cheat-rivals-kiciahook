@@ -19,7 +19,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Fausse base en multijoueur : dès que le joueur y entre, son vrai personnage s'immobilise à l'entrée pour le serveur
+ * Fausse base : dès que le joueur y entre, son vrai personnage s'immobilise à l'entrée pour le serveur
  * (position, regard, touches), et seul cet écran se promène. En sortant, on reprend là où le personnage attend.
  * Pendant ce temps, aucune action sur le vrai monde n'est possible, et prendre des dégâts ramène au personnage.
  */
@@ -44,8 +44,7 @@ public final class Corps {
 	public static void oublier() { fige = interieur = libre = false; reel = avant = null; }
 
 	private static boolean concerne(LocalPlayer j) {
-		return Cfg.c.collisions && !Minecraft.getInstance().hasSingleplayerServer() && !j.isPassenger() && !j.isSpectator()
-			&& !j.getAbilities().flying && !Vol.actif() && Blocs.actif;
+		return Cfg.c.collisions && !j.isPassenger() && !j.isSpectator() && !Vol.actif() && Blocs.actif;
 	}
 
 	/** Appelé juste avant l'envoi de la position. */
@@ -77,15 +76,17 @@ public final class Corps {
 	private static void entrer(LocalPlayer j, Vec3 ou, boolean base) {
 		reel = ou;
 		// Le personnage doit attendre debout : s'il entre en sautant, il est reposé sur le vrai sol.
-		AABB b = boite(j, reel);
-		Vec3 chute = pousser(new Vec3(0, -4, 0), b, formes(j, b.expandTowards(0, -4, 0)));
-		if (chute.y <= -3.99) { avant = j.position(); return; }
-		reel = reel.add(chute);
+		if (!j.getAbilities().flying) {
+			AABB b = boite(j, reel);
+			Vec3 chute = pousser(new Vec3(0, -4, 0), b, formes(j, b.expandTowards(0, -4, 0)));
+			if (chute.y <= -3.99) { avant = j.position(); return; }
+			reel = reel.add(chute);
+		}
 		fige = true;
 		interieur = base;
 		lacet = j.getYRot(); tangage = j.getXRot(); vie = j.getHealth();
 		j.connection.send(new ServerboundPlayerInputPacket(Input.EMPTY));
-		if (base) Mirage.info("§7Pour le serveur, ton personnage attend à l'entrée.");
+		if (base) Mirage.info("§7Ton personnage attend à l'entrée. Traverse la paroi de roche pour sortir.");
 	}
 
 	private static void rentrer(LocalPlayer j, String message) {
