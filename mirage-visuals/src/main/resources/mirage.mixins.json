@@ -1,0 +1,9 @@
+{
+  "required": true,
+  "package": "fr.antoine.mirage.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["ItemModelResolverMixin", "GuiGraphicsMixin", "ScreenMixin", "GuiMixin", "AbstractContainerScreenMixin", "HumanoidMobRendererMixin",
+    "AvatarRendererMixin", "InventoryScreenMixin", "ChatComponentMixin", "PlayerTabOverlayMixin", "LocalPlayerMixin", "PlayerMixin",
+    "ClientPacketListenerMixin", "ClientLevelMixin", "BlockStateBaseMixin", "MultiPlayerGameModeMixin"],
+  "injectors": { "defaultRequire": 1 }
+}

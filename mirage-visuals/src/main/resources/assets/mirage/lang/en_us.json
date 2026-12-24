@@ -1,0 +1,10 @@
+{
+  "key.category.mirage.main": "Mirage Visuals",
+  "key.mirage.menu": "Ouvrir le menu",
+  "key.mirage.paiement": "Activer / couper Faux /pay",
+  "key.mirage.skelly": "Activer / couper Faux spawners",
+  "key.mirage.recette_auto": "Pluie de paiements (marche / arrêt)",
+  "key.mirage.recette_une": "Un seul faux paiement reçu",
+  "key.mirage.tp_auto": "Pluie de demandes de TP (marche / arrêt)",
+  "key.mirage.tp_une": "Une seule fausse demande de TP"
+}

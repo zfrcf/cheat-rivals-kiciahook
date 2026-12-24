@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "mirage",
+  "version": "${version}",
+  "name": "Mirage Visuals",
+  "description": "Effets visuels locaux pour vidéos et jeu de rôle : faux objets, solde, spawners, bases et vol elytra. Rien n'est réellement donné ni dupliqué.",
+  "authors": ["Antoine"],
+  "license": "MIT",
+  "icon": "assets/mirage/icon.png",
+  "environment": "client",
+  "entrypoints": { "client": ["fr.antoine.mirage.Mirage"] },
+  "mixins": ["mirage.mixins.json"],
+  "accessWidener": "mirage.accesswidener",
+  "depends": { "fabricloader": ">=0.17.0", "minecraft": "1.21.11", "fabric-api": "*" }
+}

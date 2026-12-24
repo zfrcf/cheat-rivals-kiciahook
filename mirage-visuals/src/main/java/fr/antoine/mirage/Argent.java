@@ -1,0 +1,121 @@
+package fr.antoine.mirage;
+
+import fr.antoine.mirage.gui.FauxCoffre;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/** Faux solde et faux paiements. Tout reste sur cet écran : aucune commande interceptée n'atteint le serveur. */
+public final class Argent {
+	/** Montants « versés » à chaque joueur (pseudo en minuscules). */
+	public static final Map<String, Double> payes = new HashMap<>();
+	/** Vrai pendant l'écriture d'un message simulé, pour ne pas le retraiter. */
+	public static boolean local;
+	private static String derniereAlerte = "";
+	private static long heureAlerte;
+
+	private Argent() {}
+
+	public static void dire(Component c) {
+		local = true;
+		try { Minecraft.getInstance().gui.getChat().addMessage(c); } finally { local = false; }
+	}
+
+	private static void erreur(String fr, String en) { dire(Component.literal(Texte.t(fr, en)).withStyle(ChatFormatting.RED)); }
+
+	private static boolean connue(String... noms) {
+		ClientPacketListener c = Minecraft.getInstance().getConnection();
+		if (c != null) for (String n : noms) if (c.getCommands().getRoot().getChild(n) != null) return true;
+		return false;
+	}
+
+	/** Renvoie false pour bloquer l'envoi au serveur. */
+	public static boolean commande(String brute) {
+		String[] a = brute.trim().split("\\s+");
+		Cfg c = Cfg.c;
+		switch (a[0].toLowerCase(Locale.ROOT)) {
+			case "pay" -> {
+				if (!c.paiement) return vraiPay(brute);
+				if (a.length < 3) { erreur("Utilisation : /pay <joueur> <montant>", "Usage: /pay <player> <amount>"); return false; }
+				payer(a[1], Texte.lire(a[2]));
+				return false;
+			}
+			case "bal", "balance", "money" -> {
+				boolean moi = a.length < 2 || a[1].equalsIgnoreCase(Texte.pseudoReel());
+				if (moi) {
+					if (!c.solde) return true;
+					dire(Component.literal(Texte.t("Tu as ", "You have ")).append(Texte.argentTexte(Texte.complet(c.montant)).withStyle(ChatFormatting.GREEN)));
+					return false;
+				}
+				if (!c.majSolde || connue("bal", "balance", "money")) return true;
+				double base = 1e5 * (1 + Math.floorMod(a[1].toLowerCase(Locale.ROOT).hashCode(), 900));
+				dire(soldeAutrui(a[1], base + payes.getOrDefault(a[1].toLowerCase(Locale.ROOT), 0.0)));
+				return false;
+			}
+			case "stats" -> {
+				if (!c.stats || !c.sCommande || a.length > 1) return true;
+				ouvrir(FauxCoffre.stats());
+				return false;
+			}
+			case "sell" -> {
+				if (!c.butin || !c.fauxVendre || a.length > 1) return true;
+				ouvrir(FauxCoffre.vente());
+				return false;
+			}
+			default -> { return true; }
+		}
+	}
+
+	/** L'écran de chat se ferme juste après l'envoi : on ouvre le nôtre au tour suivant. */
+	private static void ouvrir(FauxCoffre e) { Simulation.plusTard(() -> Minecraft.getInstance().setScreen(e)); }
+
+	private static boolean vraiPay(String brute) {
+		if (!Cfg.c.alerteVraiPay || !connue("pay")) return true;
+		long t = System.currentTimeMillis();
+		if (brute.equals(derniereAlerte) && t - heureAlerte < 8000) { derniereAlerte = ""; return true; }
+		derniereAlerte = brute;
+		heureAlerte = t;
+		dire(Component.literal("Mirage : le faux /pay est coupé, ce paiement serait RÉEL. Renvoie la même commande dans les 8 s pour confirmer.").withStyle(ChatFormatting.GOLD));
+		return false;
+	}
+
+	public static void payer(String qui, double v) {
+		if (Double.isNaN(v) || v <= 0) { erreur("Montant invalide.", "Invalid amount."); return; }
+		if (qui.equalsIgnoreCase(Texte.pseudoReel())) { erreur("Tu ne peux pas te payer toi-même.", "You can't pay yourself."); return; }
+		double taxe = v * Cfg.c.taxe / 100;
+		if (Cfg.c.solde && v + taxe > Cfg.c.montant) { erreur("Tu n'as pas assez d'argent.", "You don't have enough money."); return; }
+		if (Cfg.c.solde) { Cfg.c.montant -= v + taxe; Cfg.enregistrer(); }
+		payes.merge(qui.toLowerCase(Locale.ROOT), v, Double::sum);
+		MutableComponent m = Component.literal(Texte.t("Tu as payé ", "You paid ") + qui + " ").append(Texte.argent(v));
+		if (taxe > 0) m.append(Component.literal(" (+").withStyle(ChatFormatting.GRAY)).append(Component.literal("$").withStyle(ChatFormatting.GREEN))
+			.append(Component.literal(Texte.court(taxe) + Texte.t(" de taxe)", " tax)")).withStyle(ChatFormatting.GRAY));
+		dire(m);
+	}
+
+	public static void crediter(double v) { Cfg.c.montant += v; Cfg.enregistrer(); }
+
+	private static Component soldeAutrui(String qui, double v) {
+		return Component.literal(qui + Texte.t(" a ", " has ")).append(Texte.argent(v));
+	}
+
+	private static final Pattern SOLDE = Pattern.compile("^([.\\w]{2,20}) (?:has|a) \\$\\s?([\\d.,]+\\s?[KMBTkmbt]?)\\.?$");
+
+	/** Réponse réelle à « /bal Joueur » : on y ajoute ce qu'on lui a « versé ». */
+	public static Component majSoldeAutrui(Component c) {
+		if (!Cfg.c.majSolde || payes.isEmpty()) return c;
+		Matcher m = SOLDE.matcher(c.getString().trim());
+		if (!m.matches()) return c;
+		Double plus = payes.get(m.group(1).toLowerCase(Locale.ROOT));
+		double base = Texte.lire(m.group(2));
+		return plus == null || Double.isNaN(base) ? c : Component.literal(m.group(1) + (c.getString().contains(" has ") ? " has " : " a ")).append(Texte.argent(base + plus));
+	}
+
+}

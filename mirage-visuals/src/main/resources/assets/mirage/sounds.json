@@ -1,0 +1,41 @@
+{
+ "goutte": {
+  "sounds": [
+   "mirage:goutte"
+  ]
+ },
+ "bulle": {
+  "sounds": [
+   "mirage:bulle"
+  ]
+ },
+ "cristal": {
+  "sounds": [
+   "mirage:cristal"
+  ]
+ },
+ "oasis": {
+  "sounds": [
+   {
+    "name": "mirage:oasis",
+    "stream": true
+   }
+  ]
+ },
+ "dunes": {
+  "sounds": [
+   {
+    "name": "mirage:dunes",
+    "stream": true
+   }
+  ]
+ },
+ "minuit": {
+  "sounds": [
+   {
+    "name": "mirage:minuit",
+    "stream": true
+   }
+  ]
+ }
+}
