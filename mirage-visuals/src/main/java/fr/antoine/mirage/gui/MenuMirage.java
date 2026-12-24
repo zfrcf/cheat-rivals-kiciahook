@@ -216,6 +216,10 @@ public class MenuMirage extends Screen {
 		Dessin.sprite(g, Dessin.LOGO, 12, 11, 20, 20, 0xFFFFFFFF);
 		Dessin.texte(g, "Mirage Visuals", 38, 16, 1.12f, TXT, true);
 		champ(g, t, "recherche", 10, 40, GW - 20, () -> recherche, s -> recherche = s, "Rechercher…");
+		boolean stop = dessus(10, 148, GW - 20, 18);
+		Dessin.carte(g, 10, 148, GW - 20, 18, stop ? 0x90A03030 : 0x50A03030, 0x60FF7A7A);
+		Dessin.centre(g, "Tout couper", GW / 2f, 153, .9f, stop ? 0xFFFFFFFF : 0xFFFFB0B0, false);
+		zone(10, 148, GW - 20, 18, () -> { Sons.clic(); quitterChamp(); Mirage.toutCouper(); statut = "Tout est coupé : le jeu est normal."; });
 		Dessin.texte(g, "MODULES", 14, 67, .75f, GRIS, true);
 		onglet(g, t, "Visuels", 78, !ongletClient, () -> { ongletClient = false; defilM = 0; });
 		onglet(g, t, "Client", 100, ongletClient, () -> { ongletClient = true; defilM = 0; });

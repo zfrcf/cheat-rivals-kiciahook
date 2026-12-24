@@ -56,6 +56,8 @@ public class TestMirage implements FabricClientGameTest {
 		x.runOnClient(mc -> { mc.options.guiScale().set(2); mc.options.hideGui = false; mc.options.renderDistance().set(6); mc.options.menuBackgroundBlurriness().set(0); });
 		// Rendu logiciel lent : sans cela le serveur, toujours en retard, ne charge plus le terrain.
 		x.getInput().resizeWindow(320, 240);
+		etape("installation neuve : rien d'actif", () -> verifier("tout coupé", mc -> !Cfg.c.butin && !Cfg.c.solde && !Cfg.c.paiement && !Cfg.c.stats && !Cfg.c.skelly && !Cfg.c.liste && Apparences.montrer(new ItemStack(Items.REDSTONE)).is(Items.REDSTONE)));
+		toutActiver();
 		String partie = System.getProperty("mirage.test", "jeu");
 		if (partie.equals("serveur")) serveur();
 		else try (TestSingleplayerContext m = x.worldBuilder().create()) {
@@ -77,7 +79,37 @@ public class TestMirage implements FabricClientGameTest {
 		x.waitTicks(3);
 	}
 
+	private void toutActiver() {
+		x.runOnClient(mc -> { Cfg k = Cfg.c; k.butin = k.solde = k.paiement = k.majSolde = k.stats = k.skelly = k.elytre = k.schema = k.recettes = k.tp = k.liste = true; Cfg.enregistrer(); });
+	}
+
 	private void menu() {
+		etape("/mirage", () -> {
+			taper("/mirage");
+			x.waitTicks(4);
+			verifier("menu ouvert par la commande", mc -> mc.screen instanceof MenuMirage);
+			fermer();
+			x.waitTicks(4);
+			taper("/mirage stop");
+			x.waitTicks(4);
+			verifier("tout coupé par la commande", mc -> !Cfg.c.butin && !Cfg.c.stats && !Cfg.c.skelly);
+			toutActiver();
+			x.runOnClient(mc -> mc.setScreen(new MenuMirage()));
+			x.waitTicks(3);
+			clic(180, 318);
+			verifier("tout coupé par le bouton", mc -> !Cfg.c.butin && !Cfg.c.stats && !Cfg.c.skelly);
+			photo("tout_coupe");
+			fermer();
+			toutActiver();
+		});
+		etape("temps de calcul", () -> x.runOnClient(mc -> {
+			ItemStack p = new ItemStack(Items.REDSTONE, 64);
+			for (int k = 0; k < 3; k++) {
+				long t = System.nanoTime();
+				for (int i = 0; i < 200_000; i++) Apparences.montrer(p);
+				System.out.println("[MIRAGE-TEST] remplacement d'objet : " + (System.nanoTime() - t) / 200_000 + " ns");
+			}
+		}));
 		etape("ouverture au clavier", () -> {
 			x.getInput().pressKey(Mirage.MENU);
 			x.waitTicks(15);

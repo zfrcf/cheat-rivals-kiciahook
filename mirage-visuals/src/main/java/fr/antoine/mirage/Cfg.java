@@ -19,8 +19,11 @@ public class Cfg {
 	}
 
 	// Modules
-	public boolean butin = true, solde = true, paiement = true, majSolde = true, stats = true, media = false, skelly = true;
-	public boolean elytre = true, schema = true, commandes = false, recettes = true, tp = true;
+	// Tout est coupé à l'installation : le jeu reste normal tant qu'on n'a rien choisi.
+	public int version;
+	public boolean butin, solde, paiement, majSolde, stats, media, skelly, elytre, schema, commandes, recettes, tp;
+	/** Le faux /pay a déjà servi : on prévient avant un vrai paiement. */
+	public boolean dejaPaiement;
 
 	// Butin
 	public List<Echange> echanges = new ArrayList<>(List.of(
@@ -64,7 +67,7 @@ public class Cfg {
 
 	// Client
 	public String theme = "or";
-	public boolean fondIllustre = true, liste = true, messagesAnglais = false;
+	public boolean fondIllustre = true, liste = false, messagesAnglais = false;
 	public String son = "goutte", musique = "oasis";
 	public double volumeSon = 0.7, volumeMusique = 0.25;
 	public String chapeau = "aucun", aura = "theme", animation = "repos", voiture = "emeraude", tenue = "minuit";
@@ -74,11 +77,14 @@ public class Cfg {
 	private static final Path CHEMIN = FabricLoader.getInstance().getConfigDir().resolve("mirage.json");
 	public static Cfg c = new Cfg();
 
+	public void toutCouper() { butin = solde = paiement = majSolde = stats = media = skelly = elytre = schema = commandes = recettes = tp = false; }
+
 	public static void charger() {
 		try {
 			if (Files.exists(CHEMIN)) {
 				Cfg lu = GSON.fromJson(Files.readString(CHEMIN), Cfg.class);
 				if (lu != null) c = lu;
+				if (c.version < 2) { c.toutCouper(); c.liste = false; c.dejaPaiement = true; }
 			}
 		} catch (Exception e) {
 			Mirage.LOG.warn("Réglages illisibles, valeurs par défaut utilisées", e);
@@ -86,6 +92,8 @@ public class Cfg {
 	}
 
 	public static void enregistrer() {
+		c.version = 2;
+		c.dejaPaiement |= c.paiement;
 		try {
 			Files.createDirectories(CHEMIN.getParent());
 			Files.writeString(CHEMIN, GSON.toJson(c));
@@ -93,5 +101,6 @@ public class Cfg {
 			Mirage.LOG.warn("Impossible d'enregistrer les réglages", e);
 		}
 		Apparences.vider();
+		Hud.vider();
 	}
 }

@@ -25,7 +25,19 @@ import java.util.regex.Pattern;
 
 /** Remplace, à l'affichage uniquement, un objet par un autre. L'inventaire réel n'est jamais modifié. */
 public final class Apparences {
-	private record Modele(ItemStack pile, double prix, boolean skelly) {}
+	private static final class Modele {
+		final ItemStack pile;
+		final double prix;
+		final boolean skelly;
+		private final ItemStack[] parNombre = new ItemStack[100];
+		Modele(ItemStack pile, double prix, boolean skelly) { this.pile = pile; this.prix = prix; this.skelly = skelly; }
+		/** Une seule copie par quantité, au lieu d'une par objet et par image. */
+		ItemStack en(int n) {
+			if (n >= parNombre.length) return pile.copyWithCount(n);
+			ItemStack p = parNombre[n];
+			return p != null ? p : (parNombre[n] = pile.copyWithCount(n));
+		}
+	}
 	private static Map<Item, Modele> modeles;
 	/** Vrai pendant qu'on dessine volontairement l'objet d'origine (icônes du menu). */
 	public static boolean brut;
@@ -86,9 +98,9 @@ public final class Apparences {
 
 	/** Ce que l'on montre à la place de {@code reel}. Sans effet hors du thread de rendu (serveur intégré). */
 	public static ItemStack montrer(ItemStack reel) {
-		if (brut || reel == null || reel.isEmpty() || !Minecraft.getInstance().isSameThread()) return reel;
+		if (brut || reel == null || !Cfg.c.butin && !Cfg.c.skelly || reel.isEmpty() || !Minecraft.getInstance().isSameThread()) return reel;
 		Modele m = modele(reel.getItem());
-		return m == null ? reel : m.pile.copyWithCount(reel.getCount());
+		return m == null ? reel : m.en(reel.getCount());
 	}
 
 	public static boolean estSkelly(ItemStack reel) {

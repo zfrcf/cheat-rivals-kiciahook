@@ -47,6 +47,7 @@ loom.runs.configureEach {
 // Lance le vrai .jar dans un jeu normal : ./gradlew essaiJar -Pmonde="Nom du monde"
 tasks.register('essaiJar', net.fabricmc.loom.task.prod.ClientProductionRunTask) {
 	mods.from(configurations.productionRuntimeMods)
-	runDir = file('build/run/essai-jar')
+	if (project.hasProperty('autresMods')) mods.from(fileTree(project.property('autresMods').toString()) { include '*.jar' })
+	runDir = file('build/run/' + (project.findProperty('dossier') ?: 'essai-jar'))
 	if (project.hasProperty('monde')) programArgs.addAll('--quickPlaySingleplayer', project.property('monde').toString())
 }

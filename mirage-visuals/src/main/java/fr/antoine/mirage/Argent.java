@@ -78,7 +78,7 @@ public final class Argent {
 	private static void ouvrir(FauxCoffre e) { Simulation.plusTard(() -> Minecraft.getInstance().setScreen(e)); }
 
 	private static boolean vraiPay(String brute) {
-		if (!Cfg.c.alerteVraiPay || !connue("pay")) return true;
+		if (!Cfg.c.alerteVraiPay || !Cfg.c.dejaPaiement || !connue("pay")) return true;
 		long t = System.currentTimeMillis();
 		if (brute.equals(derniereAlerte) && t - heureAlerte < 8000) { derniereAlerte = ""; return true; }
 		derniereAlerte = brute;

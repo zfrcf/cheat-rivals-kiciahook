@@ -3,7 +3,10 @@ package fr.antoine.mirage;
 import com.mojang.blaze3d.platform.InputConstants;
 import fr.antoine.mirage.gui.MenuMirage;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
@@ -68,9 +71,9 @@ public class Mirage implements ClientModInitializer {
 			while (MENU.consumeClick()) if (mc.player != null && mc.screen == null) mc.setScreen(new MenuMirage());
 			while (PAIEMENT.consumeClick()) { Cfg.c.paiement ^= true; Cfg.enregistrer(); info("Faux /pay : " + (Cfg.c.paiement ? "§aactivé" : "§ccoupé")); }
 			while (SKELLY.consumeClick()) { Cfg.c.skelly ^= true; Cfg.enregistrer(); info("Faux spawners : " + (Cfg.c.skelly ? "§aactivés" : "§ccoupés")); }
-			while (RECETTE_AUTO.consumeClick()) Simulation.basculerRecettes();
+			while (RECETTE_AUTO.consumeClick()) if (Cfg.c.recettes) Simulation.basculerRecettes();
 			while (RECETTE_UNE.consumeClick()) Simulation.recette();
-			while (TP_AUTO.consumeClick()) Simulation.basculerTp();
+			while (TP_AUTO.consumeClick()) if (Cfg.c.tp) Simulation.basculerTp();
 			while (TP_UNE.consumeClick()) Simulation.demandeTp();
 			if (mc.player == null || mc.level == null) return;
 			Simulation.tick();
@@ -82,7 +85,47 @@ public class Mirage implements ClientModInitializer {
 		ClientChunkEvents.CHUNK_LOAD.register(Blocs::chunkCharge);
 		ClientPlayConnectionEvents.JOIN.register((h, s, mc) -> toutOublier());
 		ClientPlayConnectionEvents.DISCONNECT.register((h, mc) -> mc.execute(Mirage::toutOublier));
+		ClientLifecycleEvents.CLIENT_STARTED.register(Mirage::cederTouches);
+		ClientCommandRegistrationCallback.EVENT.register((d, acces) -> d.register(ClientCommandManager.literal("mirage")
+			.executes(x -> ouvrir(""))
+			.then(ClientCommandManager.literal("menu").executes(x -> ouvrir("")))
+			.then(ClientCommandManager.literal("stop").executes(x -> { toutCouper(); info("Mirage : §ctout est coupé§r, le jeu est normal."); return 1; }))
+			.then(ClientCommandManager.literal("solde").executes(x -> ouvrir("solde")))
+			.then(ClientCommandManager.literal("paiements").executes(x -> { Simulation.basculerRecettes(); return 1; }))
+			.then(ClientCommandManager.literal("tp").executes(x -> { Simulation.basculerTp(); return 1; }))));
 		HudElementRegistry.addLast(id("hud"), (g, delta) -> Hud.rendre(g));
+	}
+
+	/** Le chat se ferme juste après la commande : on ouvre le menu au tour suivant. */
+	private static int ouvrir(String page) {
+		Simulation.plusTard(() -> { if (!page.isEmpty()) MenuMirage.allerA(page); Minecraft.getInstance().setScreen(new MenuMirage()); });
+		return 1;
+	}
+
+	/** Bouton panique : plus aucun effet du mod à l'écran. */
+	public static void toutCouper() {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.player != null) Vol.arreter(mc.player);
+		Simulation.arreter();
+		Fantomes.vider();
+		Blocs.toutEnlever(mc.level);
+		Cfg.c.toutCouper();
+		Cfg.enregistrer();
+	}
+
+	/** Un raccourci par défaut déjà pris par un autre mod (Iris utilise O et K) lui est laissé. */
+	private static void cederTouches(Minecraft mc) {
+		boolean change = false;
+		for (KeyMapping k : new KeyMapping[]{PAIEMENT, RECETTE_AUTO, RECETTE_UNE, TP_AUTO, TP_UNE, MENU}) {
+			if (k.isUnbound() || !k.isDefault()) continue;
+			for (KeyMapping autre : mc.options.keyMappings) if (autre != k && !autre.isUnbound() && !autre.getName().startsWith("key.debug.") && autre.same(k)) {
+				LOG.info("Touche {} déjà utilisée par {} : raccourci Mirage retiré", k.saveString(), autre.getName());
+				k.setKey(InputConstants.UNKNOWN);
+				change = true;
+				break;
+			}
+		}
+		if (change) { KeyMapping.resetMapping(); mc.options.save(); }
 	}
 
 	private static void toutOublier() {
@@ -91,6 +134,7 @@ public class Mirage implements ClientModInitializer {
 		Vol.oublier();
 		Simulation.arreter();
 		Apparences.vider();
+		Hud.vider();
 		Argent.payes.clear();
 	}
 }

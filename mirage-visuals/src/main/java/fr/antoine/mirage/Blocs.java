@@ -72,6 +72,13 @@ public final class Blocs {
 		if (l.isLoaded(p)) ecrire(l, p, montre);
 	}
 
+	/** Rend tous les blocs à la réalité, faux spawners compris. */
+	public static void toutEnlever(ClientLevel l) {
+		file.clear();
+		if (l != null) for (long k : faux.keySet().toLongArray()) retirer(l, BlockPos.of(k));
+		oublier();
+	}
+
 	public static void retirer(ClientLevel l, BlockPos p) {
 		Faux f = faux.remove(p.asLong());
 		if (f == null) return;

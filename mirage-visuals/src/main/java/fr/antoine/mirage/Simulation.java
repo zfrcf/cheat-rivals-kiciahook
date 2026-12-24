@@ -30,13 +30,13 @@ public final class Simulation {
 	}
 
 	public static void basculerRecettes() {
-		if (!Cfg.c.recettes) { Mirage.info("§cActive d'abord « Pluie de paiements » dans le menu."); return; }
+		if (!Cfg.c.recettes) { Cfg.c.recettes = true; recettes = false; Cfg.enregistrer(); }
 		recettes ^= true;
 		Mirage.info("Pluie de paiements : " + (recettes ? "§amarche" : "§carrêt"));
 	}
 
 	public static void basculerTp() {
-		if (!Cfg.c.tp) { Mirage.info("§cActive d'abord « Pluie de TP » dans le menu."); return; }
+		if (!Cfg.c.tp) { Cfg.c.tp = true; tps = false; Cfg.enregistrer(); }
 		tps ^= true;
 		Mirage.info("Pluie de demandes de TP : " + (tps ? "§amarche" : "§carrêt"));
 	}
@@ -60,6 +60,8 @@ public final class Simulation {
 
 	static void tick() {
 		while (!attente.isEmpty()) attente.poll().run();
+		if (!Cfg.c.recettes) recettes = false;
+		if (!Cfg.c.tp) tps = false;
 		long t = System.currentTimeMillis();
 		if (recettes && Cfg.c.recettes && t >= prochaineRecette) { recette(); prochaineRecette = t + delai(Cfg.c.recetteDelai, Cfg.c.recetteAleatoire); }
 		if (tps && Cfg.c.tp && t >= prochainTp) { demandeTp(); prochainTp = t + delai(Cfg.c.tpDelai, Cfg.c.tpAleatoire); }
