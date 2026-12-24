@@ -56,7 +56,7 @@ public class TestMirage implements FabricClientGameTest {
 		x.runOnClient(mc -> { mc.options.guiScale().set(2); mc.options.hideGui = false; mc.options.renderDistance().set(6); mc.options.menuBackgroundBlurriness().set(0); });
 		// Rendu logiciel lent : sans cela le serveur, toujours en retard, ne charge plus le terrain.
 		x.getInput().resizeWindow(320, 240);
-		etape("installation neuve : rien d'actif", () -> verifier("tout coupé", mc -> !Cfg.c.butin && !Cfg.c.solde && !Cfg.c.paiement && !Cfg.c.stats && !Cfg.c.skelly && !Cfg.c.liste && Apparences.montrer(new ItemStack(Items.REDSTONE)).is(Items.REDSTONE)));
+		etape("installation neuve : rien d'actif", () -> verifier("tout coupé", mc -> !Cfg.c.butin && !Cfg.c.solde && !Cfg.c.paiement && !Cfg.c.stats && !Cfg.c.skelly && Apparences.montrer(new ItemStack(Items.REDSTONE)).is(Items.REDSTONE)));
 		toutActiver();
 		String partie = System.getProperty("mirage.test", "jeu");
 		if (partie.equals("serveur")) serveur();
@@ -80,7 +80,7 @@ public class TestMirage implements FabricClientGameTest {
 	}
 
 	private void toutActiver() {
-		x.runOnClient(mc -> { Cfg k = Cfg.c; k.butin = k.solde = k.paiement = k.majSolde = k.stats = k.skelly = k.elytre = k.schema = k.recettes = k.tp = k.liste = true; Cfg.enregistrer(); });
+		x.runOnClient(mc -> { Cfg k = Cfg.c; k.butin = k.solde = k.paiement = k.majSolde = k.stats = k.skelly = k.elytre = k.schema = k.recettes = k.tp = true; Cfg.enregistrer(); });
 	}
 
 	private void menu() {
@@ -138,6 +138,14 @@ public class TestMirage implements FabricClientGameTest {
 		});
 		for (String p : List.of("solde", "paiement", "maj", "stats", "media", "skelly", "elytre", "schema", "retouche", "commandes", "recettes", "tp", "reglages", "avatar", "theme"))
 			etape("page " + p, () -> { x.runOnClient(mc -> MenuMirage.allerA(p)); x.waitTicks(6); photo("menu_" + p); });
+		etape("bas de la page stats", () -> {
+			x.runOnClient(mc -> { MenuMirage.allerA("stats"); for (int i = 0; i < 4; i++) Simulation.recette(); fr.antoine.mirage.Argent.payer("LoupTest", 5e6); });
+			x.getInput().setCursorPos(1000, 500);
+			x.waitTicks(2);
+			for (int i = 0; i < 30; i++) x.getInput().scroll(-1);
+			x.waitTicks(4);
+			photo("stats_bas");
+		});
 		for (String t : List.of("quartz", "bulle", "cerisier", "aurore", "perle"))
 			etape("thème " + t, () -> { x.runOnClient(mc -> { Cfg.c.theme = t; MenuMirage.allerA("solde"); }); x.waitTicks(4); photo("theme_" + t); });
 		etape("mode larp", () -> {
@@ -243,6 +251,23 @@ public class TestMirage implements FabricClientGameTest {
 			if (apres - avant < 1e6) throw new AssertionError("la vente n'a rien rapporté");
 			int reel = x.computeOnClient(mc -> mc.player.getInventory().getItem(0).getCount());
 			if (reel != 5) throw new AssertionError("les vrais diamants ont bougé : " + reel);
+		});
+		etape("stats vivantes", () -> {
+			x.runOnClient(mc -> { Cfg.c.morts = "1411"; fr.antoine.mirage.Stats.profil(2); fr.antoine.mirage.Argent.crediter(250e6); });
+			x.waitTicks(4);
+			photo("stats_gain");
+			s.runCommand("gamerule minecraft:immediate_respawn true");
+			s.runCommand("gamerule minecraft:keep_inventory true");
+			s.runCommand("kill @a");
+			x.waitTicks(20);
+			x.runOnClient(mc -> { if (mc.player.isDeadOrDying()) mc.player.respawn(); });
+			x.waitTicks(20);
+			verifier("une mort de plus", mc -> Cfg.c.morts.equals("1412"));
+			fermer();
+			x.runOnClient(mc -> { Cfg.c.tailleStats = 1.5; Cfg.c.hauteurStats = .3; Cfg.c.sEquipe = true; });
+			x.waitTicks(3);
+			photo("stats_grandes");
+			x.runOnClient(mc -> { Cfg.c.tailleStats = 1; Cfg.c.hauteurStats = .5; Cfg.c.sEquipe = false; });
 		});
 		etape("spawner", () -> {
 			x.runOnClient(mc -> { mc.player.getInventory().setSelectedSlot(2); });

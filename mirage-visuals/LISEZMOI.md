@@ -4,33 +4,43 @@ Mod client Fabric pour Minecraft Java **1.21.11** : il change ce que **toi seul*
 
 ## Installation
 
-1. Installer [Fabric](https://fabricmc.net/use/installer/) pour Minecraft 1.21.11 (loader 0.17 ou plus récent).
+1. Installer [Fabric](https://fabricmc.net/use/installer/) pour Minecraft 1.21.11 (loader 0.17.3 ou plus récent).
 2. Télécharger [Fabric API](https://modrinth.com/mod/fabric-api) pour 1.21.11.
 3. Mettre les deux fichiers dans le dossier `mods` du profil :
    - `fabric-api-….jar`
-   - `mirage-visuals-1.21.11-1.0.0.jar`
-4. Lancer le jeu, entrer dans un monde, appuyer sur **Maj droite**.
+   - `mirage-visuals-1.21.11-1.1.0.jar`
+4. Lancer le jeu, entrer dans un monde, taper **`/mirage`** (ou Maj droite).
 
-## Touches
+À l'installation, **tout est coupé** : le jeu reste normal tant que tu n'actives rien.
+
+## Commandes et touches
+
+| Commande | Action |
+|---|---|
+| `/mirage` | Ouvrir le menu |
+| `/mirage stop` | Tout couper d'un coup |
+| `/mirage solde` | Ouvrir le menu sur le faux solde |
+| `/mirage paiements` | Pluie de paiements : marche / arrêt |
+| `/mirage tp` | Pluie de demandes de TP : marche / arrêt |
 
 | Touche | Action |
 |---|---|
 | Maj droite | Ouvrir le menu |
 | O | Activer / couper le faux `/pay` |
-| K / J | Pluie de paiements : marche-arrêt / un seul |
-| I / U | Pluie de demandes de TP : marche-arrêt / une seule |
+| K / J | Pluie de paiements : marche-arrêt / un seul (module activé) |
+| I / U | Demandes de TP : marche-arrêt / une seule (module activé) |
 
-Elles se changent dans Options → Commandes → Mirage Visuals.
+Si un autre mod utilise déjà une de ces touches (Iris prend O et K), Mirage la lui laisse : passe par les commandes ou choisis une autre touche dans Options → Contrôles.
 
 ## Modules
 
 | Module | Effet |
 |---|---|
 | Faux butin | Remplace un objet par un autre (icône, nom, prix, objet porté). Par défaut : plastron en cuivre et redstone → élytres, diamant → netherite, sable → débris antiques. Ajoute un faux `/sell`. |
-| Faux solde | Répond à `/bal` et affiche un cadre en haut à droite. |
+| Faux solde | Répond à `/bal`. |
 | Faux /pay | Simule `/pay Joueur 100M` avec la taxe. Rien n'est envoyé au serveur. |
 | Solde des autres | `/bal Joueur` ajoute ce que tu lui as « versé ». |
-| Fausses stats | Tableau à droite de l'écran et fenêtre `/stats`. |
+| Fausses stats | Tableau à droite et fenêtre `/stats` : 4 profils tout prêts, taille, fond et hauteur réglables, solde qui défile, morts et éliminations comptées. |
 | Faux média | Pseudo et badge dans la liste Tab, le chat et l'étiquette. |
 | Faux spawners | Poser une bûche de sapin affiche un spawner squelette empilable, avec son coffre d'os et de flèches. |
 | Vol elytra | Voler avec une fausse elytra. Saut, puis saut en l'air, fusée au clic droit. |
@@ -61,4 +71,4 @@ Java 25 est requis pour compiler (le mod tourne avec Java 21).
 python3 outils/generer_ressources.py             # régénère textures, sons et palais de démonstration
 ```
 
-Police Inter sous licence SIL OFL (`assets/mirage/font/licence_inter.txt`). Images, sons et musiques générés pour ce projet.
+Images, sons et musiques générés pour ce projet.

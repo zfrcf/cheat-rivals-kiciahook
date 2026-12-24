@@ -37,11 +37,13 @@ public class Cfg {
 	public double montant = 25.8e9;
 	public double taxe = 2;
 	public boolean alerteVraiPay = true;
-	public boolean cadreSolde = true;
 
 	// Statistiques
 	public String nom = "", eclats = "14K", eliminations = "1234", morts = "1411", temps = "87j", equipe = "Mirage", region = "EU";
 	public boolean sArgent = true, sEclats = true, sEliminations = true, sMorts = true, sTemps = true, sEquipe = false, sCommande = true;
+
+	public boolean statsVivantes = true;
+	public double tailleStats = 1, fondStats = .3, hauteurStats = .5;
 
 	// Média
 	public String pseudoMedia = "", badge = "MEDIA";
@@ -67,7 +69,7 @@ public class Cfg {
 
 	// Client
 	public String theme = "or";
-	public boolean fondIllustre = true, liste = false, messagesAnglais = false;
+	public boolean fondIllustre = true, messagesAnglais = false;
 	public String son = "goutte", musique = "oasis";
 	public double volumeSon = 0.7, volumeMusique = 0.25;
 	public String chapeau = "aucun", aura = "theme", animation = "repos", voiture = "emeraude", tenue = "minuit";
@@ -77,6 +79,14 @@ public class Cfg {
 	private static final Path CHEMIN = FabricLoader.getInstance().getConfigDir().resolve("mirage.json");
 	public static Cfg c = new Cfg();
 
+	private static boolean enAttente;
+	private static long prochaine;
+
+	/** Pour ce qui change souvent (argent, compteurs) : au plus une écriture disque toutes les 5 s. */
+	public static void plusTard() { enAttente = true; }
+	static void tick() { if (enAttente && System.currentTimeMillis() > prochaine) ecrire(); }
+	static void vidanger() { if (enAttente) ecrire(); }
+
 	public void toutCouper() { butin = solde = paiement = majSolde = stats = media = skelly = elytre = schema = commandes = recettes = tp = false; }
 
 	public static void charger() {
@@ -84,7 +94,7 @@ public class Cfg {
 			if (Files.exists(CHEMIN)) {
 				Cfg lu = GSON.fromJson(Files.readString(CHEMIN), Cfg.class);
 				if (lu != null) c = lu;
-				if (c.version < 2) { c.toutCouper(); c.liste = false; c.dejaPaiement = true; }
+				if (c.version < 2) { c.toutCouper(); c.dejaPaiement = true; }
 			}
 		} catch (Exception e) {
 			Mirage.LOG.warn("Réglages illisibles, valeurs par défaut utilisées", e);
@@ -92,6 +102,13 @@ public class Cfg {
 	}
 
 	public static void enregistrer() {
+		ecrire();
+		Apparences.vider();
+	}
+
+	private static void ecrire() {
+		enAttente = false;
+		prochaine = System.currentTimeMillis() + 5000;
 		c.version = 2;
 		c.dejaPaiement |= c.paiement;
 		try {
@@ -100,7 +117,5 @@ public class Cfg {
 		} catch (Exception e) {
 			Mirage.LOG.warn("Impossible d'enregistrer les réglages", e);
 		}
-		Apparences.vider();
-		Hud.vider();
 	}
 }

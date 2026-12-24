@@ -12,11 +12,13 @@ import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.InteractionResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -75,8 +77,10 @@ public class Mirage implements ClientModInitializer {
 			while (RECETTE_UNE.consumeClick()) Simulation.recette();
 			while (TP_AUTO.consumeClick()) if (Cfg.c.tp) Simulation.basculerTp();
 			while (TP_UNE.consumeClick()) Simulation.demandeTp();
+			Cfg.tick();
 			if (mc.player == null || mc.level == null) return;
 			Simulation.tick();
+			Stats.tick(mc.player);
 			Fantomes.tick(mc.player);
 			Vol.tick(mc.player);
 			Blocs.tick(mc.level);
@@ -85,6 +89,8 @@ public class Mirage implements ClientModInitializer {
 		ClientChunkEvents.CHUNK_LOAD.register(Blocs::chunkCharge);
 		ClientPlayConnectionEvents.JOIN.register((h, s, mc) -> toutOublier());
 		ClientPlayConnectionEvents.DISCONNECT.register((h, mc) -> mc.execute(Mirage::toutOublier));
+		ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> Cfg.vidanger());
+		AttackEntityCallback.EVENT.register((j, l, m, e, h) -> { Stats.attaque(e); return InteractionResult.PASS; });
 		ClientLifecycleEvents.CLIENT_STARTED.register(Mirage::cederTouches);
 		ClientCommandRegistrationCallback.EVENT.register((d, acces) -> d.register(ClientCommandManager.literal("mirage")
 			.executes(x -> ouvrir(""))
@@ -134,7 +140,6 @@ public class Mirage implements ClientModInitializer {
 		Vol.oublier();
 		Simulation.arreter();
 		Apparences.vider();
-		Hud.vider();
 		Argent.payes.clear();
 	}
 }

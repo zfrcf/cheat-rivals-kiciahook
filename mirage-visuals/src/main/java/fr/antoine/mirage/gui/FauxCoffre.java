@@ -17,6 +17,8 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ItemLore;
+import net.minecraft.world.item.component.ResolvableProfile;
+import net.minecraft.world.item.component.TooltipDisplay;
 
 import java.util.Arrays;
 import java.util.List;
@@ -149,19 +151,33 @@ public abstract class FauxCoffre extends ContainerScreen {
 
 	public static FauxCoffre stats() {
 		Cfg k = Cfg.c;
-		String nom = k.nom.isBlank() ? Texte.pseudoReel() : k.nom;
-		FauxCoffre f = new FauxCoffre(new SimpleContainer(27), Component.literal(nom + Texte.t(" — statistiques", "'s stats"))) {
-			@Override protected void clic(Slot s, boolean coffre) {}
+		FauxCoffre f = new FauxCoffre(new SimpleContainer(27), Component.literal(Texte.t("Stats de " + Stats.nom(), Stats.nom() + "'s stats"))) {
+			@Override protected void clic(Slot s, boolean coffre) { if (coffre && !s.getItem().is(Items.BLACK_STAINED_GLASS_PANE)) Sons.clic(); }
 		};
-		List<ItemStack> l = List.of(
-			icone(Items.EMERALD, Texte.t("Argent", "Money"), ChatFormatting.GREEN, "$" + Texte.court(k.montant)),
-			icone(Items.AMETHYST_SHARD, Texte.t("Éclats", "Shards"), ChatFormatting.LIGHT_PURPLE, k.eclats),
-			icone(Items.DIAMOND_SWORD, Texte.t("Éliminations", "Kills"), ChatFormatting.RED, k.eliminations),
-			icone(Items.SKELETON_SKULL, Texte.t("Morts", "Deaths"), ChatFormatting.GOLD, k.morts),
-			icone(Items.CLOCK, Texte.t("Temps de jeu", "Playtime"), ChatFormatting.YELLOW, k.temps),
-			icone(Items.SHIELD, Texte.t("Équipe", "Team"), ChatFormatting.AQUA, k.equipe),
-			icone(Items.COMPASS, Texte.t("Région", "Region"), ChatFormatting.BLUE, k.region));
-		for (int i = 0; i < l.size(); i++) f.c.setItem(10 + i, l.get(i));
+		ItemStack vitre = new ItemStack(Items.BLACK_STAINED_GLASS_PANE);
+		vitre.set(DataComponents.TOOLTIP_DISPLAY, new TooltipDisplay(true, new java.util.LinkedHashSet<>()));
+		for (int i = 0; i < 27; i++) f.c.setItem(i, vitre.copy());
+		ItemStack tete = icone(Items.PLAYER_HEAD, Stats.nom(), ChatFormatting.YELLOW, Texte.t("Équipe : ", "Team: ") + k.equipe, Texte.t("Région : ", "Region: ") + k.region);
+		tete.set(DataComponents.PROFILE, ResolvableProfile.createResolved(Minecraft.getInstance().getGameProfile()));
+		f.c.setItem(4, tete);
+		stat(f, 10, Items.EMERALD, Texte.t("Argent", "Money"), ChatFormatting.GREEN, "$" + Texte.court(k.montant), "$" + Texte.complet(k.montant));
+		stat(f, 11, Items.AMETHYST_SHARD, Texte.t("Éclats", "Shards"), ChatFormatting.LIGHT_PURPLE, k.eclats, null);
+		stat(f, 12, Items.DIAMOND_SWORD, Texte.t("Éliminations", "Kills"), ChatFormatting.RED, k.eliminations, null);
+		stat(f, 13, Items.SKELETON_SKULL, Texte.t("Morts", "Deaths"), ChatFormatting.GOLD, k.morts, null);
+		double e = Texte.lire(k.eliminations), m = Texte.lire(k.morts);
+		stat(f, 14, Items.TARGET, "Ratio", ChatFormatting.WHITE, Double.isNaN(e) || Double.isNaN(m) ? "—" : String.format(java.util.Locale.ROOT, "%.2f", e / Math.max(1, m)), null);
+		stat(f, 15, Items.CLOCK, Texte.t("Temps de jeu", "Playtime"), ChatFormatting.YELLOW, k.temps, null);
+		stat(f, 16, Items.COMPASS, Texte.t("Équipe", "Team"), ChatFormatting.AQUA, k.equipe, k.region);
 		return f;
+	}
+
+	private static void stat(FauxCoffre f, int i, Item objet, String nom, ChatFormatting coul, String valeur, String detail) {
+		ItemStack p = icone(objet, nom, coul);
+		List<Component> l = new java.util.ArrayList<>();
+		l.add(Component.literal(valeur).withStyle(Style.EMPTY.withItalic(false).withColor(ChatFormatting.WHITE)));
+		if (detail != null) l.add(Component.literal(detail).withStyle(Style.EMPTY.withItalic(false).withColor(ChatFormatting.DARK_GRAY)));
+		p.set(DataComponents.LORE, new ItemLore(l));
+		p.set(DataComponents.ATTRIBUTE_MODIFIERS, net.minecraft.world.item.component.ItemAttributeModifiers.EMPTY);
+		f.c.setItem(i, p);
 	}
 }

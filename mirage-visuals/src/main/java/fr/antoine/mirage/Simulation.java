@@ -47,7 +47,9 @@ public final class Simulation {
 		double pas = Math.pow(10, Math.floor(Math.log10(Math.max(10, max))) - 1) * 5;
 		double v = Math.clamp(Math.round((min + R.nextDouble() * (max - min)) / pas) * pas, min, max);
 		if (Cfg.c.recetteCredite) Argent.crediter(v);
-		Argent.dire(Component.literal(pseudo() + Texte.t(" t'a payé ", " paid you ")).append(Texte.argent(v)));
+		String qui = pseudo();
+		Stats.historique(qui, v);
+		Argent.dire(Component.literal(qui + Texte.t(" t'a payé ", " paid you ")).append(Texte.argent(v)));
 	}
 
 	public static void demandeTp() {

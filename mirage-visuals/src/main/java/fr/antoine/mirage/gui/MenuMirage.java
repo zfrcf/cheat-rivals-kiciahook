@@ -175,6 +175,7 @@ public class MenuMirage extends Screen {
 		ech = Math.min(width * .94f / L, height * .93f / H);
 		ox = (width - L * ech) / 2; oy = (height - H * ech) / 2;
 		mx = vx(sx); my = vy(sy);
+		Dessin.repere(ox, oy, ech);
 		g.pose().pushMatrix();
 		g.pose().translate(ox, oy);
 		g.pose().scale(ech, ech);
@@ -214,7 +215,7 @@ public class MenuMirage extends Screen {
 	private void gauche(GuiGraphics g, Theme t) {
 		int acc = Theme.a(0xFF, t.accent);
 		Dessin.sprite(g, Dessin.LOGO, 12, 11, 20, 20, 0xFFFFFFFF);
-		Dessin.texte(g, "Mirage Visuals", 38, 16, 1.12f, TXT, true);
+		Dessin.titre(g, "Mirage Visuals", 38, 16, GW - 44, 1.12f, TXT);
 		champ(g, t, "recherche", 10, 40, GW - 20, () -> recherche, s -> recherche = s, "Rechercher…");
 		boolean stop = dessus(10, 148, GW - 20, 18);
 		Dessin.carte(g, 10, 148, GW - 20, 18, stop ? 0x90A03030 : 0x50A03030, 0x60FF7A7A);
@@ -243,8 +244,8 @@ public class MenuMirage extends Screen {
 	private void milieu(GuiGraphics g, Theme t) {
 		Dessin.texte(g, ongletClient ? "Client" : "Visuels", MX + 12, 13, 1.35f, TXT, true);
 		if (!ongletClient) {
-			petit(g, t, "Tous", MX + MW - 82, 13, 32, !seulementActifs, () -> { seulementActifs = false; defilM = 0; });
-			petit(g, t, "Actifs", MX + MW - 46, 13, 36, seulementActifs, () -> { seulementActifs = true; defilM = 0; });
+			petit(g, t, "Tous", MX + MW - 92, 13, 38, !seulementActifs, () -> { seulementActifs = false; defilM = 0; });
+			petit(g, t, "Actifs", MX + MW - 51, 13, 42, seulementActifs, () -> { seulementActifs = true; defilM = 0; });
 		}
 		String q = recherche.trim().toLowerCase();
 		List<Module> l = new ArrayList<>();
@@ -259,7 +260,7 @@ public class MenuMirage extends Screen {
 			boolean on = m.actif != null && m.actif.getAsBoolean(), sel = m.id.equals(page), d = dessus(x, y, w, pas - 4);
 			Dessin.carte(g, x, y, w, pas - 4, on ? Theme.a(d ? 0xFF : 0xE0, melange(t.carte, t.accent, .16f)) : Theme.a(d ? 0x90 : 0x50, t.carte), sel ? Theme.a(0xC0, t.accent) : 0);
 			if (on) g.fill(x + 1, y + 5, x + 3, y + pas - 9, Theme.a(0xFF, t.accent));
-			Dessin.texte(g, m.nom, x + 10, y + 5, 1, TXT, true);
+			Dessin.titre(g, m.nom, x + 10, y + 5, w - 44, 1, TXT);
 			Dessin.texte(g, Dessin.tronquer(m.desc, w - 48, .75f, false), x + 10, y + 17, .75f, GRIS, false);
 			zone(x, y, w, pas - 4, () -> { Sons.clic(); quitterChamp(); page = m.id; defilD = 0; });
 			if (m.actif != null) inter(g, t, x + w - 28, y + 8, on, () -> { m.basculer.run(); sauver(); });
@@ -304,7 +305,7 @@ public class MenuMirage extends Screen {
 		String s = f ? tampon : lire.get();
 		if (s.isEmpty() && !f) Dessin.texte(g, Dessin.tronquer(indice, w - 12, .9f, false), x + 6, y + 4.5f, .9f, 0xFF7C757D, false);
 		else {
-			while (Dessin.largeur(s, false) * .9f > w - 14 && !s.isEmpty()) s = f ? s.substring(1) : s.substring(0, s.length() - 1);
+			while (Dessin.largeur(s, false, .9f) > w - 14 && !s.isEmpty()) s = f ? s.substring(1) : s.substring(0, s.length() - 1);
 			Dessin.texte(g, s + (f && Util.getMillis() / 450 % 2 == 0 ? "|" : ""), x + 6, y + 4.5f, .9f, TXT, false);
 		}
 		zone(x, y, w, 17, () -> { if (id.equals(focus)) return; quitterChamp(); focus = id; tampon = lire.get(); valider = ecrire; });
@@ -317,7 +318,7 @@ public class MenuMirage extends Screen {
 	private void note(GuiGraphics g, String s) {
 		StringBuilder l = new StringBuilder();
 		for (String m : s.split(" ")) {
-			if (Dessin.largeur(l + " " + m, false) * .8f > CW) { Dessin.texte(g, l.toString(), CX, cy, .8f, GRIS, false); cy += 9; l.setLength(0); }
+			if (Dessin.largeur(l + " " + m, false, .8f) > CW) { Dessin.texte(g, l.toString(), CX, cy, .8f, GRIS, false); cy += Math.max(9, Math.round(Dessin.net(.8f) * 10)); l.setLength(0); }
 			if (!l.isEmpty()) l.append(' ');
 			l.append(m);
 		}
@@ -348,6 +349,30 @@ public class MenuMirage extends Screen {
 		cy += 23;
 	}
 
+	private void deuxInter(GuiGraphics g, Theme t, String n1, boolean o1, Runnable r1, String n2, boolean o2, Runnable r2) {
+		int w = (CW - 6) / 2;
+		for (int i = 0; i < 2; i++) {
+			int x = CX + i * (w + 6);
+			Runnable r = i == 0 ? r1 : r2;
+			Dessin.carte(g, x, cy, w, 19, Theme.a(0x60, t.carte), 0);
+			Dessin.texte(g, i == 0 ? n1 : n2, x + 8, cy + 5.5f, .9f, TXT, false);
+			inter(g, t, x + w - 28, cy + 4, i == 0 ? o1 : o2, () -> { quitterChamp(); r.run(); sauver(); });
+		}
+		cy += 23;
+	}
+
+	private void paiements(GuiGraphics g) {
+		libelle(g, "Derniers paiements simulés");
+		if (Stats.paiements.isEmpty()) { note(g, "Aucun pour l'instant."); return; }
+		for (Stats.Paiement p : List.copyOf(Stats.paiements)) {
+			Dessin.texte(g, p.qui(), CX, cy, .85f, GRIS, false);
+			String v = (p.montant() < 0 ? "-$" : "+$") + Texte.court(Math.abs(p.montant()));
+			Dessin.texte(g, v, CX + CW - Dessin.largeur(v, true, .85f), cy, .85f, p.montant() < 0 ? 0xFFFF7A7A : 0xFF7CF29A, true);
+			cy += 11;
+		}
+		cy += 4;
+	}
+
 	private void bouton(GuiGraphics g, Theme t, String nom, int x, int w, boolean plein, Runnable r) {
 		boolean d = dessus(x, cy, w, 18);
 		Dessin.carte(g, x, cy, w, 18, plein ? Theme.a(d ? 0xFF : 0xE8, t.accent) : Theme.a(d ? 0xD0 : 0x80, t.carte), plein ? 0 : Theme.a(d ? 0xB0 : 0x60, t.accent));
@@ -361,8 +386,8 @@ public class MenuMirage extends Screen {
 		Dessin.texte(g, nom, CX, cy, .85f, TXT, false);
 		cy += 12;
 		double f = Math.clamp((v - min) / (max - min), 0, 1);
-		Dessin.sprite(g, Dessin.PILULE, CX, cy + 2, CW, 3, 0x50FFFFFF);
-		Dessin.sprite(g, Dessin.PILULE, CX, cy + 2, Math.max(3, (int) (CW * f)), 3, Theme.a(0xFF, t.accent));
+		g.fill(CX, cy + 2, CX + CW, cy + 5, 0x40FFFFFF);
+		g.fill(CX, cy + 2, CX + (int) (CW * f), cy + 5, Theme.a(0xFF, t.accent));
 		Dessin.sprite(g, Dessin.DISQUE, CX + (float) (CW * f) - 4, cy - .5f, 8, 8, 0xFFFFFFFF);
 		zone(CX - 4, cy - 5, CW + 8, 16, () -> {
 			quitterChamp(); glisseX = CX; glisseW = CW; glisse = x -> r.accept(min + x * (max - min)); glisse.accept(Math.clamp((mx - CX) / CW, 0, 1));
@@ -410,7 +435,7 @@ public class MenuMirage extends Screen {
 
 	private void droite(GuiGraphics g, Theme t) {
 		Module m = VISUELS.stream().filter(x -> x.id.equals(page)).findFirst().orElseGet(() -> CLIENT.stream().filter(x -> x.id.equals(page)).findFirst().orElse(VISUELS.getFirst()));
-		Dessin.texte(g, m.nom, CX, 12, 1.35f, TXT, true);
+		Dessin.titre(g, m.nom, CX, 12, CW - 34, 1.35f, TXT);
 		Dessin.texte(g, m.desc, CX, 26, .8f, GRIS, false);
 		if (m.actif != null) inter(g, t, DX + DW - 38, 14, m.actif.getAsBoolean(), () -> { m.basculer.run(); sauver(); });
 		int y0 = 40, y1 = H - 20;
@@ -442,7 +467,7 @@ public class MenuMirage extends Screen {
 					icone(g, Apparences.objet(e.vers), CX + 32, cy + 2, .85f);
 					Dessin.texte(g, Dessin.tronquer(Apparences.nom(e.vers), CW - 120, .85f, false), CX + 50, cy + 5.5f, .85f, TXT, false);
 					String p = "$" + Texte.court(e.prix);
-					Dessin.texte(g, p, CX + CW - 22 - Dessin.largeur(p, true) * .85f, cy + 5.5f, .85f, 0xFF7CF29A, true);
+					Dessin.texte(g, p, CX + CW - 22 - Dessin.largeur(p, true, .85f), cy + 5.5f, .85f, 0xFF7CF29A, true);
 					Dessin.texte(g, "×", CX + CW - 13, cy + 4, 1.1f, 0xFFFF7A7A, true);
 					zone(CX + CW - 18, cy, 18, 18, () -> { Sons.clic(); c.echanges.remove(e); sauver(); statut = "Retiré : " + Apparences.nom(e.de); });
 					cy += 21;
@@ -453,7 +478,6 @@ public class MenuMirage extends Screen {
 				ligneChamp(g, t, "montant", "Solde", () -> Texte.complet(c.montant), s -> nombre(s, v -> c.montant = v), "ex. 67T, 25.8B, 1000000");
 				for (int i = 0; i < 4; i++) { double v = new double[]{1e6, 1e9, 118e9, 67e12}[i]; int w = (CW - 12) / 4; bouton(g, t, "$" + Texte.court(v), CX + i * (w + 4), w, false, () -> { quitterChamp(); c.montant = v; sauver(); }); }
 				cy += 25;
-				ligneInter(g, t, "Cadre en haut à droite", c.cadreSolde, () -> c.cadreSolde ^= true);
 				note(g, "Tape /bal, /balance ou /money : la réponse affiche ce montant.");
 			}
 			case "paiement" -> {
@@ -464,17 +488,24 @@ public class MenuMirage extends Screen {
 			}
 			case "maj" -> note(g, "Après un faux /pay, « /bal Joueur » ajoute la somme versée à son solde. En solo, le solde de départ est inventé ; sur un serveur, il vient de la vraie réponse.");
 			case "stats" -> {
+				int haut = Stats.apercu(g, CX + CW / 2f, cy);
+				cy += haut + 8;
+				String[] profils = {"Débutant", "Riche", "Star", "Légende"};
+				for (int i = 0; i < 4; i++) { int n = i, w = (CW - 12) / 4; bouton(g, t, profils[i], CX + i * (w + 4), w, false, () -> { quitterChamp(); Stats.profil(n); sauver(); statut = "Profil « " + profils[n] + " » appliqué."; }); }
+				cy += 25;
 				deux(g, t, "nom", "Nom", () -> c.nom, s -> c.nom = s, "morts", "Morts", () -> c.morts, s -> c.morts = s);
 				deux(g, t, "argent", "Argent", () -> Texte.court(c.montant), s -> nombre(s, v -> c.montant = v), "temps", "Temps de jeu", () -> c.temps, s -> c.temps = s);
 				deux(g, t, "eclats", "Éclats", () -> c.eclats, s -> c.eclats = s, "equipe", "Équipe", () -> c.equipe, s -> c.equipe = s);
 				deux(g, t, "elim", "Éliminations", () -> c.eliminations, s -> c.eliminations = s, "region", "Région", () -> c.region, s -> c.region = s);
-				ligneInter(g, t, "Argent", c.sArgent, () -> c.sArgent ^= true);
-				ligneInter(g, t, "Éclats", c.sEclats, () -> c.sEclats ^= true);
-				ligneInter(g, t, "Éliminations", c.sEliminations, () -> c.sEliminations ^= true);
-				ligneInter(g, t, "Morts", c.sMorts, () -> c.sMorts ^= true);
-				ligneInter(g, t, "Temps de jeu", c.sTemps, () -> c.sTemps ^= true);
-				ligneInter(g, t, "Équipe et région", c.sEquipe, () -> c.sEquipe ^= true);
-				ligneInter(g, t, "Fausse fenêtre /stats", c.sCommande, () -> c.sCommande ^= true);
+				deuxInter(g, t, "Argent", c.sArgent, () -> c.sArgent ^= true, "Éclats", c.sEclats, () -> c.sEclats ^= true);
+				deuxInter(g, t, "Éliminations", c.sEliminations, () -> c.sEliminations ^= true, "Morts", c.sMorts, () -> c.sMorts ^= true);
+				deuxInter(g, t, "Temps", c.sTemps, () -> c.sTemps ^= true, "Équipe, région", c.sEquipe, () -> c.sEquipe ^= true);
+				deuxInter(g, t, "Vivantes", c.statsVivantes, () -> c.statsVivantes ^= true, "Faux /stats", c.sCommande, () -> c.sCommande ^= true);
+				note(g, "Vivantes : le solde défile, +1 mort quand tu meurs, +1 élimination quand tu élimines un joueur (si la valeur est un nombre entier).");
+				curseur(g, t, "Taille : " + Math.round(c.tailleStats * 100) + " %", c.tailleStats, .6, 1.6, v -> c.tailleStats = Math.round(v * 20) / 20.0);
+				curseur(g, t, "Fond : " + Math.round(c.fondStats * 100) + " %", c.fondStats, 0, .9, v -> c.fondStats = v);
+				curseur(g, t, "Hauteur à l'écran : " + Math.round(c.hauteurStats * 100) + " %", c.hauteurStats, 0, 1, v -> c.hauteurStats = v);
+				paiements(g);
 			}
 			case "media" -> {
 				ligneChamp(g, t, "pmedia", "Pseudo affiché", () -> c.pseudoMedia, s -> c.pseudoMedia = s, Texte.pseudoReel());
@@ -529,6 +560,7 @@ public class MenuMirage extends Screen {
 				touche(g, t, "Marche / arrêt", Mirage.RECETTE_AUTO);
 				touche(g, t, "Un seul paiement", Mirage.RECETTE_UNE);
 				note(g, "Pseudos inventés, messages visibles par toi seul.");
+				paiements(g);
 			}
 			case "tp" -> {
 				curseur(g, t, String.format("Temps entre deux demandes : %.2f s", c.tpDelai), c.tpDelai, .05, 10, v -> c.tpDelai = v);
@@ -538,7 +570,6 @@ public class MenuMirage extends Screen {
 				touche(g, t, "Une seule demande", Mirage.TP_UNE);
 			}
 			case "reglages" -> {
-				ligneInter(g, t, "Liste des modules à l'écran", c.liste, () -> c.liste ^= true);
 				ligneInter(g, t, "Fond illustré", c.fondIllustre, () -> c.fondIllustre ^= true);
 				ligneInter(g, t, "Messages simulés en anglais", c.messagesAnglais, () -> c.messagesAnglais ^= true);
 				curseur(g, t, "Volume des clics : " + (int) (c.volumeSon * 100) + " %", c.volumeSon, 0, 1, v -> c.volumeSon = v);
@@ -591,7 +622,7 @@ public class MenuMirage extends Screen {
 	private void touche(GuiGraphics g, Theme t, String nom, KeyMapping k) {
 		Dessin.texte(g, nom, CX, cy + 2, .85f, GRIS, false);
 		String s = k.isUnbound() ? "aucune" : k.getTranslatedKeyMessage().getString();
-		int w = (int) (Dessin.largeur(s, true) * .85f) + 12;
+		int w = (int) Dessin.largeur(s, true, .85f) + 12;
 		Dessin.carte(g, CX + CW - w, cy - 1, w, 14, Theme.a(0x90, t.carte), Theme.a(0x60, t.accent));
 		Dessin.texte(g, s, CX + CW - w + 6, cy + 2.5f, .85f, TXT, true);
 		cy += 18;

@@ -30,6 +30,23 @@ def pilule():
     w, h = 80, 40; im = Image.new('L', (w * 8, h * 8), 0); ImageDraw.Draw(im).rounded_rectangle((0, 0, w * 8 - 1, h * 8 - 1), h * 4, fill=255)
     o = Image.new('RGBA', (w, h), (255, 255, 255, 0)); o.putalpha(im.resize((w, h), Image.LANCZOS)); o.save(d('textures', 'gui', 'sprites', 'pilule.png'))
 pilule()
+# ───────── Icônes du tableau de statistiques (pixel art 8×8, original) ─────────
+ICONES = {
+    'argent': ({'#': '#3BFF5E', 'o': '#17A834'}, ['...##...', '.######.', '##.##...', '.#####..', '...##.##', '.######.', '...oo...', '........']),
+    'eclats': ({'#': '#A92BFF', 'o': '#6D10B8', '+': '#E2A6FF'}, ['...++...', '..+##o..', '.+####o.', '+######o', '+######o', '.#####o.', '..###o..', '...oo...']),
+    'eliminations': ({'#': '#FF3B3B', 'o': '#A81616', '+': '#FFA0A0'}, ['......++', '.....+##', '....+##.', '#..+##..', '##+##...', '.###....', 'oo##....', 'oo.##...']),
+    'morts': ({'#': '#FF9A2E', 'o': '#7A3A00'}, ['.######.', '########', '#oo##oo#', '#oo##oo#', '########', '.##oo##.', '.######.', '.#.##.#.']),
+    'temps': ({'#': '#FFE23B', 'o': '#FFF6B0'}, ['.######.', '##....##', '#..o...#', '#..o...#', '#..ooo.#', '#......#', '##....##', '.######.']),
+    'equipe': ({'#': '#4FE3FF', 'o': '#C9D3DA'}, ['o###....', 'o######.', 'o#######', 'o######.', 'o###....', 'o.......', 'o.......', 'o.......']),
+    'region': ({'#': '#4F8BFF', 'o': '#3BD46A'}, ['..####..', '.#oo###.', '#ooo##o#', '##oo#oo#', '###o#oo#', '####o###', '.##oo##.', '..####..']),
+}
+for nom, (couleurs, lignes) in ICONES.items():
+    im = Image.new('RGBA', (8, 8), (0, 0, 0, 0))
+    for y, l in enumerate(lignes):
+        for x, k in enumerate(l):
+            if k != '.': im.putpixel((x, y), tuple(int(couleurs[k][i:i + 2], 16) for i in (1, 3, 5)) + (255,))
+    im.save(d('textures', 'gui', 'sprites', 'stat', nom + '.png'))
+
 def logo():
     n = 512; o = Image.new('RGBA', (n, n), (0, 0, 0, 0)); g = ImageDraw.Draw(o)
     # Une « oasis renversée » : soleil et son reflet déformé

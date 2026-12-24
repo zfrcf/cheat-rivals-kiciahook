@@ -92,7 +92,8 @@ public final class Argent {
 		if (qui.equalsIgnoreCase(Texte.pseudoReel())) { erreur("Tu ne peux pas te payer toi-même.", "You can't pay yourself."); return; }
 		double taxe = v * Cfg.c.taxe / 100;
 		if (Cfg.c.solde && v + taxe > Cfg.c.montant) { erreur("Tu n'as pas assez d'argent.", "You don't have enough money."); return; }
-		if (Cfg.c.solde) { Cfg.c.montant -= v + taxe; Cfg.enregistrer(); }
+		if (Cfg.c.solde) { Cfg.c.montant -= v + taxe; Cfg.plusTard(); Stats.gain(-v - taxe); }
+		Stats.historique(qui, -v);
 		payes.merge(qui.toLowerCase(Locale.ROOT), v, Double::sum);
 		MutableComponent m = Component.literal(Texte.t("Tu as payé ", "You paid ") + qui + " ").append(Texte.argent(v));
 		if (taxe > 0) m.append(Component.literal(" (+").withStyle(ChatFormatting.GRAY)).append(Component.literal("$").withStyle(ChatFormatting.GREEN))
@@ -100,7 +101,7 @@ public final class Argent {
 		dire(m);
 	}
 
-	public static void crediter(double v) { Cfg.c.montant += v; Cfg.enregistrer(); }
+	public static void crediter(double v) { Cfg.c.montant += v; Cfg.plusTard(); Stats.gain(v); }
 
 	private static Component soldeAutrui(String qui, double v) {
 		return Component.literal(qui + Texte.t(" a ", " has ")).append(Texte.argent(v));
