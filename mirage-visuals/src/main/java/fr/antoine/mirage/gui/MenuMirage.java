@@ -605,7 +605,7 @@ public class MenuMirage extends Screen {
 				if (Corps.decale()) boutonLigne(g, t, "Revenir à mon personnage", false, () -> fermerPuis(() -> Corps.revenir(minecraft.player)));
 				List<String> tous = fichiers();
 				if (rubrique < 0) rubrique = Schemas.rubrique(c.fichier);
-				for (int i = 0; i < 4; i++) { int n = i; bouton(g, t, RUBRIQUES[i], CX + i * (q + 4), q, rubrique == i, () -> rubrique = n); }
+				for (int i = 0, x = CX; i < 4; i++) { int n = i, w = i == 3 ? CX + CW - x : (CW - 12) * PARTS[i] / 100; bouton(g, t, RUBRIQUES[i], x, w, rubrique == i, () -> rubrique = n); x += w + 4; }
 				cy += 24;
 				List<String> l = tous.stream().filter(n -> Schemas.rubrique(n) == rubrique).toList();
 				for (int i = 0; i < l.size(); i++) {
@@ -687,7 +687,7 @@ public class MenuMirage extends Screen {
 				curseur(g, t, String.format("Temps entre deux demandes : %.2f s", c.tpDelai), c.tpDelai, .05, 10, v -> c.tpDelai = v);
 				ligneInter(g, t, "Délai irrégulier", c.tpAleatoire, () -> c.tpAleatoire ^= true);
 				cycle(g, t, "Demande", new String[][]{{"ici", "Vers lui"}, {"moi", "Vers moi"}, {"melange", "Les deux"}}, () -> c.typeTp, s -> c.typeTp = s);
-				ligneInter(g, t, "/tpaccept m'emmène dans la fausse base", c.tpVersBase, () -> c.tpVersBase ^= true);
+				ligneInter(g, t, "/tpaccept mène à la fausse base", c.tpVersBase, () -> c.tpVersBase ^= true);
 				boutonLigne(g, t, Simulation.tpActifs() ? "Arrêter" : "Démarrer", true, Simulation::basculerTp);
 				touche(g, t, "Marche / arrêt", Mirage.TP_AUTO);
 				touche(g, t, "Une seule demande", Mirage.TP_UNE);
@@ -774,8 +774,9 @@ public class MenuMirage extends Screen {
 	}
 
 	private static final String[][] COULEURS = {{"light_purple", "Rose"}, {"dark_purple", "Violet"}, {"red", "Rouge"}, {"gold", "Or"}, {"yellow", "Jaune"}, {"green", "Vert"}, {"aqua", "Cyan"}, {"blue", "Bleu"}, {"white", "Blanc"}};
-	private static final String[][] GRADES = {{"camera", "Média"}, {"plus1", "+"}, {"plus2", "++"}, {"plus3", "+++"}, {"couronne", "Couronne"}, {"etoile", "Étoile"}, {"texte", "Texte"}, {"aucun", "Aucun"}};
+	private static final String[][] GRADES = {{"camera", "Média"}, {"plus1", "+"}, {"plus2", "++"}, {"plus3", "+++"}, {"couronne", "Roi"}, {"etoile", "Étoile"}, {"texte", "Texte"}, {"aucun", "Aucun"}};
 	private static final String[] RUBRIQUES = {"Stashs", "Bases", "Créateurs", "Les miens"};
+	private static final int[] PARTS = {21, 20, 30, 29};
 	private static int rubrique = -1;
 	private static Kits.Kit kitVu;
 	private static String kitNom = "";

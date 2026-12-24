@@ -68,7 +68,7 @@ public class Cfg {
 	public double puissance = 1.5;
 
 	// Schematic
-	public String fichier = "palais_amethyste.schem";
+	public String fichier = "stash_quartz.schem";
 	public boolean collisions = true, coffresPleins = true, cacherExterieur = true, cacherPosition = true, decor = true;
 
 	// Auto regear

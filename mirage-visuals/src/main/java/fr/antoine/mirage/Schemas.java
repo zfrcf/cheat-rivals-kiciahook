@@ -150,13 +150,13 @@ public final class Schemas {
 		return l;
 	}
 
-	/** palais_amethyste.schem → Palais d'améthyste */
+	/** palais_amethyste.schem → Palais violet */
 	public static String titre(String f) {
 		Credit k = CREDITS.get(f);
 		if (k != null) return k.titre;
 		String n = f.substring(f.lastIndexOf('/') + 1).replaceAll("(?i)\\.(schem|litematic|nbt)$", "").replace('_', ' ');
 		String joli = switch (n) {
-			case "palais amethyste" -> "Palais d'améthyste";
+			case "palais amethyste" -> "Palais violet";
 			case "base gilded" -> "Gilded";
 			case "base copper" -> "Copper";
 			case "coffre fort" -> "Coffre-fort";
@@ -167,7 +167,8 @@ public final class Schemas {
 			case "dome ocean" -> "Dôme océan";
 			case "usine cuivre" -> "Usine de cuivre";
 			case "stash amethyste" -> "Améthyste";
-			case "stash chene noir" -> "Chêne noir";
+			case "stash foret" -> "Sous-bois";
+			case "stash pale" -> "Chêne pâle";
 			case "stash noel" -> "Noël";
 			case "stash abysses" -> "Abysses";
 			case "stash ocean" -> "Océan";

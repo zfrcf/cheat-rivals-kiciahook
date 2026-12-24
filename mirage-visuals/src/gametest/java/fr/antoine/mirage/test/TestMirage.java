@@ -17,6 +17,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerConnection;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.ItemStack;
@@ -36,7 +37,7 @@ public class TestMirage implements FabricClientGameTest {
 
 	private void etape(String nom, Etape e) {
 		try { e.faire(); System.out.println("[MIRAGE-TEST] ok " + nom); }
-		catch (Throwable t) { echecs.add(nom + " : " + t); System.out.println("[MIRAGE-TEST] ÉCHEC " + nom); t.printStackTrace(System.out); }
+		catch (Throwable t) { echecs.add(nom + " : " + t); System.out.println("[MIRAGE-TEST] ÉCHEC " + nom); t.printStackTrace(System.out); try { fermer(); } catch (Throwable u) { System.out.println("[MIRAGE-TEST] écran non fermé"); } }
 	}
 	private void verifier(String quoi, Predicate<Minecraft> p) { if (!x.computeOnClient(p::test)) throw new AssertionError(quoi); }
 	private void photo(String nom) { x.takeScreenshot(nom); }
@@ -57,6 +58,7 @@ public class TestMirage implements FabricClientGameTest {
 		// Rendu logiciel lent : sans cela le serveur, toujours en retard, ne charge plus le terrain.
 		x.getInput().resizeWindow(320, 240);
 		etape("installation neuve : rien d'actif", () -> verifier("tout coupé", mc -> !Cfg.c.butin && !Cfg.c.solde && !Cfg.c.paiement && !Cfg.c.stats && !Cfg.c.skelly && Apparences.montrer(new ItemStack(Items.REDSTONE)).is(Items.REDSTONE)));
+		cobayes(true);
 		toutActiver();
 		String partie = System.getProperty("mirage.test", "jeu");
 		if (partie.equals("serveur")) serveur();
@@ -67,8 +69,22 @@ public class TestMirage implements FabricClientGameTest {
 			if (partie.equals("menu")) francais();
 			if (partie.equals("menu")) menu(); else if (partie.equals("galerie")) galerie(m.getServer()); else jeu(m.getServer());
 		}
+		cobayes(false);
 		System.out.println("[MIRAGE-TEST] bilan : " + (echecs.isEmpty() ? "tout est bon" : echecs));
 		if (!echecs.isEmpty()) throw new AssertionError(String.join("\n", echecs));
+	}
+
+	/** Petites bases figées : les parcours de collision ne dépendent pas des constructions livrées. */
+	private static final List<String> COBAYES = List.of("t_bunker.schem", "t_villa_moderne.schem", "t_base_copper.schem", "t_salle_de_stockage.schem", "t_palais_amethyste.schem");
+
+	private static void cobayes(boolean installer) {
+		try {
+			java.nio.file.Files.createDirectories(Schemas.DOSSIER);
+			for (String b : COBAYES) {
+				if (installer) try (var f = TestMirage.class.getResourceAsStream("/essais/" + b)) { java.nio.file.Files.copy(f, Schemas.DOSSIER.resolve(b), java.nio.file.StandardCopyOption.REPLACE_EXISTING); }
+				else java.nio.file.Files.deleteIfExists(Schemas.DOSSIER.resolve(b));
+			}
+		} catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
 	}
 
 	private void grand() { x.getInput().resizeWindow(1280, 760); x.waitTicks(3); }
@@ -141,7 +157,7 @@ public class TestMirage implements FabricClientGameTest {
 			x.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_RETURN);
 			x.waitTicks(2);
 		});
-		for (String p : List.of("solde", "paiement", "maj", "stats", "media", "skelly", "elytre", "schema", "retouche", "commandes", "recettes", "tp", "reglages", "avatar", "theme"))
+		for (String p : List.of("solde", "paiement", "maj", "stats", "media", "skelly", "elytre", "schema", "regear", "retouche", "commandes", "recettes", "tp", "reglages", "avatar", "theme"))
 			etape("page " + p, () -> { x.runOnClient(mc -> MenuMirage.allerA(p)); x.waitTicks(6); photo("menu_" + p); });
 		etape("bas de la page stats", () -> {
 			x.runOnClient(mc -> { MenuMirage.allerA("stats"); for (int i = 0; i < 4; i++) Simulation.recette(); fr.antoine.mirage.Argent.payer("LoupTest", 5e6); });
@@ -258,7 +274,7 @@ public class TestMirage implements FabricClientGameTest {
 			if (reel != 5) throw new AssertionError("les vrais diamants ont bougé : " + reel);
 		});
 		etape("stats vivantes", () -> {
-			x.runOnClient(mc -> { Cfg.c.morts = "1411"; fr.antoine.mirage.Stats.profil(2); fr.antoine.mirage.Argent.crediter(250e6); });
+			x.runOnClient(mc -> { fr.antoine.mirage.Stats.profil(2); Cfg.c.morts = "1411"; fr.antoine.mirage.Argent.crediter(250e6); });
 			x.waitTicks(4);
 			photo("stats_gain");
 			s.runCommand("gamerule minecraft:immediate_respawn true");
@@ -324,7 +340,7 @@ public class TestMirage implements FabricClientGameTest {
 		etape("nouveautés des modules", () -> {
 			x.runOnClient(mc -> { Fantomes.vider(); Cfg.c.commandes = true; Cfg.c.soldes.put("louptest", 2.5e9); Cfg.enregistrer(); fr.antoine.mirage.Argent.payes.clear(); });
 			taper("/bal LoupTest");
-			verifier("solde choisi", mc -> dernier(mc).equals("LoupTest a $2.5B"));
+			verifier("solde choisi", mc -> dernier(mc).equals("LoupTest a $ 2.5B"));
 			taper("/baltop");
 			photo("module_baltop");
 			verifier("classement", mc -> dernier(mc).startsWith("#"));
@@ -367,6 +383,69 @@ public class TestMirage implements FabricClientGameTest {
 			x.runOnClient(mc -> { Fantomes.vider(); Cfg.c.soldes.clear(); });
 			x.waitTicks(3);
 		});
+		etape("prix sous le nom des faux objets", () -> {
+			x.runOnClient(mc -> { Fantomes.vider(); Cfg.c.butin = true; Fantomes.mettre(mc.player.getInventory(), 4, new ItemStack(Items.TOTEM_OF_UNDYING)); Fantomes.mettre(mc.player.getInventory(), 5, fr.antoine.mirage.Kits.shulker(Items.PURPLE_SHULKER_BOX)); });
+			x.setScreen(() -> new InventoryScreen(Minecraft.getInstance().player));
+			for (int i : new int[]{4, 5}) {
+				x.waitTicks(3);
+				x.getInput().setCursorPos(640 + (8 + 8 + 18 * i - 88) * 2, 380 + (142 + 8 - 83) * 2);
+				x.waitTicks(4);
+				photo("prix_objet_" + i);
+				verifier("prix juste sous le nom", mc -> {
+					ItemStack p = Fantomes.voir(i, ItemStack.EMPTY);
+					Apparences.survolFaux = true;
+					var l = Screen.getTooltipFromItem(mc, p);
+					System.out.println("[MIRAGE-TEST] infobulle : " + l.stream().map(net.minecraft.network.chat.Component::getString).limit(3).toList());
+					return l.size() > 1 && l.get(1).getString().matches("\\$ [0-9.]+[KMBT]?");
+				});
+			}
+			x.runOnClient(mc -> Cfg.c.prixIcone = true);
+			x.getInput().setCursorPos(20, 20);
+			x.waitTicks(3);
+			photo("prix_icones");
+			x.runOnClient(mc -> Cfg.c.prixIcone = false);
+			fermer();
+			verifier("un vrai objet n'a pas de prix ajouté", mc -> { Apparences.survolFaux = false; return Apparences.infobulle(new ItemStack(Items.STICK), List.of(net.minecraft.network.chat.Component.literal("Bâton"))).size() == 1; });
+			x.runOnClient(mc -> Fantomes.vider());
+		});
+		etape("fausses enchères", () -> {
+			x.runOnClient(mc -> { Cfg.c.commandes = true; Cfg.c.solde = true; Cfg.c.montant = 67e12; });
+			taper("/ah");
+			x.waitTicks(3);
+			verifier("page d'enchères pleine", mc -> mc.screen instanceof FauxCoffre f && f.getTitle().getString().contains("Page 1") && f.getMenu().getSlot(44).hasItem() && f.getMenu().getSlot(53).hasItem());
+			photo("module_ah");
+			double avant = x.computeOnClient(mc -> Cfg.c.montant);
+			x.getInput().setCursorPos(640 + (8 + 8 - 88) * 2, 380 - hauteur() + (18 + 8) * 2);
+			x.waitTicks(4);
+			photo("module_ah_prix");
+			x.getInput().pressMouse(0);
+			x.waitTicks(4);
+			verifier("confirmation", mc -> mc.screen instanceof FauxCoffre f && f.getMenu().getRowCount() == 3 && f.getMenu().getSlot(15).hasItem());
+			photo("module_ah_confirmer");
+			x.getInput().setCursorPos(640 + (8 + 8 + 18 * 6 - 88) * 2, 380 - hauteur() + (18 + 8 + 18) * 2);
+			x.waitTicks(2);
+			x.getInput().pressMouse(0);
+			x.waitTicks(4);
+			fermer();
+			verifier("objet acheté", mc -> { boolean o = false; for (int i = 0; i < 36; i++) o |= Fantomes.a(i); return o && Cfg.c.montant < avant && dernier(mc).startsWith("Tu as acheté"); });
+			x.runOnClient(mc -> { Fantomes.vider(); mc.player.getInventory().setSelectedSlot(6); Fantomes.mettre(mc.player.getInventory(), 6, new ItemStack(Items.TOTEM_OF_UNDYING)); });
+			taper("/ah sell 11k");
+			verifier("mise en vente", mc -> dernier(mc).startsWith("Tu as mis en vente") && dernier(mc).contains("$ 11K") && Fantomes.voir(6, ItemStack.EMPTY).isEmpty());
+			photo("module_ah_vente");
+			x.runOnClient(mc -> { Fantomes.vider(); mc.player.getInventory().setSelectedSlot(0); Cfg.c.commandes = false; });
+		});
+		etape("auto regear sans base", () -> {
+			taper("/mirage regear");
+			x.waitTicks(60);
+			verifier("kit complet", mc -> Fantomes.a(36) && Fantomes.a(39) && Fantomes.voir(40, ItemStack.EMPTY).is(Items.TOTEM_OF_UNDYING) && Fantomes.a(0) && Fantomes.a(35) && Fantomes.armure(mc.player, 0) == 20);
+			photo("regear_seul");
+			x.runOnClient(mc -> mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT));
+			x.waitTicks(6);
+			photo("regear_dos");
+			x.runOnClient(mc -> mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
+			taper("/mirage regear rendre");
+			verifier("vrai inventaire rendu", mc -> !Fantomes.a(0) && !Fantomes.a(39));
+		});
 		etape("spawner", () -> {
 			x.runOnClient(mc -> { mc.player.getInventory().setSelectedSlot(2); });
 			s.runCommand("tp @a 0.5 -60 0.5 0 45");
@@ -399,7 +478,7 @@ public class TestMirage implements FabricClientGameTest {
 		etape("fausse base", () -> {
 			s.runCommand("tp @a 0.5 -60 30.5 0 -10");
 			x.waitTicks(4);
-			x.runOnClient(mc -> Blocs.placer(new Schemas.Plan(Schemas.charger(mc.level, "palais_amethyste.schem", new BlockPos(0, -60, 40), net.minecraft.world.level.block.Rotation.NONE), List.of(), List.of()), net.minecraft.world.level.block.Rotation.NONE));
+			x.runOnClient(mc -> Blocs.placer(new Schemas.Plan(Schemas.charger(mc.level, "t_palais_amethyste.schem", new BlockPos(0, -60, 40), net.minecraft.world.level.block.Rotation.NONE), List.of(), List.of()), net.minecraft.world.level.block.Rotation.NONE));
 			x.waitTicks(40);
 			System.out.println("[MIRAGE-TEST] blocs du schéma : " + x.computeOnClient(mc -> Blocs.nombreSchema()));
 			photo("base_posee");
@@ -584,7 +663,7 @@ public class TestMirage implements FabricClientGameTest {
 			etape("murs solides", () -> {
 				s.runCommand("tp @a 0.5 -60 0.5 0 0");
 				x.waitTicks(15);
-				poser("bunker", true);
+				poser("t_bunker", true);
 				photo("base_devant");
 				// On avance contre le mur, à côté de l'entrée
 				x.runOnClient(mc -> { mc.player.setYRot(0); });
@@ -622,7 +701,7 @@ public class TestMirage implements FabricClientGameTest {
 				x.runOnClient(mc -> Blocs.enleverSchema(mc.level));
 				s.runCommand("tp @a 0.5 -60 0.5 0 0");
 				x.waitTicks(15);
-				poser("villa_moderne", true);
+				poser("t_villa_moderne", true);
 				BlockPos m = x.computeOnClient(mc -> { BlockPos b = null; for (BlockPos a : BlockPos.betweenClosed(-25, -60, 0, 25, -60, 45)) if (mc.level.getBlockState(a).is(Blocks.QUARTZ_STAIRS) && mc.level.getBlockState(a.above().south()).is(Blocks.QUARTZ_STAIRS) && (b == null || a.getZ() < b.getZ())) b = a.immutable(); return b; });
 				System.out.println("[MIRAGE-TEST] première marche : " + m);
 				s.runCommand("tp @a " + (m.getX() + .5) + " -60 " + (m.getZ() - 1.2) + " 0 0");
@@ -640,7 +719,7 @@ public class TestMirage implements FabricClientGameTest {
 				x.runOnClient(mc -> Blocs.enleverSchema(mc.level));
 				s.runCommand("tp @a 0.5 -60 0.5 0 0");
 				x.waitTicks(15);
-				poser("base_copper", true);
+				poser("t_base_copper", true);
 				x.getInput().holdKeyFor(o -> o.keyUp, 80);
 				Vec3 v = vu(), r = vrai(s);
 				float tete = s.computeOnServer(sv -> sv.getPlayerList().getPlayers().get(0).getYRot());
@@ -668,7 +747,7 @@ public class TestMirage implements FabricClientGameTest {
 				x.runOnClient(mc -> Blocs.enleverSchema(mc.level));
 				s.runCommand("tp @a 0.5 -60 0.5 0 0");
 				x.waitTicks(15);
-				poser("base_copper", true);
+				poser("t_base_copper", true);
 				x.getInput().holdKeyFor(o -> o.keyUp, 42);
 				x.waitTicks(20);
 				BlockPos q = x.computeOnClient(mc -> { BlockPos b = null; for (BlockPos a : BlockPos.betweenClosed(-25, -58, 0, 25, -58, 45)) if (mc.level.getBlockState(a).is(Blocks.SPAWNER) && (b == null || a.distToCenterSqr(mc.player.position()) < b.distToCenterSqr(mc.player.position()))) b = a.immutable(); return b; });
@@ -716,8 +795,8 @@ public class TestMirage implements FabricClientGameTest {
 				x.waitTicks(20);
 				x.runOnClient(mc -> {
 					String f = Schemas.enregistrer(mc.level);
-					int a = Schemas.charger(mc.level, "base_copper.schem", BlockPos.ZERO, net.minecraft.world.level.block.Rotation.NONE).size();
-					var o = new java.util.HashSet<>(Schemas.charger(mc.level, "base_copper.schem", BlockPos.ZERO, net.minecraft.world.level.block.Rotation.NONE));
+					int a = Schemas.charger(mc.level, "t_base_copper.schem", BlockPos.ZERO, net.minecraft.world.level.block.Rotation.NONE).size();
+					var o = new java.util.HashSet<>(Schemas.charger(mc.level, "t_base_copper.schem", BlockPos.ZERO, net.minecraft.world.level.block.Rotation.NONE));
 					var n = new java.util.HashSet<>(Schemas.charger(mc.level, f, BlockPos.ZERO, net.minecraft.world.level.block.Rotation.NONE));
 					java.nio.file.Files.delete(Schemas.DOSSIER.resolve(f));
 					if (!o.equals(n)) { var d = new java.util.HashSet<>(o); d.removeAll(n); throw new AssertionError("base enregistrée différente : " + a + " / " + n.size() + " ex. " + d.stream().limit(3).toList()); }
@@ -757,7 +836,7 @@ public class TestMirage implements FabricClientGameTest {
 				s.runCommand("fill -4 -60 14 4 -50 20 minecraft:oak_log");
 				s.runCommand("summon minecraft:cow 0 -60 25 {NoAI:1b}");
 				x.waitTicks(15);
-				poser("salle_de_stockage", true);
+				poser("t_salle_de_stockage", true);
 				verifier("colline effacée", mc -> mc.level.getBlockState(new BlockPos(0, -55, 16)).isAir());
 				x.getInput().holdKeyFor(o -> o.keyUp, 80);
 				System.out.println("[MIRAGE-TEST] à travers la colline : vu " + vu() + " / réel " + vrai(s));
@@ -771,7 +850,7 @@ public class TestMirage implements FabricClientGameTest {
 				s.runCommand("kill @e[type=cow]");
 				s.runCommand("tp @a 0.5 -60 0.5 0 0");
 				x.waitTicks(15);
-				poser("base_copper", true);
+				poser("t_base_copper", true);
 			});
 			etape("dégâts : retour au personnage", () -> {
 				x.runOnClient(mc -> mc.player.setYRot(0));
@@ -786,7 +865,7 @@ public class TestMirage implements FabricClientGameTest {
 				x.runOnClient(mc -> Blocs.enleverSchema(mc.level));
 				s.runCommand("tp @a 0.5 -60 0.5 0 0");
 				x.waitTicks(15);
-				poser("villa_moderne", true);
+				poser("t_villa_moderne", true);
 			});
 			etape("décoller depuis l'étage de la fausse base", () -> {
 				BlockPos m = x.computeOnClient(mc -> { for (BlockPos a : BlockPos.betweenClosed(-25, -56, 0, 25, -54, 45)) if (mc.level.getBlockState(a).is(Blocks.SPRUCE_PLANKS) && mc.level.getBlockState(a.above()).isAir()) return a.immutable(); return null; });
@@ -829,7 +908,7 @@ public class TestMirage implements FabricClientGameTest {
 				x.runOnClient(mc -> Blocs.enleverSchema(mc.level));
 				s.runCommand("tp @a 0.5 -60 0.5 0 0");
 				x.waitTicks(15);
-				poser("palais_amethyste", false);
+				poser("t_palais_amethyste", false);
 				verifier("pas coincé", mc -> mc.level.noCollision(mc.player, mc.player.getBoundingBox().deflate(.01)));
 				System.out.println("[MIRAGE-TEST] centre : vu " + vu() + " / réel " + vrai(s));
 				photo("base_palais");
@@ -857,6 +936,88 @@ public class TestMirage implements FabricClientGameTest {
 				x.waitTicks(10);
 				verifier("retirée", mc -> Blocs.nombreSchema() == 0);
 			});
+			etape("stash : entrée, carte cachée, regear", () -> {
+				x.runOnClient(mc -> { Blocs.enleverSchema(mc.level); Fantomes.vider(); Cfg.c.fichier = "stash_quartz.schem"; mc.options.hideGui = false; });
+				s.runCommand("tp @a 0.5 -60 0.5 0 0");
+				x.waitTicks(15);
+				Vec3 corps = vrai(s);
+				int vrais = s.computeOnServer(sv -> { int n = 0; for (ItemStack a : sv.getPlayerList().getPlayers().get(0).getInventory()) n += a.getCount(); return n; });
+				taper("/mirage base entrer");
+				x.waitFor(mc -> Blocs.enferme() && !fr.antoine.mirage.Fondu.actif(), 400);
+				verifier("arrivé à l'entrée, face à la salle", mc -> Blocs.positionCachee() && fr.antoine.mirage.Decor.nombre() > 20 && mc.player.position().distanceTo(corps) > 8 && Math.abs(mc.player.getYRot()) < 1);
+				photo("stash_arrivee");
+				x.getInput().holdKeyFor(o -> o.keyUp, 30);
+				if (vrai(s).distanceTo(corps) > .01) throw new AssertionError("le personnage a bougé : " + vrai(s));
+				if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("xaeroworldmap")) {
+					// Simple Voice Chat prend aussi la touche M : on la laisse à la carte.
+					x.runOnClient(mc -> { for (var k : mc.options.keyMappings) if (k.getName().contains("microphone") || k.getName().contains("voice")) k.setKey(com.mojang.blaze3d.platform.InputConstants.UNKNOWN); net.minecraft.client.KeyMapping.resetMapping(); });
+					x.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_M);
+					x.waitTicks(8);
+					photo("stash_carte");
+					verifier("grande carte Xaero fermée", mc -> mc.screen == null && dernier(mc).contains("Carte cachée"));
+				}
+				// Un coffre annoncé par son cadre contient ce qu'il montre
+				var cadre = x.computeOnClient(mc -> fr.antoine.mirage.Decor.liste().stream().filter(e -> e instanceof net.minecraft.world.entity.decoration.ItemFrame).min(java.util.Comparator.comparingDouble(e -> e.distanceTo(mc.player))).map(e -> (net.minecraft.world.entity.decoration.ItemFrame) e).orElseThrow());
+				BlockPos coffre = x.computeOnClient(mc -> cadre.getPos().relative(cadre.getDirection().getOpposite()));
+				x.runOnClient(mc -> { var d = cadre.getDirection(); mc.player.setPos(cadre.getPos().getX() + .5 + d.getStepX() * 2.2, -60, cadre.getPos().getZ() + .5 + d.getStepZ() * 2.2); });
+				x.runOnClient(mc -> fr.antoine.mirage.Coffres.utiliser(mc.level, coffre, mc.level.getBlockState(coffre)));
+				x.waitTicks(4);
+				photo("stash_coffre");
+				verifier("contenu assorti au cadre", mc -> mc.screen instanceof FauxCoffre f && f.getMenu().getSlot(0).getItem().is(cadre.getItem().getItem()));
+				x.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE);
+				x.waitTicks(4);
+				// Frapper le cadre : l'objet tombe, puis on le ramasse
+				x.runOnClient(mc -> mc.player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, cadre.position()));
+				x.waitTicks(3);
+				verifier("cadre visé", mc -> mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult h && h.getEntity() == cadre);
+				x.getInput().pressMouse(0);
+				x.waitTicks(3);
+				verifier("objet décroché", mc -> cadre.getItem().isEmpty());
+				// Auto regear : on frappe le bloc musical
+				BlockPos note = x.computeOnClient(mc -> { for (BlockPos a : BlockPos.betweenClosed(-25, -60, -40, 25, -55, 40)) if (mc.level.getBlockState(a).is(Blocks.NOTE_BLOCK) && fr.antoine.mirage.Regear.station(mc.level, a)) return a.immutable(); return null; });
+				x.runOnClient(mc -> { Fantomes.vider(); mc.player.setPos(note.getX() + .5, -60, note.getZ() - 1.6); mc.player.setYRot(0); mc.player.setXRot(0); });
+				regarder(note);
+				photo("stash_station");
+				x.getInput().pressMouse(0);
+				x.waitTicks(3);
+				verifier("station en marche, bloc musical intact", mc -> fr.antoine.mirage.Regear.enCours() && mc.level.getBlockState(note).is(Blocks.NOTE_BLOCK));
+				x.waitTicks(70);
+				photo("stash_regear");
+				verifier("rééquipé", mc -> Fantomes.a(36) && Fantomes.a(37) && Fantomes.a(38) && Fantomes.a(39) && Fantomes.voir(40, ItemStack.EMPTY).is(Items.TOTEM_OF_UNDYING) && Fantomes.a(0) && Fantomes.a(35) && Fantomes.armure(mc.player, 0) == 20);
+				// Échange avec un présentoir d'armure
+				var stand = x.computeOnClient(mc -> fr.antoine.mirage.Decor.liste().stream().filter(e -> e instanceof net.minecraft.world.entity.decoration.ArmorStand).map(e -> (net.minecraft.world.entity.decoration.ArmorStand) e).filter(e -> e.getY() < -59.5).findFirst().orElseThrow());
+				var porte = x.computeOnClient(mc -> stand.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).copy());
+				x.runOnClient(mc -> { Fantomes.vider(); mc.player.setPos(stand.getX(), -60, stand.getZ() + 2); mc.player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, stand.position().add(0, 1.2, 0)); });
+				x.waitTicks(4);
+				x.getInput().pressMouse(1);
+				x.waitTicks(4);
+				photo("stash_armure");
+				verifier("armure échangée", mc -> Fantomes.a(38) && ItemStack.isSameItemSameComponents(Fantomes.voir(38, ItemStack.EMPTY), porte));
+				int apres = s.computeOnServer(sv -> { int n = 0; for (ItemStack a : sv.getPlayerList().getPlayers().get(0).getInventory()) n += a.getCount(); return n; });
+				if (vrais != apres || vrai(s).distanceTo(corps) > .01) throw new AssertionError("le vrai joueur a changé : " + vrais + " / " + apres);
+				// Enregistrée puis relue : décor et caves compris
+				int decor = x.computeOnClient(mc -> fr.antoine.mirage.Decor.nombre());
+				x.runOnClient(mc -> { String f = Schemas.enregistrer(mc.level); var p1 = Schemas.lire(mc.level, f); java.nio.file.Files.delete(Schemas.DOSSIER.resolve(f)); if (Math.abs(p1.entites().size() - decor) > 1 || p1.sol() != 1) throw new AssertionError("décor perdu : " + p1.entites().size() + " / " + decor + ", sol " + p1.sol()); });
+				x.runOnClient(mc -> { Fantomes.vider(); fr.antoine.mirage.Corps.revenir(mc.player); Blocs.enleverSchema(mc.level); });
+				x.waitTicks(10);
+				verifier("tout est parti", mc -> fr.antoine.mirage.Decor.nombre() == 0 && !Blocs.enferme() && mc.player.position().distanceTo(corps) < .2);
+				if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("xaeroworldmap")) {
+					x.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_M);
+					x.waitTicks(10);
+					verifier("la carte s'ouvre dehors", mc -> mc.screen != null && mc.screen.getClass().getName().contains("GuiMap"));
+					fermer();
+				}
+			});
+			etape("/tpaccept mène à la fausse base", () -> {
+				x.runOnClient(mc -> { Cfg.c.tp = true; Cfg.c.tpVersBase = true; Simulation.demandeTp(); });
+				x.waitTicks(3);
+				photo("tp_demande");
+				taper("/tpaccept");
+				x.waitFor(mc -> Blocs.enferme() && !fr.antoine.mirage.Fondu.actif(), 400);
+				photo("tp_arrivee");
+				x.runOnClient(mc -> { Cfg.c.tp = false; fr.antoine.mirage.Corps.revenir(mc.player); Blocs.enleverSchema(mc.level); });
+				x.waitTicks(10);
+			});
 			etape("tableau du serveur", () -> {
 				String[][] l = {{"$ ", "green", "Money ", "1.2M"}, {"★ ", "light_purple", "Shards ", "100"}, {"🗡 ", "red", "Kills ", "3"}, {"☠ ", "gold", "Deaths ", "4"}, {"⌛ ", "aqua", "Keyall ", "23m 4s"}, {"⌚ ", "yellow", "Playtime ", "2d 3h"}, {"🪓 ", "blue", "Team ", "VraieTeam"}};
 				s.runCommand("scoreboard objectives add t dummy {text:\"SMP Test\",color:\"aqua\",bold:true}");
@@ -872,7 +1033,7 @@ public class TestMirage implements FabricClientGameTest {
 				x.waitTicks(90);
 				photo("tableau_faux");
 				x.runOnClient(mc -> {
-					String[][] cas = {{"$ Money 1.2M", "$ Money 67T"}, {"★ Shards 100", "★ Shards 14K"}, {"☠ Deaths: 4", "☠ Deaths: 1411"}, {"⌚ Playtime 2d 3h", "⌚ Playtime 87j"}, {"⌛ Keyall 23m", "⌛ Keyall 23m"}, {"ᴋɪʟʟꜱ 3", "ᴋɪʟʟꜱ 1234"}, {"Argent : $1,250.50", "Argent : $67T"}, {"play.serveur.net", "play.serveur.net"}, {"24/12/26", "24/12/26"}};
+					String[][] cas = {{"$ Money 1.2M", "$ Money 67T"}, {"★ Shards 100", "★ Shards 14K"}, {"☠ Deaths: 4", "☠ Deaths: 1411"}, {"⌚ Playtime 2d 3h", "⌚ Playtime 87d 4h"}, {"⌛ Keyall 23m", "⌛ Keyall 23m"}, {"ᴋɪʟʟꜱ 3", "ᴋɪʟʟꜱ 1234"}, {"Argent : $1,250.50", "Argent : $67T"}, {"play.serveur.net", "play.serveur.net"}, {"24/12/26", "24/12/26"}};
 					for (String[] k : cas) {
 						String r = fr.antoine.mirage.Tableau.ligne(net.minecraft.network.chat.Component.literal(k[0])).getString();
 						if (!r.equals(k[1])) throw new AssertionError(k[0] + " → " + r + " (attendu " + k[1] + ")");

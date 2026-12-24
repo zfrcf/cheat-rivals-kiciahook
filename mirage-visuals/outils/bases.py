@@ -610,6 +610,11 @@ def tour_de_mage():
     for x in range(-7, 8):
         for z in range(c - 7, c + 8):
             if math.hypot(x, z - c) < 7.6: b.p(x, 1, z, 'air')
+    for sx in (-1, 1):   # hall : tapis, gardes, bibliothèques, bannières et lanternes
+        b.armure(sx * 3, 1, c - 6, 'south', ('amethyst', 'eye'), main=epee())
+        for z in (c - 3, c + 3): b.p(sx * 4, 6, z, 'lantern[hanging=true]')
+        b.boite(sx * 4, 1, c - 5, sx * 5, 3, c - 5, 'bookshelf'); b.p(sx * 5, 4, c - 5, 'purple_candle[candles=3,lit=true]'); b.p(sx * 4, 4, c - 5, 'potted_red_mushroom')
+    b.boite(-1, 1, c - 7, 1, 1, c - 4, 'purple_carpet'); b.p(-2, 1, c + 5, 'enchanting_table'); b.p(2, 1, c + 5, 'cartography_table'); b.p(0, 1, c + 6, 'lectern[facing=north]')
     # Couronne, balcon et toit pointu
     b.disque(0, H, c, 11, 'polished_deepslate'); b.disque(0, H + 1, c, 11, 'stone_brick_wall', True); b.disque(0, H, c, 7, 'dark_oak_planks')
     for y in range(H + 1, H + 7): b.disque(0, y, c, 7, 'purple_stained_glass' if y in (H + 2, H + 3, H + 4) else M, True)

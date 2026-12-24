@@ -136,4 +136,4 @@ S = {n: {"sounds": ["mirage:" + n]} for n in ('goutte', 'bulle', 'cristal')}
 S.update({n: {"sounds": [{"name": "mirage:" + n, "stream": True}]} for n in ('oasis', 'dunes', 'minuit')}); json.dump(S, open(d('sounds.json'), 'w'), indent=1)
 
 # ───────── Schematic d'exemple (Sponge v2) : palais d'améthyste ─────────
-# Les fausses bases sont générées par generer_bases.py
+# Les stashs et les bases sont générés par stashs.py et bases.py
