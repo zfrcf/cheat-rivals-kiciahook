@@ -55,7 +55,14 @@ public final class Schemas {
 	public record Entite(Vec3 pos, CompoundTag nbt) {}
 	/** Contenu d'un bloc : texte d'un panneau, objets d'un coffre, motif d'une bannière. */
 	public record Donnee(BlockPos pos, CompoundTag nbt) {}
-	public record Plan(List<Bloc> blocs, List<Entite> entites, List<Donnee> donnees) { Plan() { this(new ArrayList<>(), new ArrayList<>(), new ArrayList<>()); } }
+	/** {@code sol} : hauteur du sol dans le fichier, ou {@link #BAS} pour la couche la plus basse. */
+	public record Plan(List<Bloc> blocs, List<Entite> entites, List<Donnee> donnees, int sol) {
+		Plan() { this(new ArrayList<>(), new ArrayList<>(), new ArrayList<>()); }
+		public Plan(List<Bloc> blocs, List<Entite> entites, List<Donnee> donnees) { this(blocs, entites, donnees, BAS); }
+	}
+	private static final int BAS = Integer.MIN_VALUE;
+	/** Repère invisible écrit par nos constructions : où apparaître quand on entre. */
+	static final String ARRIVEE = "mirage:arrivee";
 	/** Construction d'un créateur : son titre, son auteur et l'adresse où elle est publiée. */
 	public record Credit(String titre, String auteur, String lien) {}
 
@@ -228,7 +235,7 @@ public final class Schemas {
 			x0 = Math.min(x0, q.getX()); x1 = Math.max(x1, q.getX()); y0 = Math.min(y0, q.getY());
 			z0 = Math.min(z0, q.getZ()); z1 = Math.max(z1, q.getZ());
 		}
-		BlockPos d = new BlockPos(base.getX() - (x0 + x1) / 2, base.getY() - 1 - y0, base.getZ() - (z0 + z1) / 2);
+		BlockPos d = new BlockPos(base.getX() - (x0 + x1) / 2, base.getY() - 1 - (b.sol == BAS ? y0 : b.sol), base.getZ() - (z0 + z1) / 2);
 		Vec3 v = Vec3.atLowerCornerOf(d);
 		Plan r = new Plan();
 		for (Bloc c : b.blocs) r.blocs.add(new Bloc(c.pos.rotate(tour).offset(d), c.etat.rotate(tour)));
@@ -246,7 +253,7 @@ public final class Schemas {
 		Plan b = new Plan();
 		if (n.endsWith(".litematic")) litematic(t, r, b); else if (n.endsWith(".nbt")) structure(t, r, b); else sponge(t, r, b);
 		if (b.blocs.isEmpty()) throw new IOException("aucun bloc");
-		return b;
+		return t.contains("Mirage") && t.contains("Sol") ? new Plan(b.blocs, b.entites, b.donnees, t.getIntOr("Sol", 0)) : b;
 	}
 
 	private static void ajouter(List<Bloc> b, int x, int y, int z, BlockState s) throws IOException {
@@ -266,7 +273,8 @@ public final class Schemas {
 	private static Vec3 position(ListTag l) { return new Vec3(l.getDoubleOr(0, 0), l.getDoubleOr(1, 0), l.getDoubleOr(2, 0)); }
 
 	private static void entite(Plan b, Vec3 p, CompoundTag t, int version) {
-		if (b.entites.size() < MAX_ENTITES && Decor.accepte(t.getStringOr("id", ""))) b.entites.add(new Entite(p, corriger(References.ENTITY, t, version)));
+		if (t.getStringOr("id", "").equals(ARRIVEE)) b.entites.add(new Entite(p, t));
+		else if (b.entites.size() < MAX_ENTITES && Decor.accepte(t.getStringOr("id", ""))) b.entites.add(new Entite(p, corriger(References.ENTITY, t, version)));
 	}
 
 	private static void donnee(Plan b, BlockPos p, CompoundTag t, int version) { if (!t.getStringOr("id", "").isEmpty()) b.donnees.add(new Donnee(p, corriger(References.BLOCK_ENTITY, t, version))); }
@@ -387,6 +395,7 @@ public final class Schemas {
 		pal.forEach(pt::putInt);
 		t.putInt("Version", 2);
 		t.putByte("Mirage", (byte) 1);
+		t.putInt("Sol", centre.getY() - 1 - y0);
 		t.putInt("DataVersion", SharedConstants.getCurrentVersion().dataVersion().version());
 		t.putShort("Width", (short) w); t.putShort("Height", (short) h); t.putShort("Length", (short) p);
 		t.putInt("PaletteMax", pal.size());

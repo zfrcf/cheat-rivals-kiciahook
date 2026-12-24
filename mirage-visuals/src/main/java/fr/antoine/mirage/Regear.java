@@ -43,7 +43,7 @@ public final class Regear {
 	}
 
 	/** Une station de regear a au moins quatre distributeurs, un par pièce d'armure. */
-	static boolean station(ClientLevel l, BlockPos c) { return sorties(l, c).size() >= 4; }
+	public static boolean station(ClientLevel l, BlockPos c) { return sorties(l, c).size() >= 4; }
 
 	/** Bouton, bloc musical ou levier actionné. Renvoie true si une station de regear est partie. */
 	static boolean declencher(ClientLevel l, LocalPlayer j, BlockPos p) {

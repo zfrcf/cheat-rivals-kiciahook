@@ -142,7 +142,7 @@ public final class Coffres {
 				if (a != null) c.setItem((droite ? 0 : 27) + i, a.get(i).copy());
 				if (b != null) c.setItem((droite ? 27 : 0) + i, b.get(i).copy());
 			}
-		} else c = !Cfg.c.coffresPleins ? new SimpleContainer(taille) : Regear.station(l, p) ? reserve(l, p, autre, taille, cle) : remplir(taille, new Random(cle.asLong() * 31 + 7));
+		} else c = !Cfg.c.coffresPleins ? new SimpleContainer(taille) : Decor.vitrine(p, autre) instanceof ItemStack v && !v.isEmpty() ? selon(v, taille, new Random(cle.asLong())) : Regear.station(l, p) ? reserve(l, p, autre, taille, cle) : remplir(taille, new Random(cle.asLong() * 31 + 7));
 		contenus.put(cle.asLong(), c);
 		return c;
 	}
@@ -227,6 +227,16 @@ public final class Coffres {
 			case 16 -> new ItemStack[]{n(Items.BEACON), n(Items.NETHER_STAR), n(Items.WITHER_SKELETON_SKULL), n(Items.DRAGON_HEAD)};
 			default -> new ItemStack[]{n(Items.ENDER_PEARL)};
 		};
+	}
+
+	/** Le cadre accroché au coffre annonce ce qu'il y a dedans. */
+	private static SimpleContainer selon(ItemStack v, int n, Random r) {
+		SimpleContainer c = new SimpleContainer(n);
+		int plein = n - r.nextInt(n / 4 + 1);
+		ItemStack p = v.is(net.minecraft.tags.ItemTags.SHULKER_BOXES) && !v.has(net.minecraft.core.component.DataComponents.CONTAINER) ? Kits.shulker(v.getItem()) : v;
+		for (int i = 0; i < plein; i++) c.setItem(i, p.copyWithCount(p.getMaxStackSize()));
+		if (p.getMaxStackSize() > 1) c.getItem(plein - 1).setCount(1 + r.nextInt(p.getMaxStackSize()));
+		return c;
 	}
 
 	private static SimpleContainer remplir(int n, Random r) {

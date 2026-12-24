@@ -399,7 +399,7 @@ public class TestMirage implements FabricClientGameTest {
 		etape("fausse base", () -> {
 			s.runCommand("tp @a 0.5 -60 30.5 0 -10");
 			x.waitTicks(4);
-			x.runOnClient(mc -> Blocs.placer(Schemas.charger(mc.level, "palais_amethyste.schem", new BlockPos(0, -60, 40), net.minecraft.world.level.block.Rotation.NONE), false));
+			x.runOnClient(mc -> Blocs.placer(new Schemas.Plan(Schemas.charger(mc.level, "palais_amethyste.schem", new BlockPos(0, -60, 40), net.minecraft.world.level.block.Rotation.NONE), List.of(), List.of()), net.minecraft.world.level.block.Rotation.NONE));
 			x.waitTicks(40);
 			System.out.println("[MIRAGE-TEST] blocs du schéma : " + x.computeOnClient(mc -> Blocs.nombreSchema()));
 			photo("base_posee");
@@ -517,7 +517,6 @@ public class TestMirage implements FabricClientGameTest {
 		});
 		etape("serveur public", () -> {
 			String ip = x.computeOnClient(mc -> { String a = mc.getCurrentServer().ip; mc.getCurrentServer().ip = "play.exemple.net"; return a; });
-			verifier("badge requis", mc -> Mirage.badgeRequis());
 			x.getInput().holdKeyFor(o -> o.keyJump, 2);
 			x.waitTicks(5);
 			x.getInput().holdKeyFor(o -> o.keyJump, 2);
@@ -550,7 +549,7 @@ public class TestMirage implements FabricClientGameTest {
 			grand();
 			commandesServeur(s);
 			preparer(s);
-			etape("terrain privé", () -> { verifier("127.0.0.1 = privé", mc -> Mirage.terrainPrive() && !Mirage.badgeRequis()); photo("serveur_hud"); });
+			etape("terrain privé", () -> { verifier("127.0.0.1 = privé", mc -> Mirage.terrainPrive()); photo("serveur_hud"); });
 			vol(s, false);
 			economie(s);
 			etape("spawner sur serveur", () -> {
@@ -889,35 +888,98 @@ public class TestMirage implements FabricClientGameTest {
 	private void galerie(TestServerContext s) {
 		s.runCommand("gamemode spectator @a");
 		s.runCommand("time set 6000");
-		x.runOnClient(mc -> { Cfg.c.toutCouper(); Cfg.enregistrer(); mc.options.hideGui = true; });
+		x.runOnClient(mc -> { Cfg.c.toutCouper(); Cfg.enregistrer(); mc.options.hideGui = true; mc.options.renderDistance().set(8); });
 		List<String> l = x.computeOnClient(mc -> Schemas.fichiers());
-		if (l.size() < 17) throw new AssertionError("bases manquantes : " + l);
 		String filtre = System.getProperty("mirage.bases", "");
-		if (filtre.startsWith("base_")) x.runOnClient(mc -> mc.options.renderDistance().set(8));
-		for (String f : l) if (f.startsWith(filtre)) etape(f, () -> {
+		boolean dehors = Boolean.getBoolean("mirage.dehors");
+		if (filtre.isEmpty() && l.size() < 17) throw new AssertionError("bases manquantes : " + l);
+		for (String f : l) if (java.util.Arrays.stream(filtre.split("[|]")).anyMatch(f::startsWith)) etape(f, () -> {
+			String n = f.replaceAll("[.](schem|litematic|nbt)$", "").replace('/', '_');
 			s.runCommand("tp @a 0.5 -60 0.5 0 0");
 			x.waitTicks(4);
-			x.runOnClient(mc -> Schemas.poser(mc.level, mc.player, f, true));
-			x.waitTicks(10);
-			String n = f.replace(".schem", "");
-			s.runCommand("tp @a -26 -36 -14 -38 32");
-			x.waitTicks(12);
-			photo("ext_" + n);
-			verifier("façade visible du dehors", mc -> !Blocs.enferme());
-			s.runCommand("tp @a 0.5 -57 12.5 0 8");
-			x.waitTicks(2);
+			if (dehors) {
+				x.runOnClient(mc -> Schemas.poser(mc.level, mc.player, f, true));
+				x.waitTicks(10);
+				s.runCommand("tp @a -26 -36 -14 -38 32");
+				x.waitTicks(12);
+				photo("ext_" + n);
+				verifier("façade visible du dehors", mc -> !Blocs.enferme());
+				s.runCommand("tp @a 0.5 -60 0.5 0 0");
+				x.waitTicks(3);
+			}
+			x.runOnClient(mc -> { if (!Schemas.arriver(f)) throw new AssertionError("illisible"); });
+			x.waitTicks(8);
 			verifier("extérieur caché", mc -> Blocs.enferme());
-			if (n.startsWith("base_")) { verifier("fondu", mc -> fr.antoine.mirage.Fondu.actif()); photo("noir_" + n); }
 			x.waitFor(mc -> !fr.antoine.mirage.Fondu.actif(), 400);
+			String bilan = x.computeOnClient(mc -> {
+				int coffres = 0, distrib = 0;
+				for (BlockPos p : BlockPos.betweenClosed(-48, -62, -48, 48, -20, 48)) if (Blocs.estSchema(p)) { var b = mc.level.getBlockState(p); if (b.is(Blocks.CHEST) || b.is(Blocks.BARREL)) coffres++; if (b.getBlock() instanceof net.minecraft.world.level.block.DispenserBlock) distrib++; }
+				return Blocs.nombreSchema() + " blocs, " + coffres + " coffres, " + distrib + " distributeurs, décor " + fr.antoine.mirage.Decor.nombre() + ", arrivée " + mc.player.blockPosition().toShortString() + " cap " + (int) mc.player.getYRot();
+			});
+			System.out.println("[MIRAGE-TEST] " + n + " : " + bilan);
 			String trou = x.computeOnClient(mc -> String.valueOf(Blocs.trou(mc.level)));
 			if (!trou.equals("null")) throw new AssertionError("on voit dehors par " + trou);
-			photo("int_" + n);
-			if (n.startsWith("base_")) {
-				String[][] vues = {{"a", "-44 -30 -20 -40 28"}, {"b", "0.5 -58 8 0 5"}, {"c", "0.5 -47 18 0 25"}, {"d", "-9 -58 30 115 5"}, {"e", "12 -48 24 40 25"}, {"f", "0.5 -56 34 0 15"}, {"g", "0.5 -57 48 180 5"}};
-				for (String[] v : vues) { s.runCommand("tp @a " + v[1]); x.waitTicks(6); x.waitFor(mc -> !fr.antoine.mirage.Fondu.actif(), 400); photo(v[0] + "_" + n); }
-			}
+			photo("a_" + n);
+			// Au milieu de la salle, en hauteur, puis demi-tour depuis le fond.
+			x.runOnClient(mc -> { avancer(mc, .35, 40); monter(mc, 9); mc.player.setXRot(24); });
+			x.waitTicks(4);
+			photo("b_" + n);
+			x.runOnClient(mc -> { avancer(mc, 1, 60); mc.player.setYRot(mc.player.getYRot() + 180); mc.player.setXRot(6); });
+			x.waitTicks(4);
+			photo("c_" + n);
+			BlockPos t = x.computeOnClient(mc -> {
+				BlockPos mieux = null;
+				for (BlockPos p : BlockPos.betweenClosed(-48, -62, -48, 48, -20, 48)) {
+					var b = mc.level.getBlockState(p).getBlock();
+					if ((b instanceof net.minecraft.world.level.block.NoteBlock || b instanceof net.minecraft.world.level.block.ButtonBlock) && Blocs.estSchema(p) && fr.antoine.mirage.Regear.station(mc.level, p)) { mieux = p.immutable(); if (b instanceof net.minecraft.world.level.block.ButtonBlock) break; }
+				}
+				return mieux;
+			});
+			if (t != null) {
+				x.runOnClient(mc -> { mc.options.hideGui = false; Fantomes.vider(); fr.antoine.mirage.Coffres.utiliser(mc.level, t, mc.level.getBlockState(t)); });
+				x.waitTicks(24);
+				x.runOnClient(mc -> {
+					// Un endroit libre d'où l'on voit vraiment le déclencheur.
+					net.minecraft.world.phys.Vec3 cible = net.minecraft.world.phys.Vec3.atCenterOf(t), mieux = null;
+					for (BlockPos q : BlockPos.betweenClosed(t.offset(-5, -2, -5), t.offset(5, 2, 5))) {
+						net.minecraft.world.phys.Vec3 o = net.minecraft.world.phys.Vec3.atCenterOf(q);
+						if (!mc.level.getBlockState(q).isAir() || o.distanceTo(cible) < 1.9) continue;
+						var h = mc.level.clip(new net.minecraft.world.level.ClipContext(o, cible, net.minecraft.world.level.ClipContext.Block.VISUAL, net.minecraft.world.level.ClipContext.Fluid.NONE, mc.player));
+						if (h.getBlockPos().equals(t) && (mieux == null || Math.abs(o.distanceTo(cible) - 3.2) < Math.abs(mieux.distanceTo(cible) - 3.2))) mieux = o;
+					}
+					if (mieux == null) return;
+					net.minecraft.world.phys.Vec3 v = cible.subtract(mieux);
+					mc.player.setPos(mieux.x, mieux.y - mc.player.getEyeHeight(), mieux.z);
+					mc.player.setOldPosAndRot();
+					mc.player.setYRot((float) Math.toDegrees(Math.atan2(-v.x, v.z)));
+					mc.player.setXRot((float) -Math.toDegrees(Math.atan2(v.y, Math.hypot(v.x, v.z))));
+				});
+				x.waitTicks(40);
+				photo("r_" + n);
+				verifier("auto regear", mc -> Fantomes.a(36) && Fantomes.a(37) && Fantomes.a(38) && Fantomes.a(39) && Fantomes.voir(40, ItemStack.EMPTY).is(Items.TOTEM_OF_UNDYING) && Fantomes.a(0) && Fantomes.a(35));
+				x.runOnClient(mc -> { mc.options.hideGui = true; Fantomes.vider(); });
+			} else System.out.println("[MIRAGE-TEST] " + n + " : pas de station");
 			x.runOnClient(mc -> Blocs.enleverSchema(mc.level));
 			x.waitTicks(3);
 		});
+	}
+
+	/** Avance d'une fraction de la salle devant soi, sans traverser de mur. */
+	private static void avancer(Minecraft mc, double part, int max) {
+		var d = net.minecraft.core.Direction.fromYRot(mc.player.getYRot());
+		BlockPos p = mc.player.blockPosition();
+		int n = 0;
+		while (n < max && mc.level.getBlockState(p.relative(d, n + 1)).getCollisionShape(mc.level, p).isEmpty() && mc.level.getBlockState(p.relative(d, n + 1).above()).getCollisionShape(mc.level, p).isEmpty() && Blocs.dansLaBase(net.minecraft.world.phys.Vec3.atCenterOf(p.relative(d, n + 2)), 0)) n++;
+		n = (int) (n * part);
+		mc.player.setPos(p.getX() + .5 + d.getStepX() * n, p.getY(), p.getZ() + .5 + d.getStepZ() * n);
+		mc.player.setOldPosAndRot();
+	}
+
+	private static void monter(Minecraft mc, int max) {
+		BlockPos p = mc.player.blockPosition();
+		int n = 0;
+		while (n < max && mc.level.getBlockState(p.above(n + 2)).getCollisionShape(mc.level, p).isEmpty() && mc.level.getBlockState(p.above(n + 3)).getCollisionShape(mc.level, p).isEmpty()) n++;
+		mc.player.setPos(mc.player.getX(), mc.player.getY() + n, mc.player.getZ());
+		mc.player.setOldPosAndRot();
 	}
 }

@@ -211,7 +211,8 @@ public final class Blocs {
 		file.addAll(blocs);
 		aDegager = true;
 		aEntrer = false;
-		aDecorer = plan.entites();
+		aDecorer = plan.entites().stream().filter(e -> !e.nbt().getStringOr("id", "").equals(Schemas.ARRIVEE)).toList();
+		arrivee = plan.entites().stream().filter(e -> e.nbt().getStringOr("id", "").equals(Schemas.ARRIVEE)).findFirst().orElse(null);
 		tourDecor = tour;
 		for (Schemas.Donnee d : plan.donnees()) {
 			donnees.put(d.pos().asLong(), d.nbt());
@@ -283,7 +284,7 @@ public final class Blocs {
 			if (y == y0 && construit && !l.getBlockState(p).isSolidRender()) garnir(l, new BlockPos(x, y - 1, z), roche(x, y - 1, z));
 			if (construit || pile(p) != null || !l.isInsideBuildHeight(y)) continue;
 			if (!lampe) garnir(l, p.immutable(), roche(x, y, z));
-			else if (l.getBlockState(p).isAir()) garnir(l, p.immutable(), Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, 13));
+			else if (l.getBlockState(p).isAir()) garnir(l, p.immutable(), Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, 15));
 		}
 	}
 
@@ -358,6 +359,8 @@ public final class Blocs {
 	}
 
 	private static boolean aEntrer;
+	/** Point d'arrivée prévu par l'auteur de la construction, s'il y en a un. */
+	private static Schemas.Entite arrivee;
 
 	/** Une fois la base posée, le joueur se retrouvera à l'intérieur, à l'entrée de la plus longue salle. */
 	static void entrer() { aEntrer = true; }
@@ -367,7 +370,11 @@ public final class Blocs {
 	}
 
 	private static boolean vide(ClientLevel l, BlockPos.MutableBlockPos p, int x, int y, int z) {
-		return l.getBlockState(p.set(x, y, z)).getCollisionShape(l, p).isEmpty() && l.getBlockState(p.set(x, y + 1, z)).getCollisionShape(l, p).isEmpty();
+		for (int h = 0; h < 2; h++) {
+			BlockState s = l.getBlockState(p.set(x, y + h, z));
+			if (!s.getFluidState().isEmpty() || !s.getCollisionShape(l, p).isEmpty()) return false;
+		}
+		return true;
 	}
 
 	private static int course(ClientLevel l, BlockPos.MutableBlockPos p, int x, int y, int z, Direction d, int max) {
@@ -376,34 +383,49 @@ public final class Blocs {
 		return n;
 	}
 
-	/** Cherche le meilleur point d'arrivée couvert : long dégagement devant soi, de la place sur les côtés. */
+	/** Cherche le meilleur point d'arrivée couvert : du dégagement devant soi, de la place sur les côtés, et les coffres en vue. */
 	private static boolean installer(ClientLevel l, LocalPlayer j) {
 		if (!Cfg.c.collisions || zone == null || !cachable) return false;
+		if (arrivee != null) {
+			float cap = arrivee.nbt().getListOrEmpty("Rotation").getFloatOr(0, 0) + switch (tourDecor) { case CLOCKWISE_90 -> 90; case CLOCKWISE_180 -> 180; case COUNTERCLOCKWISE_90 -> -90; default -> 0; };
+			poser(j, arrivee.pos(), net.minecraft.util.Mth.wrapDegrees(cap));
+			return true;
+		}
 		BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+		List<BlockPos> coffres = new java.util.ArrayList<>();
+		for (long k : base.toLongArray()) { BlockPos q = BlockPos.of(k); BlockState s = l.getBlockState(q); if (Coffres.rangement(s) && !(s.getBlock() instanceof net.minecraft.world.level.block.HopperBlock)) coffres.add(q); }
 		double mieux = 0;
 		BlockPos ou = null;
 		Direction vers = Direction.SOUTH;
-		for (int y = y0 + 1; y <= y0 + 5 && mieux < 8; y++) for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) {
+		for (int y = y0 + 1; y < y1 - 7; y++) for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) {
 			if (!libre(l, p, x, y, z)) continue;
 			boolean toit = false;
 			for (int h = y + 2; h <= y1 && !toit; h++) toit = !l.getBlockState(p.set(x, h, z)).isAir();
 			if (!toit) continue;
 			for (Direction d : Direction.Plane.HORIZONTAL) {
-				int avant = course(l, p, x, y, z, d, 48);
+				int avant = course(l, p, x, y, z, d, 40);
 				if (avant < 3) continue;
-				int cotes = Math.min(course(l, p, x, y, z, d.getClockWise(), 5), course(l, p, x, y, z, d.getCounterClockWise(), 5));
-				double note = avant + cotes * 2.5 - course(l, p, x, y, z, d.getOpposite(), 12) * .8;
+				int cotes = Math.min(course(l, p, x, y, z, d.getClockWise(), 5), course(l, p, x, y, z, d.getCounterClockWise(), 5)), vus = 0;
+				for (BlockPos q : coffres) {
+					int dx = q.getX() - x, dz = q.getZ() - z, loin = dx * d.getStepX() + dz * d.getStepZ(), cote = Math.abs(dx * d.getStepZ() - dz * d.getStepX()), haut = q.getY() - y;
+					if (loin > 0 && loin <= Math.min(18, avant + 1) && cote <= 7 && haut >= -1 && haut <= 6) vus++;
+				}
+				double note = Math.min(avant, 26) + cotes * 2 + Math.min(vus, 50) * .8 - course(l, p, x, y, z, d.getOpposite(), 12) * .9;
 				if (note > mieux) { mieux = note; ou = new BlockPos(x, y, z); vers = d; }
 			}
 		}
 		if (ou == null) return false;
-		Corps.soulever(j);
-		j.setPos(ou.getX() + .5, ou.getY(), ou.getZ() + .5);
-		j.setOldPosAndRot();
-		j.setYRot(vers.toYRot());
-		j.setXRot(4);
-		j.setDeltaMovement(Vec3.ZERO);
+		poser(j, Vec3.atBottomCenterOf(ou), vers.toYRot());
 		return true;
+	}
+
+	private static void poser(LocalPlayer j, Vec3 v, float cap) {
+		Corps.soulever(j);
+		j.setPos(v);
+		j.setYRot(cap);
+		j.setXRot(4);
+		j.setOldPosAndRot();
+		j.setDeltaMovement(Vec3.ZERO);
 	}
 
 	/** La base est apparue sur le joueur : on le remonte au premier endroit libre. */

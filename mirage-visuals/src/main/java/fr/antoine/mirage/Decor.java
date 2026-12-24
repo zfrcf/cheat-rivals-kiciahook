@@ -53,6 +53,15 @@ public final class Decor {
 	public static int nombre() { return fixes.size(); }
 	public static List<Entity> liste() { return List.copyOf(fixes.values()); }
 
+	/** Objet montré par un cadre accroché à l'un de ces deux blocs. */
+	static ItemStack vitrine(BlockPos p, BlockPos autre) {
+		for (Entity e : fixes.values()) if (e instanceof ItemFrame c && !c.getItem().isEmpty()) {
+			BlockPos q = c.getPos().relative(c.getDirection().getOpposite());
+			if (q.equals(p) || q.equals(autre)) return c.getItem();
+		}
+		return ItemStack.EMPTY;
+	}
+
 	// ───────── Présence dans le monde affiché ─────────
 
 	private static Entity creer(ClientLevel l, Vec3 p, CompoundTag nbt, Rotation tour) {
