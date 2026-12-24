@@ -1,6 +1,5 @@
 package fr.antoine.mirage;
 
-import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 
 import java.util.ArrayDeque;
@@ -19,9 +18,15 @@ public final class Simulation {
 	private Simulation() {}
 
 	public static void plusTard(Runnable r) { attente.add(r); }
+
+	private record Differe(int quand, Runnable action) {}
+	private static final java.util.List<Differe> differes = new java.util.ArrayList<>();
+	private static int horloge;
+	/** Exécute {@code r} dans n vingtièmes de seconde. */
+	static void dans(int n, Runnable r) { differes.add(new Differe(horloge + n, r)); }
 	public static boolean recettesActives() { return recettes; }
 	public static boolean tpActifs() { return tps; }
-	public static void arreter() { recettes = tps = false; attente.clear(); }
+	public static void arreter() { recettes = tps = false; attente.clear(); differes.clear(); }
 
 	public static String pseudo() { return pseudo(R); }
 
@@ -48,24 +53,43 @@ public final class Simulation {
 		double min = Math.min(Cfg.c.recetteMin, Cfg.c.recetteMax), max = Math.max(Cfg.c.recetteMin, Cfg.c.recetteMax);
 		double pas = Math.pow(10, Math.floor(Math.log10(Math.max(10, max))) - 1) * 5;
 		double v = Math.clamp(Math.round((min + R.nextDouble() * (max - min)) / pas) * pas, min, max);
-		if (Cfg.c.recetteCredite) Argent.crediter(v);
+		boolean vente = Cfg.c.typeRecette.equals("ventes") || Cfg.c.typeRecette.equals("melange") && R.nextBoolean();
 		String qui = pseudo();
+		if (vente) { Encheres.venteSurprise(qui, v); return; }
+		if (Cfg.c.recetteCredite) Argent.crediter(v);
 		Stats.historique(qui, v);
 		Argent.tinter(1.1f);
-		Argent.dire(Component.literal(qui + Texte.t(" t'a payé ", " paid you ")).append(Texte.argent(v)));
+		Argent.annoncer(Component.literal(qui + Texte.t(" t'a payé ", " paid you ")).append(Texte.argent(v)));
 	}
+
+	private static long demande;
 
 	public static void demandeTp() {
 		if (!Cfg.c.tp) return;
 		boolean ici = Cfg.c.typeTp.equals("ici") || Cfg.c.typeTp.equals("melange") && R.nextBoolean();
-		Argent.dire(Component.literal(pseudo()).withStyle(ChatFormatting.WHITE).append(Component.literal(ici ? Texte.t(" t'invite à te téléporter à lui", " sent you a teleport here request") : Texte.t(" veut se téléporter à toi", " sent you a teleport request")).withStyle(ChatFormatting.GRAY)));
-		Argent.dire(Component.literal(Texte.t("Tape ", "Type ")).withStyle(ChatFormatting.GRAY).append(Component.literal("/tpaccept").withStyle(ChatFormatting.GREEN)).append(Component.literal(Texte.t(" pour accepter", " to accept"))));
+		Argent.dire(Component.literal(pseudo() + (ici ? Texte.t(" t'a envoyé une demande de téléportation vers lui", " sent you a teleport here request") : Texte.t(" t'a envoyé une demande de téléportation", " sent you a teleport request"))));
+		Argent.dire(Component.literal(Texte.t("Tape /tpaccept pour accepter", "Type /tpaccept to accept")));
+		demande = System.currentTimeMillis();
+	}
+
+	/** Le serveur annonce une vraie demande : c'est elle que /tpaccept doit accepter. */
+	static void vraieDemande(String s) { if (s.contains("/tpaccept")) demande = 0; }
+
+	/** « /tpaccept » après une fausse demande : on arrive dans la fausse base, rien n'est envoyé. Renvoie true si c'est fait. */
+	static boolean accepterTp() {
+		if (!Cfg.c.tp || !Cfg.c.tpVersBase || System.currentTimeMillis() - demande > 60_000) return false;
+		demande = 0;
+		plusTard(() -> { if (Schemas.arriver(Cfg.c.fichier)) Argent.annoncer(Component.literal(Texte.t("Tu as été téléporté", "You teleported"))); });
+		return true;
 	}
 
 	private static long delai(double s, boolean alea) { return (long) (1000 * Math.max(.05, s) * (alea ? .4 + 1.2 * R.nextDouble() : 1)); }
 
 	static void tick() {
 		while (!attente.isEmpty()) attente.poll().run();
+		horloge++;
+		for (Differe d : java.util.List.copyOf(differes)) if (d.quand <= horloge) { differes.remove(d); d.action.run(); }
+		Encheres.tick();
 		if (!Cfg.c.recettes) recettes = false;
 		if (!Cfg.c.tp) tps = false;
 		long t = System.currentTimeMillis();

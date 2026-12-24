@@ -1,6 +1,8 @@
 package fr.antoine.mirage.mixin;
 
 import fr.antoine.mirage.Apparences;
+import fr.antoine.mirage.Fantomes;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.HumanoidMobRenderer;
 import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 import net.minecraft.client.renderer.item.ItemModelResolver;
@@ -17,7 +19,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(HumanoidMobRenderer.class)
 abstract class HumanoidMobRendererMixin {
 	@Unique private static ItemStack mirage$porte(LivingEntity e, EquipmentSlot s, ItemStack affiche) {
-		ItemStack r = e.getItemBySlot(s), f = Apparences.montrer(r);
+		ItemStack r = e.getItemBySlot(s), v = e == Minecraft.getInstance().player ? Fantomes.equipement(s, r) : r, f = Apparences.montrer(v);
 		return f == r ? affiche : f;
 	}
 

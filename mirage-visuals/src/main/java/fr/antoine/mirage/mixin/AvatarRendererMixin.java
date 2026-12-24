@@ -1,5 +1,6 @@
 package fr.antoine.mirage.mixin;
 
+import fr.antoine.mirage.Argent;
 import fr.antoine.mirage.Cfg;
 import fr.antoine.mirage.Texte;
 import net.minecraft.client.Minecraft;
@@ -14,11 +15,18 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(AvatarRenderer.class)
 abstract class AvatarRendererMixin {
-	/** Module Média : étiquette au-dessus de ma propre tête, en vue extérieure. */
+	/** Mon étiquette en vue extérieure, et l'argent écrit sous les pseudos, comme sur le serveur. */
 	@Inject(method = "extractRenderState(Lnet/minecraft/world/entity/Avatar;Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;F)V", at = @At("RETURN"))
 	private void mirage$etiquette(Avatar a, AvatarRenderState s, float f, CallbackInfo ci) {
-		if (!Cfg.c.media || !Cfg.c.etiquette || a != Minecraft.getInstance().player) return;
-		s.nameTag = Texte.pseudoMedia();
-		s.nameTagAttachment = a.getAttachments().getNullable(EntityAttachment.NAME_TAG, 0, a.getYRot(f));
+		Cfg c = Cfg.c;
+		boolean moi = a == Minecraft.getInstance().player;
+		if (moi && c.media && c.etiquette) {
+			s.nameTag = Texte.pseudoMedia();
+			s.nameTagAttachment = a.getAttachments().getNullable(EntityAttachment.NAME_TAG, 0, a.getYRot(f));
+			if (c.argentTete && (c.solde || c.stats)) s.scoreText = Texte.argent(c.montant);
+		} else if (!moi && c.majSolde && c.argentTete && s.nameTag != null && s.distanceToCameraSq < 4096) {
+			Double v = Argent.soldeConnu(a.getName().getString());
+			if (v != null) s.scoreText = Texte.argent(v);
+		}
 	}
 }

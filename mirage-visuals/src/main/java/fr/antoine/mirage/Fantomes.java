@@ -17,6 +17,8 @@ public final class Fantomes {
 	public static void vider() { cases.clear(); }
 	public static boolean a(int i) { return cases.containsKey(i); }
 	public static void retirer(int i) { cases.remove(i); }
+	/** Cette pile est-elle celle qu'une case surchargée montre ? */
+	public static boolean montre(ItemStack p) { for (Case c : cases.values()) if (c.montre == p) return true; return false; }
 
 	public static ItemStack voir(int i, ItemStack reel) {
 		Case c = cases.get(i);
@@ -24,6 +26,22 @@ public final class Fantomes {
 	}
 
 	public static void mettre(Inventory inv, int i, ItemStack montre) { cases.put(i, new Case(inv.getItem(i).copy(), montre)); }
+
+	/** Objet visible d'une case d'équipement : 36 à 39 = bottes à casque, 40 = main secondaire. */
+	public static ItemStack equipement(net.minecraft.world.entity.EquipmentSlot s, ItemStack reel) { return voir(Decor.caseArmure(s), reel); }
+
+	/** Points de la barre d'armure : ceux des pièces visibles. */
+	public static int armure(net.minecraft.world.entity.player.Player p, int reel) {
+		boolean faux = false;
+		double v = 0;
+		for (var s : new net.minecraft.world.entity.EquipmentSlot[]{net.minecraft.world.entity.EquipmentSlot.HEAD, net.minecraft.world.entity.EquipmentSlot.CHEST, net.minecraft.world.entity.EquipmentSlot.LEGS, net.minecraft.world.entity.EquipmentSlot.FEET}) {
+			int i = Decor.caseArmure(s);
+			faux |= a(i);
+			v += voir(i, p.getInventory().getItem(i)).getOrDefault(net.minecraft.core.component.DataComponents.ATTRIBUTE_MODIFIERS, net.minecraft.world.item.component.ItemAttributeModifiers.EMPTY)
+				.compute(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR, 0, s);
+		}
+		return faux ? (int) Math.round(v) : reel;
+	}
 
 	/** Retire visuellement n objets de la case. */
 	public static void enlever(Inventory inv, int i, int n) {

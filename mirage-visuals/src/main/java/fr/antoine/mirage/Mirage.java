@@ -48,12 +48,6 @@ public class Mirage implements ClientModInitializer {
 		return h.equals("localhost") || h.endsWith(".local") || h.matches("(127|10)\\.\\d+\\.\\d+\\.\\d+|192\\.168\\.\\d+\\.\\d+|172\\.(1[6-9]|2\\d|3[01])\\.\\d+\\.\\d+");
 	}
 
-	/** Un faux montant est affiché sur un serveur public : on le signale à l'écran. */
-	public static boolean badgeRequis() {
-		Cfg c = Cfg.c;
-		return !terrainPrive() && (c.solde || c.paiement || c.recettes || c.stats || c.butin || c.skelly);
-	}
-
 	public static void info(String texte) {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.player != null) mc.player.displayClientMessage(Component.literal(texte), true);
@@ -86,6 +80,8 @@ public class Mirage implements ClientModInitializer {
 			Fantomes.tick(mc.player);
 			Vol.tick(mc.player);
 			Blocs.tick(mc.level);
+			Regear.tick();
+			Decor.tick(mc.level, mc.player);
 		});
 		ClientSendMessageEvents.ALLOW_COMMAND.register(Argent::commande);
 		ClientChunkEvents.CHUNK_LOAD.register(Blocs::chunkCharge);
@@ -102,11 +98,14 @@ public class Mirage implements ClientModInitializer {
 			.then(ClientCommandManager.literal("spawner").executes(x -> spawners(64))
 				.then(ClientCommandManager.argument("nombre", IntegerArgumentType.integer(1, 100_000)).executes(x -> spawners(IntegerArgumentType.getInteger(x, "nombre")))))
 			.then(ClientCommandManager.literal("voler").executes(x -> { Cfg.c.elytre = true; Cfg.enregistrer(); Vol.decoller(Minecraft.getInstance().player); return 1; }))
+			.then(ClientCommandManager.literal("regear").executes(x -> { Regear.surPlace(); return 1; })
+				.then(ClientCommandManager.literal("rendre").executes(x -> { Regear.rendre(); info("§aTon vrai inventaire est de nouveau affiché."); return 1; })))
 			.then(ClientCommandManager.literal("base").executes(x -> ouvrir("schema"))
+				.then(ClientCommandManager.literal("entrer").executes(x -> Schemas.arriver(Cfg.c.fichier) ? 1 : 0))
 				.then(ClientCommandManager.literal("sortir").executes(x -> { Corps.revenir(Minecraft.getInstance().player); return 1; }))
 				.then(ClientCommandManager.literal("retirer").executes(x -> { Blocs.enleverSchema(Minecraft.getInstance().level); return 1; }))
 				.then(ClientCommandManager.argument("nom", StringArgumentType.greedyString())
-					.suggests((x, b) -> { for (String n : Schemas.fichiers()) { String s = n.replaceAll("\\.schem$", ""); if (s.startsWith(b.getRemainingLowerCase())) b.suggest(s); } return b.buildFuture(); })
+					.suggests((x, b) -> { for (String n : Schemas.fichiers()) { String s = n.replaceAll("\\.(schem|litematic|nbt)$", ""); if (s.toLowerCase(java.util.Locale.ROOT).contains(b.getRemainingLowerCase())) b.suggest(s); } return b.buildFuture(); })
 					.executes(x -> base(StringArgumentType.getString(x, "nom")))))
 			.then(ClientCommandManager.literal("paiements").executes(x -> { Simulation.basculerRecettes(); return 1; }))
 			.then(ClientCommandManager.literal("tp").executes(x -> { Simulation.basculerTp(); return 1; }))));
@@ -178,5 +177,7 @@ public class Mirage implements ClientModInitializer {
 		Simulation.arreter();
 		Apparences.vider();
 		Argent.payes.clear();
+		Encheres.oublier();
+		fr.antoine.mirage.gui.Marche.oublier();
 	}
 }

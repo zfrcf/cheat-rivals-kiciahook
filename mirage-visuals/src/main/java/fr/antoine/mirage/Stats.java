@@ -4,6 +4,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.chat.Component;
 import net.minecraft.util.Util;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -17,7 +18,10 @@ import java.util.List;
 /** Tableau de statistiques fictives : dessin, chiffres vivants et historique des paiements simulés. */
 public final class Stats {
 	public record Paiement(String qui, double montant) {}
-	private record Ligne(String icone, int couleur, String valeur) {}
+	private record Ligne(Component icone, String valeur, boolean solde) {
+		Ligne(String icone, int couleur, String valeur) { this(Icones.icone(icone, couleur), valeur, icone.equals(Icones.DOLLAR)); }
+		Component texte() { return Component.empty().append(icone).append(Component.literal(" " + valeur)); }
+	}
 
 	/** Du plus récent au plus ancien. */
 	public static final Deque<Paiement> paiements = new ArrayDeque<>();
@@ -63,11 +67,33 @@ public final class Stats {
 		boolean compte = Cfg.c.stats && Cfg.c.statsVivantes, estMort = j.isDeadOrDying();
 		if (estMort && !mort && compte) { Cfg.c.morts = plusUn(Cfg.c.morts); Cfg.plusTard(); }
 		mort = estMort;
+		if (compte && ++tours >= 1200) { tours = 0; minute(); }
 		if (visee == null) return;
 		if (visee.isDeadOrDying()) {
 			if (compte) { Cfg.c.eliminations = plusUn(Cfg.c.eliminations); Cfg.plusTard(); }
 			visee = null;
 		} else if (visee.isRemoved() || System.currentTimeMillis() > finVisee) visee = null;
+	}
+
+	/** Temps de jeu saisi, plus ce qui a été joué depuis. */
+	public static String temps() {
+		long t = Texte.lireDuree(Cfg.c.temps);
+		return t < 0 || !Cfg.c.statsVivantes ? Cfg.c.temps : Texte.duree(t + Cfg.c.minutesJouees);
+	}
+
+	private static int tours;
+
+	/** Une fois par minute de jeu : le temps avance et, si c'est demandé, des éclats arrivent toutes les dix minutes. */
+	private static void minute() {
+		Cfg.c.minutesJouees++;
+		if (Cfg.c.eclatsEnJouant && Cfg.c.minutesJouees % 10 == 0) eclats();
+		Cfg.plusTard();
+	}
+
+	/** « Tu as gagné ★ 1 éclat… » */
+	static void eclats() {
+		Cfg.c.eclats = plusUn(Cfg.c.eclats);
+		Argent.dire(Component.literal(Texte.t("Tu as gagné ", "You earned ")).append(Icones.icone(Icones.ETOILE, Icones.VIOLET)).append(Texte.t(" 1 éclat pour avoir joué sur le serveur", " 1 shard for playing the server")));
 	}
 
 	/** Le solde défile jusqu'à sa nouvelle valeur au lieu de sauter. */
@@ -89,38 +115,44 @@ public final class Stats {
 	private static List<Ligne> lignes() {
 		Cfg c = Cfg.c;
 		List<Ligne> l = new ArrayList<>(7);
-		if (c.sArgent) l.add(new Ligne("$", 0x55FF55, argent()));
-		if (c.sEclats) l.add(new Ligne("★", 0xFF55FF, c.eclats));
-		if (c.sEliminations) l.add(new Ligne("🗡", 0xFF5555, c.eliminations));
-		if (c.sMorts) l.add(new Ligne("☠", 0xFFAA00, c.morts));
-		if (c.sTemps) l.add(new Ligne("⌚", 0xFFFF55, c.temps));
-		if (c.sEquipe) { l.add(new Ligne("⚑", 0x55FFFF, c.equipe)); l.add(new Ligne("☄", 0x5555FF, c.region)); }
+		if (c.sArgent) l.add(new Ligne(Icones.DOLLAR, Icones.VERT, argent()));
+		if (c.sEclats) l.add(new Ligne(Icones.ETOILE, Icones.VIOLET, c.eclats));
+		if (c.sEliminations) l.add(new Ligne(Icones.EPEE, Icones.ROUGE, c.eliminations));
+		if (c.sMorts) l.add(new Ligne(Icones.CRANE, Icones.ORANGE, c.morts));
+		if (c.sTemps) l.add(new Ligne(Icones.HORLOGE, Icones.JAUNE, temps()));
+		if (c.sEquipe) { l.add(new Ligne(Icones.ECLAT, 0x55FFFF, c.equipe)); l.add(new Ligne(Icones.ECLAT, 0x5C7CFF, c.region)); }
 		return l;
 	}
 
+	/** Titre du tableau : le pseudo, avec son icône de grade si le module Média est actif. */
+	private static Component titre() { return Cfg.c.media && Cfg.c.nom.isBlank() ? Texte.pseudoMedia() : Component.literal(nom()); }
+
+	// Mêmes mesures que le tableau du jeu : titre centré, lignes de 9 pixels, deux gris, sans ombre.
 	private static int largeur(List<Ligne> l, Font f) {
-		int w = f.width(nom());
-		for (Ligne x : l) w = Math.max(w, 12 + f.width(x.valeur));
-		return w + 8;
+		int w = f.width(titre());
+		for (Ligne x : l) w = Math.max(w, f.width(x.texte()));
+		return w + 4;
 	}
 
-	private static int hauteur(List<Ligne> l) { return 15 + l.size() * 10; }
+	private static int hauteur(List<Ligne> l) { return 10 + l.size() * 9; }
 
 	private static void tableau(GuiGraphics g, List<Ligne> l, int w, double fond, boolean plusGauche) {
 		Font f = Minecraft.getInstance().font;
-		g.fill(0, 0, w, hauteur(l), (int) (Math.clamp(fond, 0, 1) * 255) << 24);
-		g.drawString(f, nom(), 4, 4, 0xFFFFFFFF, true);
-		int y = 14;
+		int clair = (int) (Math.clamp(fond, 0, 1) * 255), fonce = (int) (Math.clamp(fond * 4 / 3, 0, 1) * 255);
+		g.fill(0, 0, w, 9, fonce << 24);
+		g.fill(0, 9, w, hauteur(l), clair << 24);
+		Component t = titre();
+		g.drawString(f, t, w / 2 - f.width(t) / 2, 1, -1, false);
+		int y = 10;
 		for (Ligne x : l) {
-			g.drawString(f, x.icone, 8 - f.width(x.icone) / 2, y, 0xFF000000 | x.couleur, true);
-			g.drawString(f, x.valeur, 16, y, 0xFFFFFFFF, true);
+			g.drawString(f, x.texte(), 2, y, -1, false);
 			long reste = finGain - Util.getMillis();
-			if (x.icone.equals("$") && plusGauche && reste > 0 && Cfg.c.statsVivantes) {
-				String s = (gain < 0 ? "-$" : "+$") + Texte.court(Math.abs(gain));
+			if (x.solde && plusGauche && reste > 0 && Cfg.c.statsVivantes) {
+				Component s = Component.literal(gain < 0 ? "-" : "+").append(Texte.argent(Math.abs(gain)));
 				int a = (int) Math.clamp(reste * 255 / 500, 8, 255);
-				g.drawString(f, s, -5 - f.width(s), y, a << 24 | (gain < 0 ? 0xFF6B6B : 0x6BFF8A), true);
+				g.drawString(f, s, -4 - f.width(s), y, a << 24 | (gain < 0 ? 0xFF6B6B : 0x6BFF8A), true);
 			}
-			y += 10;
+			y += 9;
 		}
 	}
 
@@ -131,7 +163,11 @@ public final class Stats {
 		float e = Math.max(1, Math.round(Cfg.c.tailleStats * gs)) / (float) gs;
 		int w = largeur(l, Minecraft.getInstance().font), h = hauteur(l);
 		g.pose().pushMatrix();
-		g.pose().translate(Math.round(g.guiWidth() - w * e), Math.round((g.guiHeight() - h * e) * (float) Cfg.c.hauteurStats));
+		// À 50 %, exactement là où le jeu place son tableau ; les autres valeurs le montent ou le descendent.
+		float haut = g.guiHeight() / 2f - (l.size() * 9 * 2 / 3f + 10) * e;
+		double part = Cfg.c.hauteurStats * 2 - 1;
+		float y = (float) (part < 0 ? haut * (1 + part) : haut + (g.guiHeight() - h * e - haut) * part);
+		g.pose().translate(Math.round(g.guiWidth() - 1 - w * e), Math.round(y));
 		g.pose().scale(e, e);
 		tableau(g, l, w, Cfg.c.fondStats, true);
 		g.pose().popMatrix();
@@ -152,12 +188,12 @@ public final class Stats {
 
 	public static void profil(int n) {
 		Cfg c = Cfg.c;
-		String j = Texte.t("j", "D");
+		c.minutesJouees = 0;
 		switch (n) {
-			case 0 -> { c.montant = 12_400; c.eclats = "36"; c.eliminations = "2"; c.morts = "19"; c.temps = "3h"; }
-			case 1 -> { c.montant = 485e6; c.eclats = "2.6K"; c.eliminations = "318"; c.morts = "204"; c.temps = "21" + j; }
-			case 2 -> { c.montant = 82.9e9; c.eclats = "14K"; c.eliminations = "1234"; c.morts = "1411"; c.temps = "87" + j; }
-			default -> { c.montant = 67e12; c.eclats = "912K"; c.eliminations = "9876"; c.morts = "12"; c.temps = "365" + j; }
+			case 0 -> { c.montant = 12_400; c.eclats = "36"; c.eliminations = "2"; c.morts = "19"; c.temps = "3h 12m"; }
+			case 1 -> { c.montant = 485e6; c.eclats = "2.6K"; c.eliminations = "318"; c.morts = "204"; c.temps = "21d 7h"; }
+			case 2 -> { c.montant = 94.9e9; c.eclats = "3.6K"; c.eliminations = "3652"; c.morts = "1532"; c.temps = "87d 4h"; }
+			default -> { c.montant = 1.2e12; c.eclats = "12.4K"; c.eliminations = "9876"; c.morts = "612"; c.temps = "174d 15h"; }
 		}
 	}
 }

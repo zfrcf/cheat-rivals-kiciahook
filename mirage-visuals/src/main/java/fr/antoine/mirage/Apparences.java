@@ -6,7 +6,6 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
@@ -120,43 +119,60 @@ public final class Apparences {
 		return m == null ? 0 : m.prix;
 	}
 
+	/** La case survolée n'existe qu'à l'écran : case surchargée, coffre de la fausse base, fausse vente. */
+	public static boolean survolFaux;
+
+	/** Prix de toute la pile si l'objet est un faux objet, sinon 0. */
+	private static double prixAffiche(ItemStack reel, boolean faux) {
+		if (brut || reel.isEmpty()) return 0;
+		Modele m = modele(reel.getItem());
+		if (m != null && m.prix > 0) return m.prix * reel.getCount();
+		return m != null || faux ? Prix.de(montrer(reel)) : 0;
+	}
+
 	public static List<Component> infobulle(ItemStack reel, List<Component> lignes) {
 		List<Component> l = new ArrayList<>(lignes);
-		Modele m = brut || reel.isEmpty() ? null : modele(reel.getItem());
-		if (m != null && m.prix > 0) {
-			Component prix = Component.literal("- ").withStyle(ChatFormatting.GRAY).append(Texte.argent(m.prix * reel.getCount()));
-			if (m.skelly) {
-				l.add(Math.min(1, l.size()), prix);
-				l.add(Math.min(1, l.size()), Component.literal(Texte.t("Squelette", "Skeleton")).withStyle(ChatFormatting.YELLOW));
-			} else l.add(prix);
-		}
+		double p = Cfg.c.prixObjets ? prixAffiche(reel, survolFaux) : 0;
+		if (!brut && estSkelly(reel)) l.add(Math.min(1, l.size()), Component.literal(Creature.actuelle().nom).withStyle(ChatFormatting.YELLOW));
+		// Juste sous le nom, comme sur le serveur.
+		if (p > 0) l.add(Math.min(1, l.size()), Texte.argent(p));
 		if (Cfg.c.commandes && !Cfg.c.pseudoCommandes.isBlank()) l.replaceAll(c -> Texte.remplacer(c, Texte.pseudoReel(), Cfg.c.pseudoCommandes));
 		return l;
 	}
 
-	private static final Pattern ACHAT = Pattern.compile("(?i)\\b(bought|sold|acheté|vendu)\\b.*?(\\d+)?.*?\\$\\s?[\\d.,]+[KMBT]?");
-	private static final Pattern MONTANT = Pattern.compile("\\$\\s?[\\d.,]+\\s?[KMBTkmbt]?");
-	private static final Pattern NOMBRE = Pattern.compile("(?:bought|sold|acheté|vendu)\\s+(\\d+)", Pattern.CASE_INSENSITIVE);
+	/** Option : petit prix vert écrit sous l'icône, dans la barre d'objets et les coffres. */
+	public static void etiquette(net.minecraft.client.gui.GuiGraphics g, net.minecraft.client.gui.Font f, ItemStack p, int x, int y) {
+		if (!Cfg.c.prixIcone || p.isEmpty()) return;
+		double v = prixAffiche(p, Fantomes.montre(p));
+		if (v <= 0) return;
+		String s = "$" + Texte.court(v);
+		g.pose().pushMatrix();
+		g.pose().translate(x + 8, y + 13.5f);
+		g.pose().scale(.5f, .5f);
+		g.drawString(f, s, -f.width(s) / 2, 0, 0xFF000000 | Icones.VERT, true);
+		g.pose().popMatrix();
+	}
 
-	/** « You bought 1 Copper Chestplate for $25.5K » devient « You bought 1 Elytra for $685M ». */
+	private static final Pattern ACHAT = Pattern.compile("(?i)\\b(?:bought|sold|listed|achet[ée]|vendu|mis en vente)\\b"), NOMBRE = Pattern.compile("(\\d[\\d.,]*)\\s+$"),
+		MONTANT = Pattern.compile("(?<![\\w.,])\\d[\\d.,]*\\s?[KMBTkmbt]?(?![\\w])");
+
+	/** « You bought 1 Copper Chestplate for $ 25.5K » devient « You bought 1 Elytra for $ 685M », icônes du serveur gardées. */
 	public static Component message(Component c) {
 		if (!Cfg.c.butin && !Cfg.c.skelly) return c;
 		String s = c.getString();
-		if (s.indexOf('$') < 0 || !ACHAT.matcher(s).find()) return c;
+		if (!ACHAT.matcher(s).find()) return c;
 		modele(Items.AIR);
-		for (Map.Entry<Item, Modele> e : modeles.entrySet()) {
-			for (String nom : noms(e.getKey())) {
-				int i = s.toLowerCase(java.util.Locale.ROOT).indexOf(nom.toLowerCase(java.util.Locale.ROOT));
-				if (i < 0) continue;
-				Matcher n = NOMBRE.matcher(s), p = MONTANT.matcher(s);
-				double q = n.find() ? Double.parseDouble(n.group(1)) : 1;
-				int fin = i + nom.length();
-				if (fin < s.length() && s.charAt(fin) == 's') fin++;
-				MutableComponent r = Component.literal(s.substring(0, i)).append(nomColore(e.getValue().pile));
-				if (p.find(fin)) r.append(s.substring(fin, p.start())).append(Texte.argent(e.getValue().prix * q)).append(s.substring(p.end()));
-				else r.append(s.substring(fin));
-				return r;
-			}
+		String bas = s.toLowerCase(java.util.Locale.ROOT);
+		for (Map.Entry<Item, Modele> e : modeles.entrySet()) for (String nom : noms(e.getKey())) {
+			int i = bas.indexOf(nom.toLowerCase(java.util.Locale.ROOT));
+			if (i < 0) continue;
+			int fin = i + nom.length();
+			if (fin < s.length() && s.charAt(fin) == 's') fin++;
+			Matcher p = MONTANT.matcher(s), n = NOMBRE.matcher(s.substring(0, i));
+			if (!p.find(fin)) continue;
+			double q = n.find() ? Texte.lire(n.group(1)) : 1, u = e.getValue().prix > 0 ? e.getValue().prix : Prix.unite(e.getValue().pile);
+			Component r = Texte.remplacer(c, p.start(), p.end(), Component.literal(Texte.court(u * (Double.isNaN(q) ? 1 : q))));
+			return Texte.remplacer(r, i, fin, nomColore(e.getValue().pile));
 		}
 		return c;
 	}

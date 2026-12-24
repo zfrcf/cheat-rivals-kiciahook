@@ -46,13 +46,14 @@ public class MenuMirage extends Screen {
 		new Module("paiement", "Faux /pay", "Paiements simulés, taxe comprise", () -> Cfg.c.paiement, () -> Cfg.c.paiement ^= true),
 		new Module("maj", "Solde des autres", "Choisis ce que /bal Joueur affiche", () -> Cfg.c.majSolde, () -> Cfg.c.majSolde ^= true),
 		new Module("stats", "Fausses stats", "Tableau à droite et /stats", () -> Cfg.c.stats, () -> Cfg.c.stats ^= true),
-		new Module("media", "Faux média", "Pseudo et badge : tab, chat, étiquette", () -> Cfg.c.media, () -> Cfg.c.media ^= true),
+		new Module("media", "Faux média", "Pseudo et grade : tab, chat, étiquette", () -> Cfg.c.media, () -> Cfg.c.media ^= true),
 		new Module("skelly", "Faux spawners", "7 créatures, empilables, avec leur butin", () -> Cfg.c.skelly, () -> Cfg.c.skelly ^= true),
 		new Module("elytre", "Vol elytra", "Plastron en cuivre = élytres", () -> Cfg.c.elytre, () -> Cfg.c.elytre ^= true),
-		new Module("schema", "Fausse base", "17 bases solides, coffres ouvrables", () -> Cfg.c.schema, MenuMirage::basculerSchema),
+		new Module("schema", "Fausse base", "Stashs, bases et schémas à visiter", () -> Cfg.c.schema, MenuMirage::basculerSchema),
+		new Module("regear", "Auto regear", "Kit complet en un clic", () -> Cfg.c.regear, () -> Cfg.c.regear ^= true),
 		new Module("retouche", "Retouche d'objet", "Nom, couleur, quantité, enchantements", null, null),
-		new Module("commandes", "Commandes", "Faux menu d'ordres et pseudo affiché", () -> Cfg.c.commandes, () -> Cfg.c.commandes ^= true),
-		new Module("recettes", "Pluie de paiements", "Faux paiements reçus dans le chat", () -> Cfg.c.recettes, () -> Cfg.c.recettes ^= true),
+		new Module("commandes", "Commandes", "Faux /ah et faux /order", () -> Cfg.c.commandes, () -> Cfg.c.commandes ^= true),
+		new Module("recettes", "Pluie de paiements", "Faux paiements et ventes reçus", () -> Cfg.c.recettes, () -> Cfg.c.recettes ^= true),
 		new Module("tp", "Pluie de TP", "Fausses demandes de téléportation", () -> Cfg.c.tp, () -> Cfg.c.tp ^= true));
 	private static final List<Module> CLIENT = List.of(
 		new Module("reglages", "Réglages", "Affichage, sons, musique et touches", null, null),
@@ -87,7 +88,7 @@ public class MenuMirage extends Screen {
 	public MenuMirage() { super(Component.literal("Mirage Visuals")); }
 
 	/** Ouvre directement une page (utilisé par le bouton Personnaliser et les tests). */
-	public static void allerA(String id) { page = id; ongletClient = CLIENT.stream().anyMatch(m -> m.id.equals(id)); }
+	public static void allerA(String id) { page = id; rubrique = -1; ongletClient = CLIENT.stream().anyMatch(m -> m.id.equals(id)); }
 
 	@Override public boolean isPauseScreen() { return false; }
 	@Override public void removed() { quitterChamp(); Sons.couper(); Cfg.enregistrer(); }
@@ -474,18 +475,21 @@ public class MenuMirage extends Screen {
 					Dessin.texte(g, "→", CX + 21, cy + 5, .9f, GRIS, false);
 					icone(g, Apparences.objet(e.vers), CX + 32, cy + 2, .85f);
 					Dessin.texte(g, Dessin.tronquer(Apparences.nom(e.vers), CW - 120, .85f, false), CX + 50, cy + 5.5f, .85f, TXT, false);
-					String p = "$" + Texte.court(e.prix);
+					String p = "$ " + Texte.court(e.prix);
 					Dessin.texte(g, p, CX + CW - 22 - Dessin.largeur(p, true, .85f), cy + 5.5f, .85f, 0xFF7CF29A, true);
 					Dessin.texte(g, "×", CX + CW - 13, cy + 4, 1.1f, 0xFFFF7A7A, true);
 					zone(CX + CW - 18, cy, 18, 18, () -> { Sons.clic(); c.echanges.remove(e); sauver(); statut = "Retiré : " + Apparences.nom(e.de); });
 					cy += 21;
 				}
+				ligneInter(g, t, "Prix sous le nom des faux objets", c.prixObjets, () -> c.prixObjets ^= true);
+				ligneInter(g, t, "Prix aussi écrit sous l'icône", c.prixIcone, () -> c.prixIcone ^= true);
+				note(g, "Survole un faux objet : son prix est juste sous son nom, comme sur le serveur. Les objets des coffres et du regear suivent les cours vus en décembre.");
 				ligneInter(g, t, "Faux /sell (coffre de vente)", c.fauxVendre, () -> c.fauxVendre ^= true);
 			}
 			case "solde" -> {
 				essai(g, t, "Taper /bal maintenant", c.solde, () -> c.solde = true, () -> { fermerPuis(() -> Argent.commande("bal")); });
 				ligneChamp(g, t, "montant", "Solde", () -> Texte.complet(c.montant), s -> nombre(s, v -> c.montant = v), "ex. 67T, 25.8B, 1000000");
-				for (int i = 0; i < 4; i++) { double v = new double[]{1e6, 1e9, 118e9, 67e12}[i]; int w = (CW - 12) / 4; bouton(g, t, "$" + Texte.court(v), CX + i * (w + 4), w, false, () -> { quitterChamp(); c.montant = v; sauver(); }); }
+				for (int i = 0; i < 4; i++) { double v = new double[]{1e6, 1e9, 118e9, 67e12}[i]; int w = (CW - 12) / 4; bouton(g, t, "$ " + Texte.court(v), CX + i * (w + 4), w, false, () -> { quitterChamp(); c.montant = v; sauver(); }); }
 				cy += 25;
 				String[] ops = {"÷ 2", "− 10 %", "+ 10 %", "× 2"};
 				double[] fs = {.5, .9, 1.1, 2};
@@ -515,7 +519,7 @@ public class MenuMirage extends Screen {
 					statut = "/bal " + mQui.trim() + " affichera $" + Texte.court(v) + ".";
 				});
 				for (var e : List.copyOf(c.soldes.entrySet())) {
-					String k = e.getKey(), p = "$" + Texte.court(e.getValue());
+					String k = e.getKey(), p = "$ " + Texte.court(e.getValue());
 					Dessin.carte(g, CX, cy, CW, 18, Theme.a(0x60, t.carte), 0);
 					Dessin.texte(g, Dessin.tronquer(k, CW - 110, .85f, false), CX + 8, cy + 5.5f, .85f, TXT, false);
 					Dessin.texte(g, p, CX + CW - 22 - Dessin.largeur(p, true, .85f), cy + 5.5f, .85f, 0xFF7CF29A, true);
@@ -535,14 +539,18 @@ public class MenuMirage extends Screen {
 				for (int i = 0; i < 4; i++) { int n = i, w = (CW - 12) / 4; bouton(g, t, profils[i], CX + i * (w + 4), w, false, () -> { quitterChamp(); Stats.profil(n); sauver(); statut = "Profil « " + profils[n] + " » appliqué."; }); }
 				cy += 25;
 				deux(g, t, "nom", "Nom", () -> c.nom, s -> c.nom = s, "morts", "Morts", () -> c.morts, s -> c.morts = s);
-				deux(g, t, "argent", "Argent", () -> Texte.court(c.montant), s -> nombre(s, v -> c.montant = v), "temps", "Temps de jeu", () -> c.temps, s -> c.temps = s);
+				deux(g, t, "argent", "Argent", () -> Texte.precis(c.montant), s -> nombre(s, v -> c.montant = v), "temps", "Temps de jeu", () -> c.temps, s -> { if (!s.equals(c.temps)) c.minutesJouees = 0; c.temps = s; });
 				deux(g, t, "eclats", "Éclats", () -> c.eclats, s -> c.eclats = s, "equipe", "Équipe", () -> c.equipe, s -> c.equipe = s);
 				deux(g, t, "elim", "Éliminations", () -> c.eliminations, s -> c.eliminations = s, "region", "Région", () -> c.region, s -> c.region = s);
 				deuxInter(g, t, "Argent", c.sArgent, () -> c.sArgent ^= true, "Éclats", c.sEclats, () -> c.sEclats ^= true);
 				deuxInter(g, t, "Éliminations", c.sEliminations, () -> c.sEliminations ^= true, "Morts", c.sMorts, () -> c.sMorts ^= true);
 				deuxInter(g, t, "Temps", c.sTemps, () -> c.sTemps ^= true, "Équipe, région", c.sEquipe, () -> c.sEquipe ^= true);
 				deuxInter(g, t, "Vivantes", c.statsVivantes, () -> c.statsVivantes ^= true, "Faux /stats", c.sCommande, () -> c.sCommande ^= true);
-				note(g, "Vivantes : le solde défile, +1 mort quand tu meurs, +1 élimination quand tu élimines un joueur (si la valeur est un nombre entier).");
+				note(g, "Vivantes : le solde défile, le temps de jeu avance, +1 mort quand tu meurs, +1 élimination quand tu élimines un joueur (si la valeur est un nombre entier).");
+				ligneInter(g, t, "Gagner des éclats en jouant", c.eclatsEnJouant, () -> c.eclatsEnJouant ^= true);
+				libelle(g, "Fenêtre /stats");
+				deux(g, t, "poses", "Blocs posés", () -> c.blocsPoses, s -> c.blocsPoses = s, "casses", "Blocs cassés", () -> c.blocsCasses, s -> c.blocsCasses = s);
+				deux(g, t, "depense", "Dépensé", () -> c.depense, s -> c.depense = s, "vendu", "Gagné avec /sell", () -> c.vendu, s -> c.vendu = s);
 				curseur(g, t, "Taille : " + Math.round(c.tailleStats * 100) + " %", c.tailleStats, .6, 1.6, v -> c.tailleStats = Math.round(v * 20) / 20.0);
 				curseur(g, t, "Fond : " + Math.round(c.fondStats * 100) + " %", c.fondStats, 0, .9, v -> c.fondStats = v);
 				curseur(g, t, "Hauteur à l'écran : " + Math.round(c.hauteurStats * 100) + " %", c.hauteurStats, 0, 1, v -> c.hauteurStats = v);
@@ -550,20 +558,28 @@ public class MenuMirage extends Screen {
 			}
 			case "media" -> {
 				ligneChamp(g, t, "pmedia", "Pseudo affiché", () -> c.pseudoMedia, s -> c.pseudoMedia = s, Texte.pseudoReel());
-				ligneChamp(g, t, "badge", "Badge", () -> c.badge, s -> c.badge = s, "vide = aucun");
-				String[] badges = {"MEDIA", "YOUTUBE", "TIKTOK", "TWITCH"}, teintes = {"light_purple", "red", "aqua", "dark_purple"};
-				for (int i = 0; i < 4; i++) { int n = i, w = (CW - 12) / 4; bouton(g, t, badges[i], CX + i * (w + 4), w, badges[i].equals(c.badge), () -> { quitterChamp(); c.badge = badges[n]; c.couleurBadge = teintes[n]; sauver(); }); }
-				cy += 25;
-				cycle(g, t, "Couleur", COULEURS, () -> c.couleurBadge, s -> c.couleurBadge = s);
+				libelle(g, "Grade");
+				for (int i = 0; i < GRADES.length; i++) { String[] x = GRADES[i]; int w = (CW - 12) / 4; bouton(g, t, x[1], CX + i % 4 * (w + 4), w, x[0].equals(c.grade), () -> { quitterChamp(); c.grade = x[0]; sauver(); }); if (i % 4 == 3) cy += 21; }
+				cy += 3;
+				if (c.grade.equals("texte")) {
+					ligneChamp(g, t, "badge", "Texte du grade", () -> c.badge, s -> c.badge = s, "ex. YOUTUBE");
+					cycle(g, t, "Couleur", COULEURS, () -> c.couleurBadge, s -> c.couleurBadge = s);
+				}
+				Component nom = Texte.pseudoMedia(), argent = Texte.argent(c.montant);
+				Dessin.carte(g, CX, cy, CW, 34, 0x90000000, 0);
+				g.drawString(font, nom, CX + CW / 2 - font.width(nom) / 2, cy + 7, 0xFFFFFFFF, true);
+				if (c.argentTete) g.drawString(font, argent, CX + CW / 2 - font.width(argent) / 2, cy + 18, 0xFFFFFFFF, true);
+				cy += 40;
 				ligneInter(g, t, "Étiquette sur ma tête (vue F5)", c.etiquette, () -> c.etiquette ^= true);
-				note(g, "Visible par toi seul : liste Tab, chat et étiquette. Les autres joueurs voient ton vrai pseudo.");
+				ligneInter(g, t, "Argent sous le pseudo", c.argentTete, () -> c.argentTete ^= true);
+				note(g, "Visible par toi seul : liste Tab, chat, tableau et étiquette. La caméra rose est le grade des médias. L'argent s'affiche si « Faux solde » ou « Fausses stats » est actif.");
 			}
 			case "skelly" -> {
 				essai(g, t, "Poser 64 spawners devant moi", c.skelly, () -> c.skelly = true, () -> fermerPuis(() -> Mirage.spawners(64)));
 				cycle(g, t, "Créature", java.util.Arrays.stream(Creature.values()).map(x -> new String[]{x.id, x.nom}).toArray(String[][]::new), () -> c.typeSkelly, s -> c.typeSkelly = s);
 				champObjet(g, t, "oskelly", "Objet transformé en spawner", () -> c.objetSkelly, s -> c.objetSkelly = resoudre(s));
 				ligneChamp(g, t, "nskelly", "Nom", () -> c.nomSkelly, s -> c.nomSkelly = s, Apparences.nomSkelly());
-				ligneChamp(g, t, "pskelly", "Prix à l'unité", () -> Texte.court(c.prixSkelly), s -> nombre(s, v -> c.prixSkelly = v), "1K");
+				ligneChamp(g, t, "pskelly", "Prix à l'unité", () -> Texte.precis(c.prixSkelly), s -> nombre(s, v -> c.prixSkelly = v), "15M");
 				curseur(g, t, String.format("Production : %.2f/s par spawner", c.debitSkelly), c.debitSkelly, .01, 1, v -> c.debitSkelly = v);
 				note(g, "Pose l'objet : un spawner apparaît. Clic droit dessus avec d'autres spawners pour empiler (accroupi : toute la pile), à main nue pour ouvrir le butin.");
 				touche(g, t, "Activer / couper", Mirage.SKELLY);
@@ -578,7 +594,7 @@ public class MenuMirage extends Screen {
 			}
 			case "schema" -> {
 				bouton(g, t, "Devant moi", CX, demi, true, () -> placerSchema(true));
-				bouton(g, t, "Autour de moi", CX + demi + 8, demi, false, () -> placerSchema(false));
+				bouton(g, t, "Entrer dedans", CX + demi + 8, demi, true, () -> { String f = c.fichier; fermerPuis(() -> Schemas.arriver(f)); });
 				cy += 23;
 				int q = (CW - 12) / 4;
 				bouton(g, t, "Tourner", CX, q, false, () -> bouger(() -> Schemas.tourner(minecraft.level)));
@@ -586,22 +602,54 @@ public class MenuMirage extends Screen {
 				bouton(g, t, "Baisser", CX + 2 * (q + 4), q, false, () -> bouger(() -> Schemas.decaler(minecraft.level, -1)));
 				bouton(g, t, "Retirer", CX + 3 * (q + 4), q, false, () -> { Blocs.enleverSchema(minecraft.level); statut = "Fausse base retirée."; });
 				cy += 26;
-				boutonLigne(g, t, "Enregistrer mes changements", false, () -> bouger(() -> { String f = Schemas.enregistrer(minecraft.level); listeFichiers = null; c.fichier = f; sauver(); statut = "Enregistré : " + Schemas.titre(f); }));
 				if (Corps.decale()) boutonLigne(g, t, "Revenir à mon personnage", false, () -> fermerPuis(() -> Corps.revenir(minecraft.player)));
-				List<String> l = fichiers();
-				libelle(g, l.size() + " constructions");
+				List<String> tous = fichiers();
+				if (rubrique < 0) rubrique = Schemas.rubrique(c.fichier);
+				for (int i = 0; i < 4; i++) { int n = i; bouton(g, t, RUBRIQUES[i], CX + i * (q + 4), q, rubrique == i, () -> rubrique = n); }
+				cy += 24;
+				List<String> l = tous.stream().filter(n -> Schemas.rubrique(n) == rubrique).toList();
 				for (int i = 0; i < l.size(); i++) {
 					String n = l.get(i);
-					bouton(g, t, Schemas.titre(n), i % 2 == 0 ? CX : CX + demi + 8, demi, n.equals(c.fichier), () -> { c.fichier = n; sauver(); });
+					bouton(g, t, Schemas.titre(n), i % 2 == 0 ? CX : CX + demi + 8, demi, n.equals(c.fichier), () -> { c.fichier = n; sauver(); statut = Schemas.titre(n) + " choisi."; });
 					if (i % 2 == 1 || i == l.size() - 1) cy += 21;
 				}
+				Schemas.Credit k = Schemas.credit(c.fichier);
+				if (rubrique == 2) {
+					if (l.isEmpty()) note(g, "Aucun pack installé. Mets « mirage-stashs-createurs » dans ton dossier mods pour y trouver de vrais stashs de joueurs.");
+					else if (k != null) {
+						note(g, Schemas.titre(c.fichier) + " : construit par " + k.auteur() + ". Pense à le citer dans ta vidéo.");
+						if (k.lien().startsWith("https://")) boutonLigne(g, t, "Voir la publication d'origine", false, () -> Util.getPlatform().openUri(k.lien()));
+					}
+				}
+				if (rubrique == 3) {
+					note(g, "Glisse un .litematic, un .schem ou un .zip sur cette fenêtre pour l'ajouter. Les schémas de Litematica et de Donut Schematics apparaissent ici tout seuls.");
+					bouton(g, t, "Trouver des stashs", CX, demi, false, () -> Util.getPlatform().openUri("https://donut.build/schematics"));
+					bouton(g, t, "Ouvrir le dossier", CX + demi + 8, demi, false, () -> Util.getPlatform().openPath(Schemas.DOSSIER));
+					cy += 23;
+				}
 				cy += 4;
-				deuxInter(g, t, "Blocs solides", c.collisions, () -> c.collisions ^= true, "Coffres pleins", c.coffresPleins, () -> { c.coffresPleins ^= true; Coffres.oublier(); });
+				boutonLigne(g, t, "Enregistrer mes changements", false, () -> bouger(() -> { String f = Schemas.enregistrer(minecraft.level); listeFichiers = null; c.fichier = f; rubrique = 3; sauver(); statut = "Enregistré : " + Schemas.titre(f); }));
+				deuxInter(g, t, "Blocs solides", c.collisions, () -> c.collisions ^= true, "Coffres pleins", c.coffresPleins, () -> { c.coffresPleins ^= true; Coffres.refaire(); });
+				ligneInter(g, t, "Cadres et présentoirs d'armure", c.decor, () -> c.decor ^= true);
 				ligneInter(g, t, "Cacher l'extérieur", c.cacherExterieur, () -> c.cacherExterieur ^= true);
-				ligneInter(g, t, "Cacher carte et coordonnées", c.cacherPosition, () -> c.cacherPosition ^= true);
-				note(g, "Dans la base, pose et casse des blocs comme d'habitude : clic molette pour en prendre 64. Pour garder tes changements, enregistre-les avant de tourner, déplacer ou retirer la base.");
-				note(g, "Blocs affichés : " + Blocs.nombreSchema() + ". Clic droit sur un coffre, un baril ou une shulker pour l'ouvrir, sur une porte pour la pousser. Tout reste sur ton écran.");
-				boutonLigne(g, t, "Ouvrir le dossier", false, () -> Util.getPlatform().openPath(Schemas.DOSSIER));
+				ligneInter(g, t, "Cacher cartes et coordonnées", c.cacherPosition, () -> c.cacherPosition ^= true);
+				note(g, "Stashs : frappe le bloc musical de la station pour te rééquiper. Clic droit sur une armure pour l'enfiler, sur un coffre pour l'ouvrir, sur un levier pour les lampes.");
+				note(g, "Pose et casse des blocs comme d'habitude (clic molette : 64 du bloc visé). Enregistre avant de tourner, déplacer ou retirer la base. Blocs affichés : " + Blocs.nombreSchema() + ".");
+			}
+			case "regear" -> {
+				boutonLigne(g, t, "Me rééquiper maintenant", true, () -> fermerPuis(Regear::surPlace));
+				cy += 3;
+				cycle(g, t, "Kit", Kits.NOMS, () -> c.kit, s -> c.kit = s);
+				Kits.Kit kit = kitApercu(c.kit);
+				Dessin.carte(g, CX, cy, CW, 44, 0x70000000, 0);
+				for (int i = 0; i < 4; i++) pile(g, kit.armure()[i], CX + 12 + i * 24, cy + 4);
+				pile(g, kit.secondaire(), CX + 12 + 5 * 24, cy + 4);
+				for (int i = 0; i < 9; i++) if (kit.cases()[i] != null) pile(g, kit.cases()[i], CX + 12 + i * 24, cy + 24);
+				cy += 50;
+				boutonLigne(g, t, "Rendre mon vrai inventaire", false, () -> { Regear.rendre(); statut = "Ton vrai inventaire est de nouveau affiché."; });
+				note(g, "Dans un stash, frappe le bloc musical (ou appuie sur le bouton) de la station : les distributeurs enfilent l'armure, puis la barre et l'inventaire se remplissent, et le stock des coffres baisse.");
+				note(g, "Marche aussi dans les schémas que tu ajoutes, dès qu'il y a 4 distributeurs autour du bloc musical, du bouton ou du levier.");
+				note(g, "Visuel seulement : ta vraie armure et tes vrais objets ne changent pas. /mirage regear le lance depuis le chat.");
 			}
 			case "retouche" -> {
 				ligneChamp(g, t, "rnom", "Nom", () -> rNom, s -> rNom = s, "inchangé");
@@ -615,14 +663,17 @@ public class MenuMirage extends Screen {
 				note(g, "Change l'affichage de la case (barre et inventaire) jusqu'à ce que son contenu réel bouge.");
 			}
 			case "commandes" -> {
-				essai(g, t, "Ouvrir de faux ordres", c.commandes, () -> c.commandes = true, () -> minecraft.setScreen(FauxCoffre.ordres()));
-				ligneInter(g, t, "Faux /order et /orders", c.fauxOrdres, () -> c.fauxOrdres ^= true);
-				note(g, "Clique sur un ordre pour livrer ce que tu as à l'écran dans ton inventaire : le faux solde monte.");
-				ligneChamp(g, t, "pcom", "Pseudo affiché", () -> c.pseudoCommandes, s -> c.pseudoCommandes = s, Texte.pseudoReel());
-				note(g, "Remplace ton pseudo dans les titres de coffres et les infobulles, par exemple dans le menu des commandes du serveur.");
+				essai(g, t, "Ouvrir les fausses enchères", c.commandes, () -> c.commandes = true, () -> minecraft.setScreen(Marche.encheres("", 0, 0)));
+				boutonLigne(g, t, "Ouvrir les faux ordres", false, () -> { if (!c.commandes) { c.commandes = true; sauver(); } minecraft.setScreen(Marche.ordres(0)); });
+				ligneInter(g, t, "Faux /ah (hôtel des ventes)", c.fauxEncheres, () -> c.fauxEncheres ^= true);
+				ligneInter(g, t, "Faux /order (ordres)", c.fauxOrdres, () -> c.fauxOrdres ^= true);
+				note(g, "/ah totem cherche un objet. /ah sell 11k met en vente ce que tu tiens : un joueur inventé l'achète quelques secondes plus tard et ton faux solde monte.");
+				note(g, "Dans les ordres, clique pour livrer ce que tu as à l'écran dans ton inventaire. Rien n'est envoyé au serveur.");
+				ligneChamp(g, t, "pcom", "Pseudo affiché dans les menus", () -> c.pseudoCommandes, s -> c.pseudoCommandes = s, Texte.pseudoReel());
 			}
 			case "recettes" -> {
-				deux(g, t, "rmin", "Minimum", () -> Texte.court(c.recetteMin), s -> nombre(s, v -> c.recetteMin = v), "rmax", "Maximum", () -> Texte.court(c.recetteMax), s -> nombre(s, v -> c.recetteMax = v));
+				cycle(g, t, "Message", new String[][]{{"paiements", "Paiements reçus"}, {"ventes", "Ventes aux enchères"}, {"melange", "Les deux"}}, () -> c.typeRecette, s -> c.typeRecette = s);
+				deux(g, t, "rmin", "Minimum", () -> Texte.precis(c.recetteMin), s -> nombre(s, v -> c.recetteMin = v), "rmax", "Maximum", () -> Texte.precis(c.recetteMax), s -> nombre(s, v -> c.recetteMax = v));
 				curseur(g, t, String.format("Temps entre deux paiements : %.2f s", c.recetteDelai), c.recetteDelai, .05, 10, v -> c.recetteDelai = v);
 				ligneInter(g, t, "Délai irrégulier", c.recetteAleatoire, () -> c.recetteAleatoire ^= true);
 				ligneInter(g, t, "Ajouter au faux solde", c.recetteCredite, () -> c.recetteCredite ^= true);
@@ -636,6 +687,7 @@ public class MenuMirage extends Screen {
 				curseur(g, t, String.format("Temps entre deux demandes : %.2f s", c.tpDelai), c.tpDelai, .05, 10, v -> c.tpDelai = v);
 				ligneInter(g, t, "Délai irrégulier", c.tpAleatoire, () -> c.tpAleatoire ^= true);
 				cycle(g, t, "Demande", new String[][]{{"ici", "Vers lui"}, {"moi", "Vers moi"}, {"melange", "Les deux"}}, () -> c.typeTp, s -> c.typeTp = s);
+				ligneInter(g, t, "/tpaccept m'emmène dans la fausse base", c.tpVersBase, () -> c.tpVersBase ^= true);
 				boutonLigne(g, t, Simulation.tpActifs() ? "Arrêter" : "Démarrer", true, Simulation::basculerTp);
 				touche(g, t, "Marche / arrêt", Mirage.TP_AUTO);
 				touche(g, t, "Une seule demande", Mirage.TP_UNE);
@@ -722,6 +774,33 @@ public class MenuMirage extends Screen {
 	}
 
 	private static final String[][] COULEURS = {{"light_purple", "Rose"}, {"dark_purple", "Violet"}, {"red", "Rouge"}, {"gold", "Or"}, {"yellow", "Jaune"}, {"green", "Vert"}, {"aqua", "Cyan"}, {"blue", "Bleu"}, {"white", "Blanc"}};
+	private static final String[][] GRADES = {{"camera", "Média"}, {"plus1", "+"}, {"plus2", "++"}, {"plus3", "+++"}, {"couronne", "Couronne"}, {"etoile", "Étoile"}, {"texte", "Texte"}, {"aucun", "Aucun"}};
+	private static final String[] RUBRIQUES = {"Stashs", "Bases", "Créateurs", "Les miens"};
+	private static int rubrique = -1;
+	private static Kits.Kit kitVu;
+	private static String kitNom = "";
+
+	private static Kits.Kit kitApercu(String n) { if (kitVu == null || !n.equals(kitNom)) { kitVu = Kits.kit(n); kitNom = n; } return kitVu; }
+
+	private void pile(GuiGraphics g, ItemStack p, int x, int y) {
+		Apparences.brut = true;
+		g.renderFakeItem(p, x, y);
+		g.renderItemDecorations(font, p, x, y);
+		Apparences.brut = false;
+	}
+
+	/** Constructions glissées sur la fenêtre du jeu. */
+	@Override public void onFilesDrop(List<java.nio.file.Path> chemins) {
+		List<String> l = Schemas.importer(chemins);
+		if (l.isEmpty()) { statut = "Rien à ajouter : il faut un .litematic, .schem, .nbt ou .zip."; return; }
+		listeFichiers = null;
+		Cfg.c.fichier = l.getFirst();
+		allerA("schema");
+		rubrique = 3;
+		sauver();
+		statut = l.size() == 1 ? Schemas.titre(l.getFirst()) + " ajouté." : l.size() + " constructions ajoutées.";
+	}
+
 	private static final String[] PACKS_NOMS = {"Richesse", "Nether", "End"};
 	private static final Object[][][] PACKS = {
 		{{"cobblestone", "diamond_block", 225e3}, {"iron_ingot", "netherite_ingot", 18e6}, {"bread", "enchanted_golden_apple", 9e6}, {"stick", "totem_of_undying", 1.2e6}},

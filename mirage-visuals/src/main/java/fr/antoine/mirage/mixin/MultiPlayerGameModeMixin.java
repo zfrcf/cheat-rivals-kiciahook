@@ -3,6 +3,7 @@ package fr.antoine.mirage.mixin;
 import fr.antoine.mirage.Blocs;
 import fr.antoine.mirage.Chantier;
 import fr.antoine.mirage.Corps;
+import fr.antoine.mirage.Decor;
 import fr.antoine.mirage.Interactions;
 import fr.antoine.mirage.Vol;
 import net.minecraft.client.Minecraft;
@@ -65,11 +66,17 @@ abstract class MultiPlayerGameModeMixin {
 
 	/** Pendant le vol fantôme, le corps réel est ailleurs : on n'attaque ni n'interagit. */
 	@Inject(method = "attack", at = @At("HEAD"), cancellable = true)
-	private void mirage$attaque(Player p, Entity e, CallbackInfo ci) { if (Vol.retenir() || Interactions.loin()) ci.cancel(); }
+	private void mirage$attaque(Player p, Entity e, CallbackInfo ci) { if (Decor.est(e)) { if (p instanceof LocalPlayer j) Decor.frapper(j, e); ci.cancel(); } else if (Vol.retenir() || Interactions.loin()) ci.cancel(); }
 
 	@Inject(method = "interact", at = @At("HEAD"), cancellable = true)
-	private void mirage$interagir(Player p, Entity e, InteractionHand m, CallbackInfoReturnable<InteractionResult> cir) { if (Vol.retenir() || Interactions.loin()) cir.setReturnValue(InteractionResult.PASS); }
+	private void mirage$interagir(Player p, Entity e, InteractionHand m, CallbackInfoReturnable<InteractionResult> cir) {
+		if (Decor.est(e)) { if (m == InteractionHand.MAIN_HAND && p instanceof LocalPlayer j) Decor.utiliser(j, e); cir.setReturnValue(InteractionResult.SUCCESS); }
+		else if (Vol.retenir() || Interactions.loin()) cir.setReturnValue(InteractionResult.PASS);
+	}
+
+	@Inject(method = "handlePickItemFromEntity", at = @At("HEAD"), cancellable = true)
+	private void mirage$molette(Entity e, boolean donnees, CallbackInfo ci) { if (Decor.est(e) || Vol.retenir() || Interactions.loin()) ci.cancel(); }
 
 	@Inject(method = "interactAt", at = @At("HEAD"), cancellable = true)
-	private void mirage$interagirA(Player p, Entity e, EntityHitResult h, InteractionHand m, CallbackInfoReturnable<InteractionResult> cir) { if (Vol.retenir() || Interactions.loin()) cir.setReturnValue(InteractionResult.PASS); }
+	private void mirage$interagirA(Player p, Entity e, EntityHitResult h, InteractionHand m, CallbackInfoReturnable<InteractionResult> cir) { if (Decor.est(e) || Vol.retenir() || Interactions.loin()) cir.setReturnValue(InteractionResult.PASS); }
 }

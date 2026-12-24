@@ -6,6 +6,23 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.NonNullList;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.ContainerHelper;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.entity.BannerBlockEntity;
+import net.minecraft.world.level.block.entity.BaseContainerBlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.CampfireBlockEntity;
+import net.minecraft.world.level.block.entity.DecoratedPotBlockEntity;
+import net.minecraft.world.level.block.entity.ShelfBlockEntity;
+import net.minecraft.world.level.block.entity.SignBlockEntity;
+import net.minecraft.world.level.block.entity.SkullBlockEntity;
+import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
@@ -43,7 +60,8 @@ public final class Blocs {
 			dernier = t;
 		}
 	}
-	public static final int CAPACITE = 45 * 64;
+	/** Quatre pages de butin. */
+	public static final int CAPACITE = 45 * 64 * 4;
 
 	private static final class Faux {
 		final BlockState montre;
@@ -59,12 +77,42 @@ public final class Blocs {
 
 	private Blocs() {}
 
-	public static void oublier() { Coffres.oublier(); Schemas.oublier(); aDegager = false; zone = null; coque.clear(); base.clear(); enferme = dedans = false; pilesBase.clear(); Fondu.oublier(); faux.clear(); parChunk.clear(); file.clear(); actif = false; }
+	public static void oublier() { Coffres.oublier(); Schemas.oublier(); Decor.oublier(); Regear.oublier(); donnees.clear(); aDecorer = null; aDegager = aEntrer = false; zone = null; coque.clear(); base.clear(); enferme = dedans = false; pilesBase.clear(); Fondu.oublier(); faux.clear(); parChunk.clear(); file.clear(); actif = false; }
 	public static int nombreSchema() { return (int) faux.long2ObjectEntrySet().stream().filter(e -> e.getValue().pile == null && !e.getValue().montre.isAir() && !coque.contains(e.getLongKey())).count() + file.size(); }
 
 	private static void ecrire(ClientLevel l, BlockPos p, BlockState s) {
 		l.setBlock(p, s, DRAPEAUX);
 		if (s.is(Blocks.SPAWNER) && l.getBlockEntity(p) instanceof SpawnerBlockEntity b) { Pile n = pileOuverte(p); b.setEntityId((n == null ? Creature.actuelle() : n.creature).entite, l.getRandom()); }
+		CompoundTag t = donnees.isEmpty() ? null : donnees.get(p.asLong());
+		if (t != null && s.hasBlockEntity()) garnir(l, l.getBlockEntity(p), t);
+	}
+
+	/** Contenus écrits dans le fichier : texte des panneaux, motifs, objets des étagères. */
+	private static final Long2ObjectOpenHashMap<CompoundTag> donnees = new Long2ObjectOpenHashMap<>();
+	private static List<Schemas.Entite> aDecorer;
+	private static Rotation tourDecor = Rotation.NONE;
+
+	private static boolean decoratif(BlockEntity e) {
+		return e instanceof SignBlockEntity || e instanceof BannerBlockEntity || e instanceof SkullBlockEntity || e instanceof ShelfBlockEntity || e instanceof DecoratedPotBlockEntity || e instanceof CampfireBlockEntity;
+	}
+
+	private static void garnir(ClientLevel l, BlockEntity e, CompoundTag t) {
+		if (!decoratif(e)) return;
+		try { e.loadWithComponents(TagValueInput.create(ProblemReporter.DISCARDING, l.registryAccess(), t)); }
+		catch (RuntimeException x) { Mirage.LOG.debug("Contenu de bloc ignoré", x); }
+	}
+
+	/** Contenus actuels, pour enregistrer la base. */
+	static List<Schemas.Donnee> donnees(ClientLevel l) {
+		List<Schemas.Donnee> r = new java.util.ArrayList<>();
+		for (long k : base.toLongArray()) {
+			BlockPos p = BlockPos.of(k);
+			if (!(l.getBlockEntity(p) instanceof BlockEntity e) || !decoratif(e)) continue;
+			TagValueOutput o = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, l.registryAccess());
+			e.saveWithId(o);
+			r.add(new Schemas.Donnee(p, o.buildResult()));
+		}
+		return r;
 	}
 
 	private static void ajouter(ClientLevel l, BlockPos p, BlockState montre, Pile pile) {
@@ -157,9 +205,21 @@ public final class Blocs {
 	private static int x0, y0, z0, x1, y1, z1;
 	private static boolean cachable;
 
-	public static void placer(List<Schemas.Bloc> blocs, boolean degager) {
+	public static void placer(Schemas.Plan plan, Rotation tour) {
+		List<Schemas.Bloc> blocs = plan.blocs();
+		ClientLevel monde = Minecraft.getInstance().level;
 		file.addAll(blocs);
-		aDegager = degager;
+		aDegager = true;
+		aEntrer = false;
+		aDecorer = plan.entites();
+		tourDecor = tour;
+		for (Schemas.Donnee d : plan.donnees()) {
+			donnees.put(d.pos().asLong(), d.nbt());
+			if (!d.nbt().contains("Items")) continue;
+			NonNullList<ItemStack> objets = NonNullList.withSize(27, ItemStack.EMPTY);
+			ContainerHelper.loadAllItems(TagValueInput.create(ProblemReporter.DISCARDING, monde.registryAccess(), d.nbt()), objets);
+			Coffres.duFichier(d.pos(), objets);
+		}
 		x0 = y0 = z0 = Integer.MAX_VALUE;
 		x1 = y1 = z1 = Integer.MIN_VALUE;
 		base.clear();
@@ -273,6 +333,9 @@ public final class Blocs {
 	}
 
 	static void retirerSchema(ClientLevel l) {
+		Decor.retirer(l);
+		donnees.clear();
+		aDecorer = null;
 		zone = null;
 		enferme = false;
 		coque.clear();
@@ -288,8 +351,59 @@ public final class Blocs {
 			Schemas.Bloc b = file.poll();
 			if (l.isInsideBuildHeight(b.pos().getY()) && pile(b.pos()) == null) ajouter(l, b.pos(), b.etat(), null);
 		}
-		if (file.isEmpty() && aDegager) { aDegager = false; degager(Minecraft.getInstance().player); }
+		LocalPlayer j = Minecraft.getInstance().player;
+		if (file.isEmpty() && aDecorer != null) { Decor.placer(l, aDecorer, tourDecor); aDecorer = null; }
+		if (file.isEmpty() && aDegager) { aDegager = false; if (!aEntrer || !installer(l, j)) degager(j); aEntrer = false; }
 		ajusterCoque(l, Minecraft.getInstance().player);
+	}
+
+	private static boolean aEntrer;
+
+	/** Une fois la base posée, le joueur se retrouvera à l'intérieur, à l'entrée de la plus longue salle. */
+	static void entrer() { aEntrer = true; }
+
+	private static boolean libre(ClientLevel l, BlockPos.MutableBlockPos p, int x, int y, int z) {
+		return base.contains(p.set(x, y - 1, z).asLong()) && l.getBlockState(p).isFaceSturdy(l, p, Direction.UP) && vide(l, p, x, y, z);
+	}
+
+	private static boolean vide(ClientLevel l, BlockPos.MutableBlockPos p, int x, int y, int z) {
+		return l.getBlockState(p.set(x, y, z)).getCollisionShape(l, p).isEmpty() && l.getBlockState(p.set(x, y + 1, z)).getCollisionShape(l, p).isEmpty();
+	}
+
+	private static int course(ClientLevel l, BlockPos.MutableBlockPos p, int x, int y, int z, Direction d, int max) {
+		int n = 0;
+		while (n < max && dansLaBase(new Vec3(x + d.getStepX() * (n + 1) + .5, y, z + d.getStepZ() * (n + 1) + .5), 0) && vide(l, p, x + d.getStepX() * (n + 1), y, z + d.getStepZ() * (n + 1))) n++;
+		return n;
+	}
+
+	/** Cherche le meilleur point d'arrivée couvert : long dégagement devant soi, de la place sur les côtés. */
+	private static boolean installer(ClientLevel l, LocalPlayer j) {
+		if (!Cfg.c.collisions || zone == null || !cachable) return false;
+		BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+		double mieux = 0;
+		BlockPos ou = null;
+		Direction vers = Direction.SOUTH;
+		for (int y = y0 + 1; y <= y0 + 5 && mieux < 8; y++) for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) {
+			if (!libre(l, p, x, y, z)) continue;
+			boolean toit = false;
+			for (int h = y + 2; h <= y1 && !toit; h++) toit = !l.getBlockState(p.set(x, h, z)).isAir();
+			if (!toit) continue;
+			for (Direction d : Direction.Plane.HORIZONTAL) {
+				int avant = course(l, p, x, y, z, d, 48);
+				if (avant < 3) continue;
+				int cotes = Math.min(course(l, p, x, y, z, d.getClockWise(), 5), course(l, p, x, y, z, d.getCounterClockWise(), 5));
+				double note = avant + cotes * 2.5 - course(l, p, x, y, z, d.getOpposite(), 12) * .8;
+				if (note > mieux) { mieux = note; ou = new BlockPos(x, y, z); vers = d; }
+			}
+		}
+		if (ou == null) return false;
+		Corps.soulever(j);
+		j.setPos(ou.getX() + .5, ou.getY(), ou.getZ() + .5);
+		j.setOldPosAndRot();
+		j.setYRot(vers.toYRot());
+		j.setXRot(4);
+		j.setDeltaMovement(Vec3.ZERO);
+		return true;
 	}
 
 	/** La base est apparue sur le joueur : on le remonte au premier endroit libre. */

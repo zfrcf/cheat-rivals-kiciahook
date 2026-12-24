@@ -115,6 +115,8 @@ public final class Chantier {
 		BlockState s = l.getBlockState(p);
 		if (s.isAir() || !Blocs.estSchema(p) || Blocs.estParoi(p)) { arreter(); return false; }
 		if (attente > 0) { attente--; return true; }
+		// Frapper le bloc musical d'une station la met en route ; accroupi, on peut quand même le casser.
+		if (cible == null && !j.isShiftKeyDown() && s.getBlock() instanceof net.minecraft.world.level.block.NoteBlock && Regear.station(l, p)) { Coffres.commande(l, p.immutable(), s); attente = 10; return true; }
 		if (!p.equals(cible)) { arreter(); cible = p.immutable(); }
 		progres += j.getAbilities().instabuild ? 1 : vitesse(j, l, p, s);
 		SoundType t = s.getSoundType();
@@ -154,6 +156,7 @@ public final class Chantier {
 		int n = 1;
 		if (s.is(Blocks.SPAWNER)) { Blocs.Pile pile = Blocs.pileBase(l, p); if (pile != null) n = Math.min(64, pile.nombre); }
 		Coffres.casse(l, p, s);
+		Decor.blocCasse(j, l, p);
 		Blocs.modifier(l, p, Blocks.AIR.defaultBlockState());
 		voisins(l, p, 0);
 		ItemStack objet = new ItemStack(s.getBlock().asItem(), n);

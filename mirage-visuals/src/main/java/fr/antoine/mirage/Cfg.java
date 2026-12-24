@@ -31,7 +31,9 @@ public class Cfg {
 		new Echange("minecraft:diamond", "minecraft:netherite_ingot", 18e6),
 		new Echange("minecraft:redstone", "minecraft:elytra", 685e6),
 		new Echange("minecraft:sand", "minecraft:ancient_debris", 7.7e6)));
-	public boolean fauxVendre = true, fauxClassement = true, fauxOrdres = true, sonPaiement = true;
+	public boolean fauxVendre = true, fauxClassement = true, fauxOrdres = true, fauxEncheres = true, sonPaiement = true;
+	/** Prix sous le nom des faux objets ; et, en option, écrit sous leur icône. */
+	public boolean prixObjets = true, prixIcone = false;
 	/** Soldes choisis pour d'autres joueurs (pseudo en minuscules). */
 	public java.util.Map<String, Double> soldes = new java.util.TreeMap<>();
 
@@ -41,21 +43,25 @@ public class Cfg {
 	public boolean alerteVraiPay = true;
 
 	// Statistiques
-	public String nom = "", eclats = "14K", eliminations = "1234", morts = "1411", temps = "87j", equipe = "Mirage", region = "EU";
+	public String nom = "", eclats = "14K", eliminations = "1234", morts = "1411", temps = "87d 4h", equipe = "Mirage", region = "EU", blocsPoses = "182K", blocsCasses = "641K", creaturesTuees = "24.1K", depense = "$ 1.2B", vendu = "$ 138B";
 	public boolean sArgent = true, sEclats = true, sEliminations = true, sMorts = true, sTemps = true, sEquipe = false, sCommande = true;
 
 	/** Garder le tableau du serveur (icônes comprises) et n'y changer que les valeurs. */
 	public boolean tableauServeur = true;
 	public boolean statsVivantes = true;
 	public double tailleStats = 1, fondStats = .3, hauteurStats = .5;
+	/** Minutes jouées depuis que « Temps de jeu » a été saisi. */
+	public int minutesJouees;
+	/** Argent écrit sous le pseudo, comme sur le serveur (vue F5 et joueurs dont on a choisi le solde). */
+	public boolean argentTete = true, eclatsEnJouant = false;
 
 	// Média
-	public String pseudoMedia = "", badge = "MEDIA", couleurBadge = "light_purple";
+	public String pseudoMedia = "", badge = "MEDIA", couleurBadge = "light_purple", grade = "camera";
 	public boolean etiquette = true;
 
 	// Spawners
 	public String objetSkelly = "minecraft:spruce_log", nomSkelly = "", typeSkelly = "squelette";
-	public double prixSkelly = 1000, debitSkelly = 0.05;
+	public double prixSkelly = 15e6, debitSkelly = 0.05;
 
 	// Vol
 	public boolean fuseeConsommee = true, volReel = false;
@@ -63,7 +69,11 @@ public class Cfg {
 
 	// Schematic
 	public String fichier = "palais_amethyste.schem";
-	public boolean collisions = true, coffresPleins = true, cacherExterieur = true, cacherPosition = true;
+	public boolean collisions = true, coffresPleins = true, cacherExterieur = true, cacherPosition = true, decor = true;
+
+	// Auto regear
+	public String kit = "cristal";
+	public boolean regear = true;
 
 	// Commandes (orders)
 	public String pseudoCommandes = "";
@@ -71,7 +81,9 @@ public class Cfg {
 	// Paiements reçus / demandes de TP
 	public double recetteMin = 50e6, recetteMax = 300e6, recetteDelai = 0.6, tpDelai = 1.15;
 	public boolean recetteAleatoire = true, recetteCredite = true, tpAleatoire = false;
-	public String typeTp = "ici";
+	public String typeTp = "ici", typeRecette = "paiements";
+	/** « /tpaccept » après une fausse demande : on arrive dans la fausse base choisie. */
+	public boolean tpVersBase = true;
 
 	// Client
 	public String theme = "or";
@@ -104,6 +116,13 @@ public class Cfg {
 				if (lu != null) c = lu;
 				ancienne = c.version;
 				if (c.version < 2) { c.toutCouper(); c.dejaPaiement = true; }
+				if (c.version < 4) {
+					// 1.6.0 : durées et grades comme sur le serveur.
+					long t = Texte.lireDuree(c.temps);
+					if (t >= 0) c.temps = Texte.duree(t == 87 * 1440 ? t + 240 : t);
+					if (c.prixSkelly == 1000) c.prixSkelly = 15e6;
+					c.grade = c.badge.isBlank() ? "aucun" : c.badge.equals("MEDIA") ? "camera" : "texte";
+				}
 			}
 		} catch (Exception e) {
 			Mirage.LOG.warn("Réglages illisibles, valeurs par défaut utilisées", e);
@@ -118,7 +137,7 @@ public class Cfg {
 	private static void ecrire() {
 		enAttente = false;
 		prochaine = System.currentTimeMillis() + 5000;
-		c.version = 3;
+		c.version = 4;
 		c.dejaPaiement |= c.paiement;
 		try {
 			Files.createDirectories(CHEMIN.getParent());

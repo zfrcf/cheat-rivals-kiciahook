@@ -1,7 +1,6 @@
 package fr.antoine.mirage;
 
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.TextColor;
 import net.minecraft.world.scores.Objective;
@@ -95,7 +94,7 @@ public final class Tableau {
 			case ECLATS -> c.sEclats ? c.eclats : null;
 			case ELIMINATIONS -> c.sEliminations ? c.eliminations : null;
 			case MORTS -> c.sMorts ? c.morts : null;
-			case TEMPS -> c.sTemps ? c.temps : null;
+			case TEMPS -> c.sTemps ? Stats.temps() : null;
 			case EQUIPE -> c.sEquipe ? c.equipe : null;
 			case REGION -> c.sEquipe ? c.region : null;
 		};
@@ -121,20 +120,6 @@ public final class Tableau {
 		return r;
 	}
 
-	private static Component remplacer(Component c, int a, int b, String v) {
-		MutableComponent r = Component.empty();
-		int i = 0;
-		boolean mis = false;
-		for (Partie p : parties(c)) {
-			int n = p.texte.length(), x = Math.clamp(a - i, 0, n), y = Math.clamp(b - i, 0, n);
-			if (x > 0) r.append(Component.literal(p.texte.substring(0, x)).withStyle(p.style));
-			if (!mis && a >= i && a < i + n) { r.append(Component.literal(v).withStyle(p.style)); mis = true; }
-			if (y < n) r.append(Component.literal(p.texte.substring(y)).withStyle(p.style));
-			i += n;
-		}
-		return r;
-	}
-
 	/** Texte d'une ligne du tableau. */
 	public static Component ligne(Component c) {
 		sansValeur = null;
@@ -143,7 +128,7 @@ public final class Tableau {
 			String v = valeur(q);
 			if (v == null) return c;
 			int[] b = bornes(q, c.getString());
-			if (b != null) return remplacer(c, b[0], b[1], v);
+			if (b != null) return Texte.remplacer(c, b[0], b[1], Component.literal(v));
 			sansValeur = q;
 			return c;
 		}
@@ -156,7 +141,7 @@ public final class Tableau {
 		String v = valeur(sansValeur);
 		int[] b = v == null ? null : bornes(sansValeur, c.getString());
 		sansValeur = null;
-		return b == null ? c : remplacer(c, b[0], b[1], v);
+		return b == null ? c : Texte.remplacer(c, b[0], b[1], Component.literal(v));
 	}
 
 	/** Le tableau du serveur contient-il au moins une statistique reconnue ? */

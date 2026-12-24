@@ -2,6 +2,7 @@ package fr.antoine.mirage.mixin;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import fr.antoine.mirage.Apparences;
 import fr.antoine.mirage.Cfg;
 import fr.antoine.mirage.Fantomes;
 import fr.antoine.mirage.Texte;
@@ -32,7 +33,13 @@ abstract class AbstractContainerScreenMixin {
 	private boolean mirage$aObjet(Slot s, Operation<Boolean> op) { return mirage$fantome(s) ? !mirage$voir(s, ItemStack.EMPTY).isEmpty() : op.call(s); }
 
 	@WrapOperation(method = "renderTooltip", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/inventory/Slot;getItem()Lnet/minecraft/world/item/ItemStack;"))
-	private ItemStack mirage$objet(Slot s, Operation<ItemStack> op) { return mirage$voir(s, op.call(s)); }
+	private ItemStack mirage$objet(Slot s, Operation<ItemStack> op) {
+		Apparences.survolFaux = mirage$fantome(s) || (Object) this instanceof FauxCoffre f && !(s.container instanceof Inventory) && f.objetFictif(s);
+		return mirage$voir(s, op.call(s));
+	}
+
+	@Inject(method = "renderTooltip", at = @At("RETURN"))
+	private void mirage$finSurvol(CallbackInfo ci) { Apparences.survolFaux = false; }
 
 	/** Cliquer une case surchargée la rend à la réalité, sans rien envoyer au serveur. */
 	@Inject(method = "slotClicked", at = @At("HEAD"), cancellable = true)

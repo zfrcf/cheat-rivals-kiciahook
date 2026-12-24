@@ -1,0 +1,13 @@
+{
+ "providers": [
+  {
+   "type": "bitmap",
+   "file": "mirage:font/icones.png",
+   "ascent": 7,
+   "height": 8,
+   "chars": [
+    "$★🗡☠⌚🎥👑+❖"
+   ]
+  }
+ ]
+}

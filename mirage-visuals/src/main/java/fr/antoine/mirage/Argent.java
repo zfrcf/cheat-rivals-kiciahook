@@ -29,6 +29,9 @@ public final class Argent {
 		try { Minecraft.getInstance().gui.getChat().addMessage(c); } finally { local = false; }
 	}
 
+	/** Message affiché dans le chat et au-dessus de la barre d'objets, comme un paiement ou un achat sur le serveur. */
+	public static void annoncer(Component c) { dire(c); Texte.barre(c); }
+
 	private static void erreur(String fr, String en) { dire(Component.literal(Texte.t(fr, en)).withStyle(ChatFormatting.RED)); }
 
 	private static boolean connue(String... noms) {
@@ -52,7 +55,7 @@ public final class Argent {
 				boolean moi = a.length < 2 || a[1].equalsIgnoreCase(Texte.pseudoReel());
 				if (moi) {
 					if (!c.solde) return true;
-					dire(Component.literal(Texte.t("Tu as ", "You have ")).append(Texte.argentTexte(Texte.complet(c.montant)).withStyle(ChatFormatting.GREEN)));
+					dire(Component.literal(Texte.t("Tu as ", "You have ")).append(Texte.argentTexte(Texte.complet(c.montant))));
 					return false;
 				}
 				if (!c.majSolde || connue("bal", "balance", "money") && !c.soldes.containsKey(a[1].toLowerCase(Locale.ROOT))) return true;
@@ -74,9 +77,11 @@ public final class Argent {
 				classement();
 				return false;
 			}
+			case "ah", "auction", "auctionhouse", "hdv" -> { return !c.commandes || !c.fauxEncheres || !Encheres.commande(a, brute); }
+			case "tpaccept", "tpyes", "tpacc" -> { return !Simulation.accepterTp(); }
 			case "order", "orders" -> {
 				if (!c.commandes || !c.fauxOrdres || a.length > 1) return true;
-				ouvrir(FauxCoffre.ordres());
+				ouvrir(fr.antoine.mirage.gui.Marche.ordres(0));
 				return false;
 			}
 			default -> { return true; }
@@ -87,6 +92,12 @@ public final class Argent {
 	public static double soldeDe(String qui) {
 		String k = qui.toLowerCase(Locale.ROOT);
 		return Cfg.c.soldes.getOrDefault(k, 1e5 * (1 + Math.floorMod(k.hashCode(), 900))) + payes.getOrDefault(k, 0.0);
+	}
+
+	/** Solde qu'on a décidé d'afficher pour ce joueur, ou null si on n'a rien changé. */
+	public static Double soldeConnu(String qui) {
+		String k = qui.toLowerCase(Locale.ROOT);
+		return Cfg.c.soldes.containsKey(k) ? soldeDe(qui) : null;
 	}
 
 	/** Faux /baltop : des pseudos inventés, et le joueur à la place que lui vaut son solde. */
@@ -134,9 +145,8 @@ public final class Argent {
 		Stats.historique(qui, -v);
 		payes.merge(qui.toLowerCase(Locale.ROOT), v, Double::sum);
 		MutableComponent m = Component.literal(Texte.t("Tu as payé ", "You paid ") + qui + " ").append(Texte.argent(v));
-		if (taxe > 0) m.append(Component.literal(" (+").withStyle(ChatFormatting.GRAY)).append(Component.literal("$").withStyle(ChatFormatting.GREEN))
-			.append(Component.literal(Texte.court(taxe) + Texte.t(" de taxe)", " tax)")).withStyle(ChatFormatting.GRAY));
-		dire(m);
+		if (taxe > 0) m.append(Texte.taxe(taxe));
+		annoncer(m);
 		tinter(.8f);
 	}
 
@@ -146,7 +156,7 @@ public final class Argent {
 		return Component.literal(qui + Texte.t(" a ", " has ")).append(Texte.argent(v));
 	}
 
-	private static final Pattern SOLDE = Pattern.compile("^([.\\w]{2,20}) (?:has|a) \\$\\s?([\\d.,]+\\s?[KMBTkmbt]?)\\.?$");
+	private static final Pattern SOLDE = Pattern.compile("^([.\\w]{2,20}) (?:has|a) [^\\w\\s.,]?\\s?([\\d.,]+\\s?[KMBTkmbt]?)\\.?$");
 
 	/** Réponse réelle à « /bal Joueur » : on y ajoute ce qu'on lui a « versé ». */
 	public static Component majSoldeAutrui(Component c) {
@@ -156,7 +166,9 @@ public final class Argent {
 		if (Cfg.c.soldes.containsKey(m.group(1).toLowerCase(Locale.ROOT))) return c;
 		Double plus = payes.get(m.group(1).toLowerCase(Locale.ROOT));
 		double base = Texte.lire(m.group(2));
-		return plus == null || Double.isNaN(base) ? c : Component.literal(m.group(1) + (c.getString().contains(" has ") ? " has " : " a ")).append(Texte.argent(base + plus));
+		// Le reste de la ligne, icône du serveur comprise, ne bouge pas.
+		int i = c.getString().indexOf(m.group(2));
+		return plus == null || Double.isNaN(base) ? c : Texte.remplacer(c, i, i + m.group(2).length(), Component.literal(Texte.court(base + plus)));
 	}
 
 }

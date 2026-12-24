@@ -10,10 +10,12 @@ import fr.antoine.mirage.Fondu;
 import fr.antoine.mirage.Hud;
 import fr.antoine.mirage.Tableau;
 import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.scores.Objective;
@@ -26,6 +28,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class GuiMixin {
 	@WrapOperation(method = "renderItemHotbar", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Inventory;getItem(I)Lnet/minecraft/world/item/ItemStack;"))
 	private ItemStack mirage$barre(Inventory inv, int i, Operation<ItemStack> op) { return Fantomes.voir(i, op.call(inv, i)); }
+
+	@WrapOperation(method = "renderItemHotbar", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Player;getOffhandItem()Lnet/minecraft/world/item/ItemStack;"))
+	private ItemStack mirage$secondaire(Player p, Operation<ItemStack> op) { return p == Minecraft.getInstance().player ? Fantomes.voir(40, op.call(p)) : op.call(p); }
+
+	@WrapOperation(method = "renderArmor", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Player;getArmorValue()I"))
+	private static int mirage$armure(Player p, Operation<Integer> op) { return p == Minecraft.getInstance().player ? Fantomes.armure(p, op.call(p)) : op.call(p); }
 
 	@WrapOperation(method = "renderSelectedItemName", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/item/ItemStack;getHoverName()Lnet/minecraft/network/chat/Component;"))
 	private Component mirage$nom(ItemStack p, Operation<Component> op) { return op.call(Apparences.montrer(p)); }
