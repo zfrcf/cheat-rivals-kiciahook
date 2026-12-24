@@ -147,7 +147,7 @@ public final class Apparences {
 		if (v <= 0) return;
 		String s = "$" + Texte.court(v);
 		g.pose().pushMatrix();
-		g.pose().translate(x + 8, y + 13.5f);
+		g.pose().translate(x + 8, y + 14.5f);
 		g.pose().scale(.5f, .5f);
 		g.drawString(f, s, -f.width(s) / 2, 0, 0xFF000000 | Icones.VERT, true);
 		g.pose().popMatrix();

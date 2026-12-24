@@ -138,7 +138,19 @@ public final class Blocs {
 		LongOpenHashSet s = parChunk.get(ChunkPos.asLong(p));
 		if (s != null) s.remove(p.asLong());
 		if (faux.isEmpty()) actif = false;
-		if (l.isLoaded(p)) ecrire(l, p, f.reel);
+		if (l.isLoaded(p)) { ecrire(l, p, f.reel); prevenirCartes(l, p); }
+	}
+
+	/** Marques ajoutées aux tronçons par les cartes Xaero, quand elles sont installées. */
+	private static java.lang.reflect.Field[] marques;
+
+	/** Une carte Xaero ne relit une zone que si on la lui signale : sans cela, l'empreinte d'une base retirée y resterait. */
+	private static void prevenirCartes(ClientLevel l, BlockPos p) {
+		if (marques == null) marques = java.util.stream.Stream.of("xaero_chunkClean", "xaero_wm_chunkClean").map(n -> { try { return LevelChunk.class.getField(n); } catch (NoSuchFieldException e) { return null; } }).filter(java.util.Objects::nonNull).toArray(java.lang.reflect.Field[]::new);
+		if (marques.length == 0) return;
+		LevelChunk c = l.getChunkAt(p);
+		try { for (java.lang.reflect.Field f : marques) f.setBoolean(c, false); }
+		catch (IllegalAccessException e) { marques = new java.lang.reflect.Field[0]; }
 	}
 
 	// ───────── Faux spawners ─────────

@@ -419,7 +419,7 @@ def stash_noel():
                 e = math.hypot(x, z - c)
                 if .5 < e <= r:
                     bord = e > r - 1; a = b.r.random()
-                    b.p(x, y, z, 'spruce_leaves[persistent=true]' if not bord or a < .7 or (x + y + z) % 2 else ['red_concrete', 'gold_block', 'sea_lantern', 'ochre_froglight[axis=y]', 'light_blue_concrete', 'redstone_block'][(x * 7 + y * 3 + z * 5) % 6])
+                    b.p(x, y, z, 'spruce_leaves[persistent=true]' if not bord or a < .7 or (x + y + z) % 2 else b.r.choice(['red_concrete', 'gold_block', 'ochre_froglight[axis=y]', 'sea_lantern', 'glowstone', 'light_blue_concrete', 'redstone_block']))
     b.p(0, 16, c, 'ochre_froglight[axis=y]'); b.p(0, 17, c, 'end_rod[facing=up]')
     for i, f in ((1, 'east'), (-1, 'west')): b.p(i, 16, c, f'end_rod[facing={f}]')
     b.disque(0, 0, c, 5, 'red_wool'); b.disque(0, 0, c, 5, 'white_wool', True)

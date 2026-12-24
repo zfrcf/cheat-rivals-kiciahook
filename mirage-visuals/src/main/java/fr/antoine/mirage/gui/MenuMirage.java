@@ -605,7 +605,11 @@ public class MenuMirage extends Screen {
 				if (Corps.decale()) boutonLigne(g, t, "Revenir à mon personnage", false, () -> fermerPuis(() -> Corps.revenir(minecraft.player)));
 				List<String> tous = fichiers();
 				if (rubrique < 0) rubrique = Schemas.rubrique(c.fichier);
-				for (int i = 0, x = CX; i < 4; i++) { int n = i, w = i == 3 ? CX + CW - x : (CW - 12) * PARTS[i] / 100; bouton(g, t, RUBRIQUES[i], x, w, rubrique == i, () -> rubrique = n); x += w + 4; }
+				// Chaque onglet a la largeur de son texte en gras, le reste est partagé.
+				float[] larg = new float[4];
+				float reste = CW - 9;
+				for (int i = 0; i < 4; i++) reste -= larg[i] = Dessin.largeur(RUBRIQUES[i], true, .9f) + 9;
+				for (int i = 0, x = CX; i < 4; i++) { int n = i, w = i == 3 ? CX + CW - x : (int) Math.ceil(larg[i] + Math.max(0, reste) / 4); bouton(g, t, RUBRIQUES[i], x, w, rubrique == i, () -> rubrique = n); x += w + 3; }
 				cy += 24;
 				List<String> l = tous.stream().filter(n -> Schemas.rubrique(n) == rubrique).toList();
 				for (int i = 0; i < l.size(); i++) {
@@ -776,7 +780,6 @@ public class MenuMirage extends Screen {
 	private static final String[][] COULEURS = {{"light_purple", "Rose"}, {"dark_purple", "Violet"}, {"red", "Rouge"}, {"gold", "Or"}, {"yellow", "Jaune"}, {"green", "Vert"}, {"aqua", "Cyan"}, {"blue", "Bleu"}, {"white", "Blanc"}};
 	private static final String[][] GRADES = {{"camera", "Média"}, {"plus1", "+"}, {"plus2", "++"}, {"plus3", "+++"}, {"couronne", "Roi"}, {"etoile", "Étoile"}, {"texte", "Texte"}, {"aucun", "Aucun"}};
 	private static final String[] RUBRIQUES = {"Stashs", "Bases", "Créateurs", "Les miens"};
-	private static final int[] PARTS = {21, 20, 30, 29};
 	private static int rubrique = -1;
 	private static Kits.Kit kitVu;
 	private static String kitNom = "";

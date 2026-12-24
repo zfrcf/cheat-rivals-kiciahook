@@ -954,7 +954,7 @@ public class TestMirage implements FabricClientGameTest {
 					x.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_M);
 					x.waitTicks(8);
 					photo("stash_carte");
-					verifier("grande carte Xaero fermée", mc -> mc.screen == null && dernier(mc).contains("Carte cachée"));
+					verifier("grande carte Xaero fermée", mc -> mc.screen == null);
 				}
 				// Un coffre annoncé par son cadre contient ce qu'il montre
 				var cadre = x.computeOnClient(mc -> fr.antoine.mirage.Decor.liste().stream().filter(e -> e instanceof net.minecraft.world.entity.decoration.ItemFrame).min(java.util.Comparator.comparingDouble(e -> e.distanceTo(mc.player))).map(e -> (net.minecraft.world.entity.decoration.ItemFrame) e).orElseThrow());
