@@ -49,6 +49,29 @@ public final class Fantomes {
 		mettre(inv, i, v.getCount() <= n ? ItemStack.EMPTY : v.copyWithCount(v.getCount() - n));
 	}
 
+	private static boolean intouchable(int... cases) {
+		if (Corps.decale() || Vol.retenir()) return true;
+		for (int i : cases) if (a(i)) return true;
+		return false;
+	}
+
+	/** Touche Q : jeter un faux objet ne jette jamais le vrai qu'il cache. Renvoie true si rien ne doit partir au serveur. */
+	public static boolean jeter(LocalPlayer j, boolean tout) {
+		int i = j.getInventory().getSelectedSlot();
+		if (!intouchable(i)) return false;
+		if (a(i)) enlever(j.getInventory(), i, tout ? Integer.MAX_VALUE : 1);
+		return true;
+	}
+
+	/** Touche F : on échange ce qui se voit, pas les vrais objets. */
+	public static boolean changerDeMain(LocalPlayer j) {
+		Inventory inv = j.getInventory();
+		int i = inv.getSelectedSlot();
+		if (!intouchable(i, 40)) return false;
+		if (a(i) || a(40)) { ItemStack p = voir(i, inv.getItem(i)), q = voir(40, inv.getItem(40)); mettre(inv, i, q.copy()); mettre(inv, 40, p.copy()); }
+		return true;
+	}
+
 	/** Range visuellement une pile dans l'inventaire ; renvoie ce qui n'a pas tenu. */
 	public static int ranger(Inventory inv, ItemStack p) {
 		int reste = p.getCount();

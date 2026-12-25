@@ -6,6 +6,7 @@ import fr.antoine.mirage.Corps;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ServerboundPlayerInputPacket;
+import fr.antoine.mirage.Fantomes;
 import fr.antoine.mirage.Vol;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.client.player.LocalPlayer;
@@ -13,9 +14,13 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(LocalPlayer.class)
 abstract class LocalPlayerMixin {
+	@Inject(method = "drop(Z)Z", at = @At("HEAD"), cancellable = true)
+	private void mirage$jeter(boolean tout, CallbackInfoReturnable<Boolean> cir) { if (Fantomes.jeter((LocalPlayer) (Object) this, tout)) cir.setReturnValue(false); }
+
 	@Inject(method = "sendPosition", at = @At("HEAD"), cancellable = true)
 	private void mirage$retenir(CallbackInfo ci) { if (Vol.retenir()) ci.cancel(); else Corps.avancer((LocalPlayer) (Object) this); }
 

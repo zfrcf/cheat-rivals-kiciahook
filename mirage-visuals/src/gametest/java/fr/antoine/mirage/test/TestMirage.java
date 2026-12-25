@@ -434,6 +434,27 @@ public class TestMirage implements FabricClientGameTest {
 			photo("module_ah_vente");
 			x.runOnClient(mc -> { Fantomes.vider(); mc.player.getInventory().setSelectedSlot(0); Cfg.c.commandes = false; });
 		});
+		etape("Q et F ne touchent pas aux vrais objets", () -> {
+			java.util.function.Supplier<String> vrais = () -> s.computeOnServer(sv -> { var inv = sv.getPlayerList().getPlayers().get(0).getInventory(); return inv.getItem(0).getCount() + " " + inv.getItem(0).getItem() + " / " + inv.getItem(40).getItem(); });
+			String avant = vrais.get();
+			x.runOnClient(mc -> { Fantomes.vider(); mc.player.getInventory().setSelectedSlot(0); Fantomes.mettre(mc.player.getInventory(), 0, new ItemStack(Items.NETHERITE_INGOT, 64)); });
+			x.waitTicks(3);
+			x.getInput().pressKey(o -> o.keyDrop);
+			x.waitTicks(4);
+			verifier("un faux lingot de moins", mc -> Fantomes.voir(0, ItemStack.EMPTY).getCount() == 63);
+			x.getInput().pressKey(o -> o.keySwapOffhand);
+			x.waitTicks(4);
+			verifier("échange visuel", mc -> Fantomes.voir(40, ItemStack.EMPTY).is(Items.NETHERITE_INGOT) && Fantomes.voir(0, ItemStack.EMPTY).isEmpty());
+			if (!vrais.get().equals(avant)) throw new AssertionError("vrais objets touchés : " + avant + " → " + vrais.get());
+			x.runOnClient(mc -> Fantomes.vider());
+			// Sans faux objet, la touche marche comme d'habitude.
+			x.getInput().pressKey(o -> o.keyDrop);
+			x.waitTicks(4);
+			if (vrais.get().equals(avant)) throw new AssertionError("le vrai jet ne marche plus : " + vrais.get());
+			s.runCommand("item replace entity @a hotbar.0 with minecraft:diamond 5");
+			s.runCommand("kill @e[type=item]");
+			x.waitTicks(4);
+		});
 		etape("auto regear sans base", () -> {
 			taper("/mirage regear");
 			x.waitTicks(60);
@@ -984,6 +1005,9 @@ public class TestMirage implements FabricClientGameTest {
 				x.waitTicks(70);
 				photo("stash_regear");
 				verifier("rééquipé", mc -> Fantomes.a(36) && Fantomes.a(37) && Fantomes.a(38) && Fantomes.a(39) && Fantomes.voir(40, ItemStack.EMPTY).is(Items.TOTEM_OF_UNDYING) && Fantomes.a(0) && Fantomes.a(35) && Fantomes.armure(mc.player, 0) == 20);
+				x.getInput().pressKey(o -> o.keyDrop);
+				x.getInput().pressKey(o -> o.keySwapOffhand);
+				x.waitTicks(4);
 				// Échange avec un présentoir d'armure
 				var stand = x.computeOnClient(mc -> fr.antoine.mirage.Decor.liste().stream().filter(e -> e instanceof net.minecraft.world.entity.decoration.ArmorStand).map(e -> (net.minecraft.world.entity.decoration.ArmorStand) e).filter(e -> e.getY() < -59.5).findFirst().orElseThrow());
 				var porte = x.computeOnClient(mc -> stand.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).copy());
