@@ -1,5 +1,31 @@
 # Edit ykSolo
 
+## Version 3 (dossier `v3/`) : la version à utiliser
+
+Vertical 1080×1920, 60 i/s, 14,2 s, calé sur le son fourni par Antoine. **Aucune IA** : ni image, ni son, ni agrandissement.
+
+| Fichier | Rôle |
+|---|---|
+| `agrandir.py` | agrandit les images x4 par traitement classique (nettoyage JPEG, Lanczos, filtre de choc) |
+| `detourer.py` | sépare le personnage du décor (polygones tracés à la main + GrabCut) et rebouche le décor |
+| `base.py` | images, lumière de chaque plan, étalonnage |
+| `effets.py` | aura, rayons, particules, pluie, éclairs, éclats, onde de choc, finition, filigrane |
+| `edit_v3.py` | événements du son, découpage (`PLANS`), caméra, transitions, rendu |
+
+Images et son ne sont pas dans le dépôt (public). Pour refaire le rendu, mettre les images dans `v3/medias/src/` et le son dans `v3/medias/son.mp3`, puis :
+
+    pip install numpy opencv-python-headless pillow
+    cd v3
+    python3 agrandir.py medias/src medias/x4
+    python3 detourer.py medias/x4 medias/calques
+    python3 edit_v3.py                              # environ 6 min, sort sortie/yksolo-v3.mp4
+    python3 edit_v3.py plans 4 27                   # refait seulement ces plans, garde les autres
+    python3 edit_v3.py apercu dossier 2.8 5.9 11.9  # images isolées pour vérifier
+
+Autre son : mesurer ses temps forts et les reporter dans `COUPS`, `NOTES` et `PLANS`.
+
+## Versions précédentes
+
 Vidéo verticale 1080×1920, 30 i/s, 23 s, calée à 128 BPM.
 
 - `sortie/yksolo-edit.mp4` : version finale avec bande-son originale

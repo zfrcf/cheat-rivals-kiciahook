@@ -8,3 +8,7 @@ images/*
 !images/.gitkeep
 sortie/yksolo-jinwoo*
 sortie/yksolo-tiktok*
+
+v3/medias/
+v3/sortie/
+v3/__pycache__/
