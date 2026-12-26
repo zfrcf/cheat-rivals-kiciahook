@@ -1,0 +1,6 @@
+medias/**
+!medias/*/
+!medias/*/.gitkeep
+rendus/
+demo/
+__pycache__/
