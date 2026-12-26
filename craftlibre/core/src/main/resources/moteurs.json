@@ -1,59 +1,59 @@
 {
-  "base": "https://github.com/zfrcf/cheat-rivals-kiciahook/releases/download/craftlibre-moteurs-1/",
+  "base": "https://github.com/zfrcf/cheat-rivals-kiciahook/releases/download/craftlibre-moteurs-2/",
   "moteurs": [
     {
       "fichier": "java-17-arm64.zip",
       "version": 17,
       "arch": "arm64",
       "openjdk": "17.0.21.1",
-      "taille": 31215008,
-      "taille_installee": 92402879,
-      "sha256": "0c9e8e8c416091613cc10e73037b628160b248a4b5dc0354dd661f3a4c396a94"
+      "taille": 29968963,
+      "taille_installee": 90036951,
+      "sha256": "b07ed685394b13e4cddcd5d5fba185a407f0607c7b022ca79be5de95caf0d0c8"
     },
     {
       "fichier": "java-17-x86_64.zip",
       "version": 17,
       "arch": "x86_64",
       "openjdk": "17.0.21.1",
-      "taille": 31290153,
-      "taille_installee": 93151487,
-      "sha256": "1a2648b073b3b19019c23d74a838d1c75f2905bc3afa811824d13fe96ca1b6a9"
+      "taille": 30019116,
+      "taille_installee": 90690663,
+      "sha256": "f7b3725e8e803e71bb9e34d4007bf9d7c38f408271ad6327567968761da54ebc"
     },
     {
       "fichier": "java-21-arm64.zip",
       "version": 21,
       "arch": "arm64",
       "openjdk": "21.0.13.1",
-      "taille": 35852068,
-      "taille_installee": 112243872,
-      "sha256": "f9d3a553f20d8583eec5a5db80149e848c5c26f262de08d7a688739386d498e3"
+      "taille": 34607052,
+      "taille_installee": 109882056,
+      "sha256": "6ecd605243e62bf22955d0373a809df193b8c72653a24b7209086ed4ffde04cb"
     },
     {
       "fichier": "java-21-x86_64.zip",
       "version": 21,
       "arch": "x86_64",
       "openjdk": "21.0.13.1",
-      "taille": 36620927,
-      "taille_installee": 114311147,
-      "sha256": "0743d7a9ef93139d103d9b58fdc828b5ac8008460eb554b9a2cd5a5642e96ac8"
+      "taille": 35349635,
+      "taille_installee": 111849731,
+      "sha256": "b2384619036a334ada46b8330624dbe7d6bd1f4909dd5ea51728a7c88d7209ae"
     },
     {
       "fichier": "java-25-arm64.zip",
       "version": 25,
       "arch": "arm64",
       "openjdk": "25.0.5.1",
-      "taille": 36730109,
-      "taille_installee": 113532774,
-      "sha256": "962ac6c2df2eb1eae0e9e8cf5e8967b6639a430d7f93f02679379067eee94e75"
+      "taille": 35502291,
+      "taille_installee": 111221958,
+      "sha256": "f2628d9c2359942880e65e21fba4ac4901c48732640b0f3d976195db99cb5c43"
     },
     {
       "fichier": "java-25-x86_64.zip",
       "version": 25,
       "arch": "x86_64",
       "openjdk": "25.0.5.1",
-      "taille": 38007792,
-      "taille_installee": 118507662,
-      "sha256": "936b3758d33e72b70c2d922b628d79f6f6e5e6810f6a29a5419a0ca09176b5b0"
+      "taille": 36754220,
+      "taille_installee": 116090838,
+      "sha256": "b60bd4178ba4ed67799067242cd6d9b721be1eeedc4e48ac8559b17d791d99eb"
     }
   ]
 }
