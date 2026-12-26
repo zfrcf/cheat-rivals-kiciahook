@@ -15,9 +15,9 @@
       "version": 17,
       "arch": "x86_64",
       "openjdk": "17.0.21.1",
-      "taille": 30019116,
+      "taille": 30019115,
       "taille_installee": 90690663,
-      "sha256": "f7b3725e8e803e71bb9e34d4007bf9d7c38f408271ad6327567968761da54ebc"
+      "sha256": "c139aa0827555379ee51a74031838b9ae06212e6bce33ff3348c61f7190de428"
     },
     {
       "fichier": "java-21-arm64.zip",
@@ -26,7 +26,7 @@
       "openjdk": "21.0.13.1",
       "taille": 34607052,
       "taille_installee": 109882056,
-      "sha256": "6ecd605243e62bf22955d0373a809df193b8c72653a24b7209086ed4ffde04cb"
+      "sha256": "7b4bfee3eb68295e3622f433f9d7425cccbabde3c57c274044643641890ede21"
     },
     {
       "fichier": "java-21-x86_64.zip",
@@ -35,16 +35,16 @@
       "openjdk": "21.0.13.1",
       "taille": 35349635,
       "taille_installee": 111849731,
-      "sha256": "b2384619036a334ada46b8330624dbe7d6bd1f4909dd5ea51728a7c88d7209ae"
+      "sha256": "4e638e9cc0faa2da952f24783cfd2343692790b66b2c9bd8f7fe2f79b117c0c9"
     },
     {
       "fichier": "java-25-arm64.zip",
       "version": 25,
       "arch": "arm64",
       "openjdk": "25.0.5.1",
-      "taille": 35502291,
+      "taille": 35502290,
       "taille_installee": 111221958,
-      "sha256": "f2628d9c2359942880e65e21fba4ac4901c48732640b0f3d976195db99cb5c43"
+      "sha256": "8c0a9ba4259c768b9cbcd4b9ed44671a2911a5697c9f75a321feea7981e3f116"
     },
     {
       "fichier": "java-25-x86_64.zip",
