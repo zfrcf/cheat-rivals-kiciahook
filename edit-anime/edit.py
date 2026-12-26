@@ -74,11 +74,19 @@ def decouper(f):
 
 
 def lire_plan(dossier):
-    """plan.txt facultatif : une ligne par plan, « fichier début_en_secondes »."""
+    """plan.txt facultatif, une ligne par plan :
+       vidéo « fichier début_en_secondes » ; image « fichier | x y côté | x y côté »
+       (centre et côté du cadre en pixels de l'image, au début puis à la fin du plan)."""
     plans = []
     for l in (dossier / 'plan.txt').read_text(encoding='utf-8').splitlines():
         l = l.split('#')[0].strip()
         if not l: continue
+        if '|' in l:
+            nom, *cadres = [v.strip() for v in l.split('|')]
+            cadres = [tuple(float(v) for v in c.split()) for c in cadres]
+            if not (dossier / nom).exists(): sys.exit(f'plan.txt : fichier introuvable « {nom} »')
+            if any(len(c) != 3 for c in cadres): sys.exit(f'plan.txt : cadre invalide « {l} »')
+            plans.append((dossier / nom, 0., 1.6, (cadres[0], cadres[-1]))); continue
         nom, _, t = l.rpartition(' ')
         try: t = float(t)
         except ValueError: nom, t = l, 0.
@@ -130,6 +138,55 @@ def charger(plan, duree, taille):
     M = np.float32([[e, 0, -x * e], [0, e, -y * e]])
     if reprise % 2: M = np.float32([[-e, 0, W - 1 + x * e], [0, e, -y * e]])
     return [cv2.warpAffine(b, M, (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT) for b in brut], fps
+
+
+class Cadrage:
+    """Mouvement de caméra dans une image fixe, pris directement dans la version HD (dossier hd/) si elle existe."""
+    def __init__(self, plan, taille):
+        f, *_, (self.a, self.b) = plan[:4]; self.taille = taille; hd = f.parent / 'hd' / f'{f.stem}.png'
+        lire = lambda g: cv2.imdecode(np.fromfile(str(g), np.uint8), cv2.IMREAD_COLOR)
+        im = lire(f); w = im.shape[1]
+        if hd.exists(): im = lire(hd)
+        k = im.shape[1] / w; W, H = taille
+        # réduction préalable pour éviter le crénelage quand le cadre est plus grand que la sortie
+        q = min(1., 1.5 * W / (min(self.a[2], self.b[2]) * k))
+        if q < 1: im = cv2.resize(im, None, fx=q, fy=q, interpolation=cv2.INTER_AREA)
+        self.im, self.k = im, k * q
+
+    def __call__(self, u):
+        W, H = self.taille; h, w = self.im.shape[:2]; v = u + .12 * np.sin(2 * np.pi * u)
+        v = min(max(v, 0), 1); (x, y, s), (x2, y2, s2) = self.a, self.b
+        c = s * (s2 / s)**v; m = (c - s) / (s2 - s) if abs(s2 - s) > 1e-6 else v           # zoom à vitesse perçue constante
+        x, y, c = (x + (x2-x) * m) * self.k, (y + (y2-y) * m) * self.k, c * self.k
+        c = min(c, w, h * W / H); hc = c * H / W
+        x, y = np.clip(x, c/2, w - c/2), np.clip(y, hc/2, h - hc/2); e = W / c
+        return cv2.warpAffine(self.im, np.float32([[e, 0, W/2 - x*e], [0, e, H/2 - y*e]]), (W, H),
+                              flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT_101)
+
+
+def silhouette(im):
+    """Masque du sujet : fond uni rempli depuis les bords ; sinon GrabCut ; sinon zone minoritaire."""
+    H, W = im.shape[:2]; p = cv2.resize(im, (400, 400 * H // W), interpolation=cv2.INTER_AREA); h, w = p.shape[:2]
+    q, z = cv2.bilateralFilter(p, 7, 18, 5), np.zeros((h + 2, w + 2), np.uint8)
+    for x, y in [(x, 1) for x in range(1, w - 1, w // 12)] + [(x, y) for y in range(1, h // 2, h // 12) for x in (1, w - 2)]:
+        # un sujet qui touche le bord n'a pas la couleur des coins : on ne part pas de lui
+        loin = min(np.abs(q[y, x].astype(int) - q[1, k]).max() for k in (1, w - 2)) > 60
+        if not z[y + 1, x + 1] and not loin: cv2.floodFill(q, z, (x, y), 0, (3,) * 3, (3,) * 3, 4 | (255 << 8) | cv2.FLOODFILL_MASK_ONLY)
+    f = 255 - z[1:-1, 1:-1]                                  # non rempli = sujet ; on garde le plus gros bloc, trous bouchés
+    c, _ = cv2.findContours(cv2.morphologyEx(f, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+    if c:
+        f = cv2.drawContours(np.zeros((h, w), np.uint8), [max(c, key=cv2.contourArea)], -1, 255, -1)
+        if .15 < f.mean() / 255 < .8: return cv2.GaussianBlur(cv2.resize(f, (W, H), interpolation=cv2.INTER_CUBIC), (0, 0), 1.5)
+    m = np.full((h, w), cv2.GC_PR_FGD, np.uint8); b = w // 16
+    m[:b] = m[:, :b//2] = m[:, -b//2:] = cv2.GC_PR_BGD; m[:b, :] = cv2.GC_BGD
+    m[h//3:, w*2//5:w*3//5] = cv2.GC_FGD
+    cv2.setRNGSeed(1); cv2.grabCut(p, m, None, np.zeros((1, 65)), np.zeros((1, 65)), 5, cv2.GC_INIT_WITH_MASK)
+    m = np.where((m == 1) | (m == 3), 255, 0).astype(np.uint8)
+    m = cv2.medianBlur(m, 7)
+    if not .12 < m.mean() / 255 < .85:
+        _, m = cv2.threshold(cv2.GaussianBlur(cv2.cvtColor(p, cv2.COLOR_BGR2GRAY), (0, 0), 1), 0, 255, cv2.THRESH_BINARY_INV | cv2.THRESH_OTSU)
+        if m.mean() > 140: m = 255 - m
+    return cv2.GaussianBlur(cv2.resize(m, (W, H), interpolation=cv2.INTER_CUBIC), (0, 0), 2)
 
 
 # ---------- effets ----------
@@ -198,9 +255,7 @@ def transition(nom, A, B, u, du, sens):
         return r
     if nom == 'strobe':
         # silhouette claire du plan entrant qui clignote
-        g = cv2.GaussianBlur(cv2.cvtColor(B, cv2.COLOR_BGR2GRAY), (0, 0), 3)
-        _, m = cv2.threshold(g, 0, 255, cv2.THRESH_BINARY_INV | cv2.THRESH_OTSU)
-        if m.mean() > 140: m = 255 - m                          # le sujet est la zone minoritaire
+        m = silhouette(B)
         a = (m.astype(np.float32) / 255 * (.35, 1., .45, .8)[int(u * 3.99)])[..., None]
         return (A * (1-a) + 250 * a).astype(np.uint8)
     if nom == 'fondu':
@@ -211,7 +266,7 @@ def transition(nom, A, B, u, du, sens):
 class Etalonnage:
     def __init__(self, nom, taille):
         a = AMBIANCES.get(nom, AMBIANCES['neutre']); W, H = taille; x = np.arange(256) / 255.
-        s = x + .13 * np.sin(2 * np.pi * (x - .5)) / 1.6                                  # courbe en S
+        s = (x - .035 * np.sin(2 * np.pi * x)) * (1 - .06 * x**3)                                  # courbe en S
         self.lut = np.stack([np.clip(s * ((1-x) * o + x * l) * 255, 0, 255) for o, l in zip(a['ombres'], a['lumieres'])], 1).astype(np.uint8)[None]
         self.sat = a['sat']; yy, xx = np.mgrid[0:H, 0:W]
         r = np.hypot((xx - W/2) / W, (yy - H/2) / H)
@@ -222,8 +277,8 @@ class Etalonnage:
         g = cv2.cvtColor(cv2.cvtColor(im, cv2.COLOR_BGR2GRAY), cv2.COLOR_GRAY2BGR)
         im = cv2.addWeighted(im, self.sat, g, 1 - self.sat, 0)
         h, w = im.shape[:2]; p = cv2.resize(im, (w // 4, h // 4), interpolation=cv2.INTER_AREA)
-        halo = cv2.resize(cv2.GaussianBlur(cv2.subtract(p, (110,) * 4), (0, 0), 9), (w, h))
-        im = cv2.addWeighted(im, 1, halo, .28, 0)
+        halo = cv2.resize(cv2.GaussianBlur(cv2.subtract(p, (150,) * 4), (0, 0), 9), (w, h))
+        im = cv2.addWeighted(im, 1, halo, .10, 0)
         im = cv2.addWeighted(im, 1.35, cv2.GaussianBlur(im, (0, 0), 1.4), -.35, 0)         # netteté
         return cv2.multiply(im, self.vig, dtype=cv2.CV_8U)
 
@@ -235,8 +290,11 @@ def rendre(dossier, sortie, ambiance, audio, taille):
     cache, etal = {}, Etalonnage(ambiance, taille)
 
     def image(i, t):
-        if i not in cache: cache[i] = charger(plans[i], fins[i] - debuts[i] + .1, taille)
-        ims, fps = cache[i]; u = (t - debuts[i]) / (fins[i] - debuts[i])
+        cadre = isinstance(plans[i][3], tuple)
+        if i not in cache: cache[i] = Cadrage(plans[i], taille) if cadre else charger(plans[i], fins[i] - debuts[i] + .1, taille)
+        u = (t - debuts[i]) / (fins[i] - debuts[i])
+        if cadre: return cache[i](u)
+        ims, fps = cache[i]
         v = u + .10 * np.sin(2 * np.pi * u)                                               # rampe vite-lent-vite
         k = min(max(v, 0) * (fins[i] - debuts[i]) * fps, len(ims) - 1)
         return bouger(ims[int(k)], 1.03 + .05 * u)                                        # poussée lente continue

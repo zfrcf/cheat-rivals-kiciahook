@@ -1,0 +1,31 @@
+# fichier | x y côté (début) | x y côté (fin) — en pixels de l'image d'origine
+7.jpg | 178 300 150 | 178 285 130    #  0 doigt levé, très court
+4.jpg | 226 290 452 | 240 262 380    #  1 portrait, plan posé
+5.jpg | 277 277 554 | 272 235 450    #  2 bandeau, large
+6.jpg | 300 165 330 | 285 150 285    #  3 visage
+6.jpg | 243 122 140 | 243 122 118    #  4 oeil
+2.jpg | 230 236 400 | 226 226 447    #  5 mains devant le visage
+1.jpg | 290 165 330 | 290 150 300    #  6 large
+1.jpg | 290 115 210 | 290 118 185    #  7 rire
+5.jpg | 275 265 330 | 275 272 290    #  8 sourire
+4.jpg | 252 262 260 | 252 256 225    #  9 regard
+8.jpg | 368 960 736 | 368 940 690    # 10 mains et lunettes
+8.jpg | 358 880 400 | 358 870 350    # 11 regard par-dessus les lunettes
+7.jpg | 200 270 399 | 200 255 360    # 12 large, fond magenta
+7.jpg | 209 213 200 | 209 213 175    # 13 regard
+3.jpg | 150 150 300 | 150 165 262    # 14 aura
+2.jpg | 230 236 235 | 230 236 205    # 15 yeux qui brillent
+9.jpg | 480 480 929 | 470 500 860    # 16 profil (silhouette)
+9.jpg | 400 480 380 | 405 470 320    # 17 profil, oeil
+8.jpg | 368 1010 736 | 368 1000 700  # 18
+1.jpg | 335 120 235 | 330 120 215    # 19 main au bandeau
+5.jpg | 277 230 460 | 272 215 420    # 20
+6.jpg | 295 165 330 | 295 160 315    # 21 coupes rapides
+2.jpg | 224 224 447 | 226 230 425    # 22
+1.jpg | 200 205 220 | 200 200 200    # 23 pouce
+9.jpg | 520 620 929 | 500 600 860    # 24 fondu
+3.jpg | 147 176 175 | 147 176 162    # 25 regards alignés : oeil gauche au même endroit
+2.jpg | 230 236 290 | 230 236 285    # 26
+6.jpg | 289 122 230 | 289 122 220    # 27
+8.jpg | 358 853 420 | 358 853 405    # 28
+2.jpg | 230 236 290 | 230 236 235    # 29 dernier regard

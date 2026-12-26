@@ -1,6 +1,7 @@
 medias/**
 !medias/*/
 !medias/*/.gitkeep
+!medias/*/plan.txt
 rendus/
 demo/
 __pycache__/
