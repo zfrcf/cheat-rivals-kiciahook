@@ -50,5 +50,5 @@ jobs:
           jq -s --arg b "https://github.com/$GITHUB_REPOSITORY/releases/download/$T/" \
             '{base: $b, moteurs: .}' sortie/*.zip.json > moteurs.json
           cat moteurs.json
-          gh release create "$T" sortie/*.zip moteurs.json --target "$GITHUB_SHA" --latest=false \
+          gh release create "$T" sortie/*.zip moteurs.json --target "$GITHUB_REF_NAME" --latest=false \
             --title "Moteurs Java CraftLibre $NUMERO" --notes-file craftlibre/moteurs/LICENCES.md
