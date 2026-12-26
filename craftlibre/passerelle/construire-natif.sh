@@ -18,6 +18,8 @@ case "$ABI" in arm64-v8a) CIBLE=android-arm64;; x86_64) CIBLE=android-x86_64;; *
 git clone -q https://github.com/opencollab-incubator/libdatachannel-java src
 cd src && git checkout -q "$REV" && git submodule update -q --init --recursive
 ./gradlew -q --no-daemon compileJava   # génère le code JNI à partir des classes Java
+# Sans cela, CMake lirait l'OpenSSL de la machine de compilation et réclamerait ses dépendances.
+export PKG_CONFIG_LIBDIR="$TRAVAIL/ssl/lib/pkgconfig" PKG_CONFIG_PATH=
 cmake -S jni -B ../b -G Ninja -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
   -DANDROID_ABI="$ABI" -DANDROID_PLATFORM=android-$API -DANDROID_STL=c++_static -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DPROJECT_VERSION=0.24.6.0 -DENABLE_HARDENING=ON \

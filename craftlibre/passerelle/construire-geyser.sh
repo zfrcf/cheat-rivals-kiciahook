@@ -9,12 +9,14 @@
 # Usage : construire-geyser.sh <dossier de sortie>
 set -euo pipefail
 ICI="$(cd "$(dirname "$0")" && pwd)"; SORTIE="$(realpath -m "$1")"; mkdir -p "$SORTIE"
-RESEAU=b3e4ee0
+RESEAU=025864f                 # branche develop du 16/12/2026
+CORRECTIFS="6287061 b3e4ee0"   # les deux commits de la demande de fusion #115
 GEYSER="$(cat "$ICI/geyser.commit")"
 cd "$(mktemp -d)"
 
 git clone -q https://github.com/CloudburstMC/Network reseau
 (cd reseau && git fetch -q origin pull/115/head && git checkout -q "$RESEAU"
+ git -c user.name=craftlibre -c user.email=craftlibre@localhost cherry-pick $CORRECTIFS >/dev/null
  NETWORK_PUBLISH_VERSION=2.0.0.CR6-craftlibre ./gradlew -q --no-daemon publishToMavenLocal -x test -x javadoc)
 
 git clone -q https://github.com/GeyserMC/Geyser geyser

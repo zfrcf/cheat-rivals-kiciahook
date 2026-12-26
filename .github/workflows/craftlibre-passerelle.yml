@@ -38,3 +38,21 @@ jobs:
       - run: craftlibre/passerelle/construire-geyser.sh sortie
       - uses: actions/upload-artifact@v4
         with: { name: geyser, path: sortie }
+  publier:
+    needs: [natif, geyser]
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    env: { ETIQUETTE: craftlibre-passerelle-1 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: recu }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$ETIQUETTE" >/dev/null 2>&1; then echo "Déjà publiée."; exit 0; fi
+          mkdir sortie && cp recu/geyser/*.jar sortie/
+          for abi in arm64-v8a x86_64; do cp "recu/natif-$abi/$abi/libdatachannel-java.so" "sortie/libdatachannel-java-$abi.so"; done
+          python3 craftlibre/passerelle/manifeste.py sortie "https://github.com/$GITHUB_REPOSITORY/releases/download/$ETIQUETTE/" > sortie/passerelle.json
+          cat sortie/passerelle.json
+          gh release create "$ETIQUETTE" sortie/* --target "$GITHUB_REF_NAME" --latest=false --title "Passerelle Bedrock CraftLibre 1" --notes-file craftlibre/passerelle/LICENCES.md
