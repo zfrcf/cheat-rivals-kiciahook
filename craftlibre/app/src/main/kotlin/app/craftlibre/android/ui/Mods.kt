@@ -3,6 +3,7 @@ package app.craftlibre.android.ui
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -16,6 +17,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -82,8 +86,12 @@ private fun ColumnScope.Installes(v: Vue, liste: List<Extension>, mot: String, o
                     Text(e.titre, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (e.active) C.texte else C.discret)
                     Text(listOfNotNull(e.version.ifEmpty { null }, if (!e.active) "désactivé" else null, e.requisPar?.let { "pour $it" } ?: octets(e.taille)).joinToString(" · "), fontSize = 13.sp, color = C.discret, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                BoutonIcone(if (e.active) "arreter" else "demarrer", if (e.active) "Désactiver" else "Activer", { Gestionnaire.modrinth(v.s).activer(e, !e.active); onChange() }, taille = 44.dp, actif = libre)
-                Spacer(Modifier.width(6.dp))
+                Box(
+                    Modifier.heightIn(min = 48.dp).semantics { contentDescription = if (e.active) "Désactiver ${e.titre}" else "Activer ${e.titre}" }
+                        .clickable(enabled = libre, role = Role.Switch) { Gestionnaire.modrinth(v.s).activer(e, !e.active); onChange() },
+                    Alignment.Center,
+                ) { Levier(e.active) }
+                Spacer(Modifier.width(10.dp))
                 BoutonIcone("poubelle", "Supprimer", { aSupprimer = e }, taille = 44.dp, actif = libre)
             }
         }

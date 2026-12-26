@@ -210,10 +210,15 @@ fun Interrupteur(titre: String, detail: String?, valeur: Boolean, onChange: (Boo
             Text(titre, fontSize = 16.sp)
             if (detail != null) Aide(detail)
         }
-        // Un levier plutôt qu'une pastille ronde : même vocabulaire que le reste.
-        Box(Modifier.size(56.dp, 30.dp).clip(CoinsPixel(3.dp)).background(if (valeur) C.herbe else C.creux).padding(4.dp), contentAlignment = if (valeur) Alignment.CenterEnd else Alignment.CenterStart) {
-            Box(Modifier.size(24.dp, 22.dp).relief(if (valeur) Color.White else Color(0xFF6B747E)))
-        }
+        Levier(valeur)
+    }
+}
+
+/** Un levier plutôt qu'une pastille ronde : même vocabulaire que le reste. */
+@Composable
+fun Levier(valeur: Boolean, modifier: Modifier = Modifier) {
+    Box(modifier.size(56.dp, 30.dp).clip(CoinsPixel(3.dp)).background(if (valeur) C.herbe else C.creux).padding(4.dp), contentAlignment = if (valeur) Alignment.CenterEnd else Alignment.CenterStart) {
+        Box(Modifier.size(24.dp, 22.dp).relief(if (valeur) Color.White else Color(0xFF6B747E)))
     }
 }
 

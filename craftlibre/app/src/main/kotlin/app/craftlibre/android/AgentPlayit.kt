@@ -14,6 +14,8 @@ class AgentPlayit(private val binaire: File, private val surChangement: () -> Un
     @Volatile var enAttente = 0; private set
     @Volatile private var process: Process? = null
     @Volatile private var voulu = false
+    /** Un arrêt suivi aussitôt d'un départ ne doit pas laisser deux boucles vivantes. */
+    @Volatile private var tour = 0
 
     val enMarche get() = voulu
 
@@ -21,7 +23,8 @@ class AgentPlayit(private val binaire: File, private val surChangement: () -> Un
     fun demarrer(cle: String) {
         if (voulu) return
         voulu = true
-        Thread({ boucle(cle) }, "agent-playit").apply { isDaemon = true }.start()
+        val mien = ++tour
+        Thread({ boucle(cle, mien) }, "agent-playit").apply { isDaemon = true }.start()
     }
 
     @Synchronized
@@ -32,18 +35,19 @@ class AgentPlayit(private val binaire: File, private val surChangement: () -> Un
         surChangement()
     }
 
-    private fun boucle(cle: String) {
-        while (voulu) {
+    private fun boucle(cle: String, mien: Int) {
+        while (voulu && tour == mien) {
             try {
                 val p = ProcessBuilder(binaire.path).redirectErrorStream(true)
                     .apply { environment()["CRAFTLIBRE_PLAYIT_CLE"] = cle }.start()
                 process = p
-                if (!voulu) p.destroy()
+                if (!voulu || tour != mien) p.destroy()
                 p.inputStream.bufferedReader().forEachLine(::lire)
                 p.waitFor()
             } catch (e: Exception) {
                 message = "L'agent playit.gg n'a pas pu démarrer (${e.message})."
             }
+            if (tour != mien) return
             connecte = false
             surChangement()
             if (voulu) Thread.sleep(5_000)
