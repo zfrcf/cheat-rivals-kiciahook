@@ -11,6 +11,16 @@ object Compatibilite {
     /** Forge et NeoForge n'ont pas d'équivalent serveur ; de toute façon leurs mods imposent la même version à tous. */
     fun possible(loader: Loader) = loader in listOf(Loader.PAPER, Loader.PURPUR, Loader.FABRIC, Loader.QUILT)
 
+    /**
+     * Plus ancien jeu admis. Sur Fabric et Quilt, Fabric API pose dès l'entrée une question à laquelle
+     * les jeux d'avant la 1.20.2 ne répondent pas : ils restent bloqués (constaté sur 26.4.1).
+     */
+    fun depuis(loader: Loader): String? = when {
+        !possible(loader) -> null
+        loader.dossierExtensions == "plugins" -> "1.8"
+        else -> "1.21"
+    }
+
     fun projets(loader: Loader): List<String> = when {
         !possible(loader) -> emptyList()
         loader.dossierExtensions == "plugins" -> PLUGINS

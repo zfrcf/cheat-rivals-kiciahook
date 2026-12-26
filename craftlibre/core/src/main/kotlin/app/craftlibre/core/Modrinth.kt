@@ -55,7 +55,12 @@ class Modrinth(private val dossier: File, private val serveur: Serveur) {
         val toutes = Http.liste("$API/project/$projet/version?loaders=$l&game_versions=$v").objets()
         fun precision(o: JSONObject) = o.getJSONArray("loaders").textes().minOf { x -> loader.modrinth.indexOf(x).let { if (it < 0) 99 else it } }
         fun stabilite(o: JSONObject) = listOf("release", "beta", "alpha").indexOf(o.optString("version_type"))
-        return toutes.sortedWith(compareBy({ stabilite(it) }, { precision(it) })).firstOrNull()
+        // Les pièces de la famille Via appellent leurs fonctions internes : mélanger une version stable de
+        // l'une et une version du jour de l'autre éjecte les joueurs. On les prend toutes au plus récent.
+        val memeJour = toutes.firstOrNull()?.getString("project_id") in FAMILLE_VIA
+        val ordre = if (memeJour) compareByDescending<JSONObject> { it.getString("date_published") }.thenBy { precision(it) }
+        else compareBy({ stabilite(it) }, { precision(it) })
+        return toutes.sortedWith(ordre).firstOrNull()
     }
 
     /**
@@ -157,7 +162,11 @@ class Modrinth(private val dossier: File, private val serveur: Serveur) {
     private fun lireRegistre() = runCatching { JSONObject(fiche.readText()) }.getOrDefault(JSONObject())
     private fun nomSur(n: String) = n.substringAfterLast('/').substringAfterLast('\\').replace(Regex("""[^\w.+\- ()\[\]]"""), "_").trimStart('.')
 
-    companion object { private const val API = "https://api.modrinth.com/v2" }
+    companion object {
+        private const val API = "https://api.modrinth.com/v2"
+        /** ViaVersion, ViaBackwards, ViaRewind. */
+        private val FAMILLE_VIA = setOf("P1OZGk5p", "NpvuJQoq", "TbHIxhx5")
+    }
 }
 
 private fun JSONObject.texte(cle: String): String? = if (isNull(cle)) null else optString(cle).ifEmpty { null }

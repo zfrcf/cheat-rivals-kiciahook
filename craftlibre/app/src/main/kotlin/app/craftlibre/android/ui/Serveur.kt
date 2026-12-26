@@ -122,7 +122,7 @@ private fun OngletAccueil(v: Vue, onPlayit: () -> Unit) {
         val depuis = if (v.tourne && v.demarreA > 0) (System.currentTimeMillis() - v.demarreA) / 60_000 else -1
         listOf(
             "Loader" to "${v.s.loader.nom} ${v.s.version}" + if (v.s.loader != Loader.VANILLA && v.s.versionLoader.isNotEmpty()) " (${v.s.versionLoader})" else "",
-            "Versions admises" to if (v.s.toutesVersions && Compatibilite.possible(v.s.loader)) "Toutes en Java, sauf si un mod en impose une" else "Java ${v.s.version} seulement",
+            "Versions admises" to (Compatibilite.depuis(v.s.loader)?.takeIf { v.s.toutesVersions }?.let { "Java $it et plus, sauf si un mod en impose une" } ?: "Java ${v.s.version} seulement"),
             "Mémoire" to if (v.memoireMo > 0) "${go(v.memoireMo)} utilisés, ${go(v.s.ramMo)} pour le jeu" else "${go(v.s.ramMo)} réservés",
             "En marche depuis" to when { depuis < 0 -> "–"; depuis < 60 -> "$depuis min"; else -> "${depuis / 60} h ${depuis % 60} min" },
         ).forEach { (a, b) ->
@@ -268,7 +268,8 @@ private fun GrilleCommandes(commandes: List<Commande>, actif: Boolean, onChoix: 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FeuilleCommande(v: Vue, c: Commande, connus: Map<String, String>, onFermer: () -> Unit, onEnvoyer: (List<String>) -> Unit) {
-    val valeurs = remember { mutableStateMapOf<String, String>().apply { putAll(connus) } }
+    // Les nombres partent avec une valeur : le bouton ne reste pas grisé pour une question hors écran.
+    val valeurs = remember { mutableStateMapOf<String, String>().apply { if (c.champs.size > 1) c.champs.filterIsInstance<Champ.Nombre>().forEach { put(it.cle, "${it.valeurs.first()}") }; putAll(connus) } }
     val champs = c.champs.filter { it.cle !in connus }
     // Une seule question à choix : toucher la réponse suffit.
     val direct = champs.size == 1 && !c.delicate

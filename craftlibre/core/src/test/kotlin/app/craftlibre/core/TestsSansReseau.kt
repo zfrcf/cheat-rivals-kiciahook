@@ -14,6 +14,7 @@ class TestsSansReseau {
         assertTrue(comparerVersions("1.21.11", "1.21.9") > 0)
         assertEquals(0, comparerVersions("26.4", "26.4.0"))
         assertFalse(versionStable("26.4-rc-2"))
+        assertEquals("0.31.0-beta.10", listOf("0.20.0-beta.9", "0.24.0", "0.31.0-beta.9", "0.31.0-beta.10").maxWithOrNull(Catalogue::comparerLoaders))
     }
 
     @Test fun neoForgeVersMinecraft() {

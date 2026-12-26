@@ -71,7 +71,10 @@ class EssaiSurAppareil {
         val v = attendre(420, "démarrage", id) { it.etat == Etat.EN_LIGNE }
         dire("$loader $version en ligne en ${(System.currentTimeMillis() - t1) / 1000}s, ${v.memoireMo} Mo")
         val port = Gestionnaire.serveur(id)!!.port
-        dire("ping : ${Ping.interroger("127.0.0.1:$port", 20_000)}")
+        // Juste après « Done », un gros serveur peut encore couper une connexion : le jeu réessaie, nous aussi.
+        val reponse = (1..4).firstNotNullOfOrNull { runCatching { Ping.interroger("127.0.0.1:$port", 20_000) }.onFailure { Thread.sleep(3_000) }.getOrNull() }
+        assertNotNull("le serveur ne répond pas", reponse)
+        dire("ping : $reponse")
         val p = Gestionnaire.processus(id)!!
         assertNotNull("commande sans réponse", p.commandeEtAttendre("time set day", Regex("Set .*time", RegexOption.IGNORE_CASE), 20))
         val copie = Gestionnaire.sauvegardes(id).creer(p)
@@ -114,7 +117,7 @@ class EssaiSurAppareil {
         toucher("Essai Fabric"); photo("11-serveur")
         toucher("Commandes"); photo("12-commandes")
         toucher("Donner"); photo("13-donner")
-        toucher("Tout le monde"); toucher("Diamant"); toucher("64"); photo("14-donner-rempli")
+        toucher("Tout le monde"); toucher("64"); toucher("Diamant"); photo("14-donner-rempli")
         ecran.pressBack(); ecran.waitForIdle()
         toucher("Jour"); photo("15-reponse")
         toucher("Console"); photo("16-console")

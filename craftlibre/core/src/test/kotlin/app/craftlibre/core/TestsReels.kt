@@ -131,7 +131,12 @@ class TestsReels {
         }
     }
     @Test fun toutesVersionsPaper() = toutesVersions(Loader.PAPER, "26.4.1", 26109)
-    @Test fun toutesVersionsFabric() = toutesVersions(Loader.FABRIC, "26.4.1", 26110)
+    /** Fabric et Quilt démarrent bien avec la famille Via, et annoncent au jeu sa propre version. */
+    private fun viaSur(loader: Loader, mc: String, port: Int) = lancer(loader, mc, port, null, { d, s -> println("  via : " + Compatibilite.installer(Modrinth(d, s), loader)) }) { _, _ ->
+        assertEquals(767, Ping.interroger("127.0.0.1:$port", protocole = 767).protocole)
+    }
+    @Test fun viaFabric() = viaSur(Loader.FABRIC, "26.4.1", 26110)
+    @Test fun viaQuilt() = viaSur(Loader.QUILT, "1.21.11", 26111)
 
     @Test fun catalogueComplet() {
         if (!reel) return

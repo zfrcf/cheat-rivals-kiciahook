@@ -58,13 +58,22 @@ object Catalogue {
         }
         Loader.PURPUR -> Http.objet("$PURPUR/$mc").getJSONObject("builds").getString("latest")
         Loader.FABRIC -> premierStable("$FABRIC/loader/$mc")
-        Loader.QUILT -> premierStable("$QUILT/loader/$mc")
+        // La liste de Quilt n'est pas triée, et sa dernière version « stable » (2024) refuse les mods Fabric récents.
+        Loader.QUILT -> Http.liste("$QUILT/loader/$mc").objets().map { it.getJSONObject("loader").getString("version") }.maxWithOrNull(::comparerLoaders)
+            ?: throw ErreurClaire("Quilt n'existe pas encore pour cette version.")
         Loader.NEOFORGE -> Http.objet(NEOFORGE).getJSONArray("versions").textes().filter { minecraftDeNeoForge(it) == mc }.let { v ->
             v.lastOrNull { !it.contains('-') } ?: v.lastOrNull() ?: throw ErreurClaire("NeoForge n'existe pas pour Minecraft $mc.")
         }
         Loader.FORGE -> Http.objet(FORGE).getJSONObject("promos").let { p ->
             p.optString("$mc-recommended").ifEmpty { p.optString("$mc-latest") }.ifEmpty { throw ErreurClaire("Forge n'existe pas pour Minecraft $mc.") }
         }
+    }
+
+    /** 0.31.0-beta.9 < 0.31.0 ; 0.31.0-beta.2 < 0.31.0-beta.10. */
+    internal fun comparerLoaders(a: String, b: String): Int {
+        comparerVersions(a, b).let { if (it != 0) return it }
+        fun rang(v: String) = if ('-' in v) v.substringAfterLast('.').toIntOrNull() ?: 0 else Int.MAX_VALUE
+        return rang(a).compareTo(rang(b))
     }
 
     private fun premierStable(url: String): String {

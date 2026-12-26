@@ -202,7 +202,8 @@ fun EcranAide(onRetour: () -> Unit, onPlayit: () -> Unit) {
             Bouton(if (p.lie) "Gérer la liaison" else "Relier à playit.gg", onPlayit, Modifier.fillMaxWidth(), "planete", C.pierreClaire)
             Titre("Bon à savoir")
             listOf(
-                "Le serveur est pour Minecraft Java. Les joueurs de Switch, console ou mobile (Bedrock) ont besoin des plugins Geyser et Floodgate, et d'un second tunnel.",
+                "Avec Paper ou Purpur, tes amis en Java entrent avec n'importe quelle version depuis la 1.8. Avec Fabric ou Quilt, à partir de la 1.21.",
+                "Switch, consoles et mobiles (Minecraft Bedrock) : pas encore possible dans cette version, c'est en préparation.",
                 "Le premier démarrage est long : le téléphone fabrique le monde. Les suivants sont bien plus rapides.",
                 "Avec une adresse publique, tous les joueurs semblent venir du même endroit : bannis par pseudo, jamais par adresse IP.",
                 "Paper est le choix le plus fluide pour un téléphone. Forge et NeoForge demandent beaucoup de mémoire.",

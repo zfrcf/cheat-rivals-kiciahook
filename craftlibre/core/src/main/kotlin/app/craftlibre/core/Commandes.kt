@@ -79,7 +79,7 @@ object Commandes {
             joueurs("creatif", "Créatif", "gamemode creative {joueur}", champs = listOf(joueur))
             joueurs("pioche", "Survie", "gamemode survival {joueur}", champs = listOf(joueur))
             joueurs("oeil", "Spectateur", "gamemode spectator {joueur}", champs = listOf(joueur))
-            joueurs("coffre", "Donner", "give {joueur} minecraft:{objet} {nombre}", champs = listOf(joueur, Champ.Choix("objet", "Quel objet ?", objets), Champ.Nombre("nombre", "Combien ?", listOf(1, 8, 16, 32, 64))))
+            joueurs("coffre", "Donner", "give {joueur} minecraft:{objet} {nombre}", champs = listOf(joueur, Champ.Nombre("nombre", "Combien ?", listOf(1, 8, 16, 32, 64)), Champ.Choix("objet", "Quel objet ?", objets)))
             if (v113) joueurs("coeur", "Soigner", "effect give {joueur} minecraft:instant_health 1 10 true", "effect give {joueur} minecraft:saturation 3 10 true", champs = listOf(joueur))
             else joueurs("coeur", "Soigner", "effect {joueur} minecraft:instant_health 1 10", "effect {joueur} minecraft:saturation 3 10", champs = listOf(joueur))
             joueurs("perle", "Téléporter", "tp {joueur} {cible}", champs = listOf(Champ.Joueur("joueur", "Qui déplacer ?"), Champ.Joueur("cible", "Vers quel joueur ?", tous = false)))
