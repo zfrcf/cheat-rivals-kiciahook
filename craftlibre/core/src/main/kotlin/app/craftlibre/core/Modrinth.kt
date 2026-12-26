@@ -68,11 +68,14 @@ class Modrinth(private val dossier: File, private val serveur: Serveur) {
         val ajoutes = mutableListOf<String>()
         val faits = mutableSetOf<String>()
 
-        fun poser(id: String, version: JSONObject?, requisPar: String?) {
-            if (!faits.add(id)) return
+        fun poser(ref: String, version: JSONObject?, requisPar: String?) {
+            if (ref in faits || (requisPar != null && fichierDe(registre, ref) != null)) return
+            // [ref] peut être un nom court (« viaversion ») : tout est rangé sous l'identifiant du projet.
+            val p = Http.objet("$API/project/$ref")
+            val id = p.getString("id")
+            faits += ref
+            if (!faits.add(id) && ref != id) return
             val dejaLa = fichierDe(registre, id)
-            if (requisPar != null && dejaLa != null) return
-            val p = Http.objet("$API/project/$id")
             val titre = p.getString("title")
             val v = version ?: meilleure(id)
             if (v == null) {

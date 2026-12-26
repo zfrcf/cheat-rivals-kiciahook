@@ -11,7 +11,7 @@ class TestsReels {
     private val temp = File(System.getProperty("java.io.tmpdir"), "craftlibre-reel")
     private fun java(v: Int) = CommandeJava("/usr/lib/jvm/java-$v-openjdk-amd64/bin/java")
 
-    private fun lancer(loader: Loader, mc: String, port: Int, extension: String? = null, essai: (Processus, File) -> Unit = { _, _ -> }) {
+    private fun lancer(loader: Loader, mc: String, port: Int, extension: String? = null, avant: (File, Serveur) -> Unit = { _, _ -> }, essai: (Processus, File) -> Unit = { _, _ -> }) {
         if (!reel) return
         val d = File(temp, "${loader.id}-$mc").apply { deleteRecursively(); mkdirs() }
         val s = Serveur(nom = "Essai é ${loader.nom}", loader = loader, version = mc, versionLoader = Catalogue.versionLoader(loader, mc), java = Catalogue.java(mc), ramMo = 1400, port = port)
@@ -20,6 +20,7 @@ class TestsReels {
         i.preparer(Depart(mondePlat = true, comptesOfficiels = false))
         Proprietes(File(d, "server.properties")).apply { this["server-port"] = "$port"; enregistrer() }
         extension?.let { println("$loader $mc extensions : " + Modrinth(d, s).installer(it)) }
+        avant(d, s)
         assertTrue(i.complet())
         val p = Processus(d, i.ligne(), emptyMap())
         val debut = System.currentTimeMillis()
@@ -59,13 +60,78 @@ class TestsReels {
         println("sauvegarde à chaud : ${c.taille} octets")
         assertTrue(p.console.any { it.texte.contains("Saved the game", true) })
     }
-    @Test fun paperRecent() = lancer(Loader.PAPER, "26.4.1", 26102, "viaversion", commandes("26.4.1", Loader.PAPER))
-    @Test fun purpur() = lancer(Loader.PURPUR, "1.21.11", 26103, null, commandes("1.21.11", Loader.PURPUR))
-    @Test fun neoforge() = lancer(Loader.NEOFORGE, "1.21.1", 26104, "ferrite-core", commandes("1.21.1", Loader.NEOFORGE))
-    @Test fun forge() = lancer(Loader.FORGE, "1.20.1", 26105, "ferrite-core", commandes("1.20.1", Loader.FORGE))
-    @Test fun quilt() = lancer(Loader.QUILT, "1.21.1", 26106, null, commandes("1.21.1", Loader.QUILT))
-    @Test fun vanillaAncien() = lancer(Loader.VANILLA, "1.12.2", 26107, null, commandes("1.12.2", Loader.VANILLA))
-    @Test fun paperAncien() = lancer(Loader.PAPER, "1.16.5", 26108, null, commandes("1.16.5", Loader.PAPER))
+    @Test fun paperRecent() = lancer(Loader.PAPER, "26.4.1", 26102, "viaversion", essai = commandes("26.4.1", Loader.PAPER))
+    @Test fun purpur() = lancer(Loader.PURPUR, "1.21.11", 26103, null, essai = commandes("1.21.11", Loader.PURPUR))
+    @Test fun neoforge() = lancer(Loader.NEOFORGE, "1.21.1", 26104, "ferrite-core", essai = commandes("1.21.1", Loader.NEOFORGE))
+    @Test fun forge() = lancer(Loader.FORGE, "1.20.1", 26105, "ferrite-core", essai = commandes("1.20.1", Loader.FORGE))
+    @Test fun quilt() = lancer(Loader.QUILT, "1.21.1", 26106, null, essai = commandes("1.21.1", Loader.QUILT))
+    @Test fun vanillaAncien() = lancer(Loader.VANILLA, "1.12.2", 26107, null, essai = commandes("1.12.2", Loader.VANILLA))
+    @Test fun paperAncien() = lancer(Loader.PAPER, "1.16.5", 26108, null, essai = commandes("1.16.5", Loader.PAPER))
+
+    /**
+     * Un joueur minimal pour les jeux 1.8, 1.12 et 1.16 : salue, donne son pseudo, puis répond comme un
+     * vrai jeu aux vérifications du serveur (transactions et signaux de présence).
+     */
+    private class Joueur(port: Int, private val protocole: Int, pseudo: String) : java.io.Closeable {
+        private val s = java.net.Socket("127.0.0.1", port).apply { soTimeout = 30_000 }
+        private val e = java.io.DataInputStream(s.getInputStream().buffered())
+        private var compression = -1
+        // Numéros des paquets : transaction reçue, transaction envoyée, présence reçue, présence envoyée.
+        private val n = mapOf(47 to listOf(0x32, 0x0F, 0x00, 0x00), 340 to listOf(0x11, 0x05, 0x1F, 0x0B), 754 to listOf(0x11, 0x07, 0x1F, 0x10)).getValue(protocole)
+
+        init {
+            envoyer { v(0); v(protocole); t("localhost"); write(port shr 8); write(port and 255); v(2) }
+            envoyer { v(0); t(pseudo) }
+            while (true) {
+                val d = recevoir()
+                val id = d.v()
+                if (id == 3) compression = d.v() else { check(id == 2) { "protocole $protocole refusé (réponse $id)" }; break }
+            }
+            Thread { runCatching { while (true) repondre(recevoir()) } }.apply { isDaemon = true; start() }
+        }
+
+        private fun repondre(d: java.io.DataInputStream) {
+            when (d.v()) {
+                n[0] -> { val fenetre = d.readByte().toInt(); val numero = d.readShort().toInt(); if (!d.readBoolean()) envoyer { v(n[1]); write(fenetre); write(numero shr 8); write(numero); write(1) } }
+                n[2] -> { val reste = d.readBytes(); envoyer { v(n[3]); write(reste) } }
+            }
+        }
+
+        private fun recevoir(): java.io.DataInputStream {
+            val brut = ByteArray(e.v()).also { e.readFully(it) }
+            if (compression < 0) return java.io.DataInputStream(brut.inputStream())
+            val d = java.io.DataInputStream(brut.inputStream())
+            return if (d.v() == 0) d else java.io.DataInputStream(java.util.zip.InflaterInputStream(d))
+        }
+
+        @Synchronized private fun envoyer(b: java.io.ByteArrayOutputStream.() -> Unit) {
+            val c = java.io.ByteArrayOutputStream().apply { if (compression >= 0) v(0); b() }.toByteArray()
+            s.getOutputStream().write(java.io.ByteArrayOutputStream().apply { v(c.size); write(c) }.toByteArray())
+        }
+
+        private fun java.io.ByteArrayOutputStream.v(x: Int) { var r = x; while (r and 0x7f.inv() != 0) { write(r and 0x7f or 0x80); r = r ushr 7 }; write(r) }
+        private fun java.io.ByteArrayOutputStream.t(x: String) { v(x.length); write(x.toByteArray()) }
+        private fun java.io.DataInputStream.v(): Int { var r = 0; for (i in 0..4) { val b = readUnsignedByte(); r = r or ((b and 127) shl 7 * i); if (b and 128 == 0) return r }; error("varint") }
+        override fun close() = s.close()
+    }
+
+    private fun toutesVersions(loader: Loader, mc: String, port: Int) = lancer(loader, mc, port, null, { d, s -> println("  via : " + Compatibilite.installer(Modrinth(d, s), loader)) }) { p, _ ->
+        mapOf("1.8.9" to 47, "1.12.2" to 340, "1.16.5" to 754).forEach { (jeu, proto) ->
+            assertEquals(proto, Ping.interroger("127.0.0.1:$port", protocole = proto).protocole, "version $jeu non annoncée")
+            val pseudo = "Joueur" + jeu.filter { it.isDigit() }
+            Joueur(port, proto, pseudo).use {
+                val fin = System.currentTimeMillis() + 15_000
+                while (pseudo !in p.joueurs && System.currentTimeMillis() < fin) Thread.sleep(50)
+                assertTrue(pseudo in p.joueurs, "$jeu : pas vu arriver\n" + p.console.takeLast(15).joinToString("\n") { it.texte })
+            }
+            val fin = System.currentTimeMillis() + 40_000
+            while (pseudo in p.joueurs && System.currentTimeMillis() < fin) Thread.sleep(50)
+            assertFalse(pseudo in p.joueurs, "$jeu : départ non vu")
+            println("  $loader $mc : jeu $jeu entré, vu, puis reparti")
+        }
+    }
+    @Test fun toutesVersionsPaper() = toutesVersions(Loader.PAPER, "26.4.1", 26109)
+    @Test fun toutesVersionsFabric() = toutesVersions(Loader.FABRIC, "26.4.1", 26110)
 
     @Test fun catalogueComplet() {
         if (!reel) return

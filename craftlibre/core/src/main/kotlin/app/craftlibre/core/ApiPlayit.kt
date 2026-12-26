@@ -50,19 +50,44 @@ object ApiPlayit {
         )
     }
 
-    fun creerTunnel(cle: String, agentId: String, nom: String, port: Int): String {
+    /**
+     * Les tunnels du compte, lus à la source : ceux de [donnees] passent par un cache et un tunnel
+     * tout juste créé peut y manquer, ce qui ferait créer des doublons.
+     */
+    fun tunnelsDuCompte(cle: String): List<Tunnel> =
+        (appeler("/v1/tunnels/list", JSONObject(), cle) as JSONObject).getJSONArray("tunnels").objets().map { t ->
+            val champs = t.optJSONObject("origin")?.optJSONObject("details")?.optJSONObject("config_data")?.optJSONArray("fields")?.objets().orEmpty()
+                .associate { it.getString("name") to it.getString("value") }
+            Tunnel(t.getString("id"), t.optString("name"), "", t.optBoolean("user_enabled", true), champs["local_port"]?.toIntOrNull())
+        }
+
+    fun creerTunnel(cle: String, agentId: String, nom: String, port: Int): String = try {
+        appeler("/v1/tunnels/create", corpsCreation(agentId, nom, port), cle)
+    } catch (e: ErreurApi) {
+        // Le plugin officiel et l'agent officiel décrivent la même requête avec des noms différents.
+        if (e.type != "validation") throw e
+        appeler("/v1/tunnels/create", corpsCreationAgent(agentId, nom, port), cle)
+    }.let { (it as JSONObject).getString("id") }
+
+    private fun origine(agentId: String, port: Int): JSONObject {
         val champs = JSONArray()
             .put(JSONObject().put("name", "local_ip").put("value", "127.0.0.1"))
             .put(JSONObject().put("name", "local_port").put("value", port.toString()))
-        val corps = JSONObject()
-            .put("ports", JSONObject().put("type", "tunnel-type").put("details", "minecraft-java"))
-            .put("origin", JSONObject().put("type", "agent").put("data", JSONObject().put("agent_id", agentId).put("config", JSONObject().put("fields", champs))))
-            .put("enabled", true)
-            .put("alloc", JSONObject.NULL)
-            .put("name", nom)
-            .put("firewall_id", JSONObject.NULL)
-        return (appeler("/v1/tunnels/create", corps, cle) as JSONObject).getString("id")
+        return JSONObject().put("type", "agent").put("data", JSONObject().put("agent_id", agentId).put("config", JSONObject().put("fields", champs)))
     }
+
+    private fun region() = JSONObject().put("type", "region").put("details", JSONObject().put("region", "global").put("port", JSONObject.NULL))
+    private fun genre() = JSONObject().put("type", "tunnel-type").put("details", "minecraft-java")
+
+    /** Format du plugin Minecraft officiel (playit-minecraft-plugin 1.1.2). */
+    internal fun corpsCreation(agentId: String, nom: String, port: Int): JSONObject = JSONObject()
+        .put("name", nom).put("protocol", genre()).put("origin", origine(agentId, port)).put("endpoint", region())
+        .put("enabled", true).put("firewall_id", JSONObject.NULL)
+
+    /** Format de la bibliothèque de l'agent officiel (playit-agent 2.1.1). */
+    internal fun corpsCreationAgent(agentId: String, nom: String, port: Int): JSONObject = JSONObject()
+        .put("name", nom).put("ports", genre()).put("origin", origine(agentId, port)).put("alloc", region())
+        .put("enabled", true).put("firewall_id", JSONObject.NULL)
 
     fun supprimerTunnel(cle: String, id: String) { appeler("/tunnels/delete", JSONObject().put("tunnel_id", id), cle) }
 
@@ -72,7 +97,7 @@ object ApiPlayit {
         e.detail in listOf("EmailMustBeVerified", "GuestAccountNotAllowed") -> "playit.gg demande un compte avec une adresse e-mail vérifiée pour créer un tunnel."
         e.type == "auth" -> "playit.gg ne reconnaît plus ce téléphone : il faut refaire la liaison."
         e.detail == "RequiresVerifiedAccount" -> "playit.gg demande un compte avec une adresse e-mail vérifiée pour créer un tunnel."
-        e.detail == "RequiresPlayitPremium" || e.detail == "InvalidPortCount" -> "La limite de tunnels gratuits de ton compte playit.gg est atteinte."
+        e.detail in listOf("AccountTunnelLimitReached", "AccountUnassignedTunnelLimitReached", "RequiresPlayitPremium") -> "La limite de tunnels gratuits de ton compte playit.gg est atteinte : supprimes-en un sur leur site."
         else -> "playit.gg a refusé (${e.detail})."
     }
 

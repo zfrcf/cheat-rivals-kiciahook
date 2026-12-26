@@ -21,7 +21,8 @@ object Journal {
     private val tchat = Regex("""^(\[Not Secure] )?<[^>]+> .*""")
 
     fun nettoyer(brut: String) = brut.replace(ansi, "").replace("\r", "").removePrefix("> ").trimEnd()
-    fun message(ligne: String) = ligne.replaceFirst(entete, "")
+    /** Depuis la 26.x, le jeu écrit « System chat: » devant ses propres annonces. */
+    fun message(ligne: String) = ligne.replaceFirst(entete, "").removePrefix("System chat: ")
 
     fun pret(ligne: String) = message(ligne).let { it.startsWith("Done (") && it.contains("For help") }
     fun arrive(ligne: String) = arrivee.find(message(ligne))?.groupValues?.get(1)

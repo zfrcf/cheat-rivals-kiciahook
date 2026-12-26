@@ -73,7 +73,7 @@ class EssaiSurAppareil {
         val port = Gestionnaire.serveur(id)!!.port
         dire("ping : ${Ping.interroger("127.0.0.1:$port", 20_000)}")
         val p = Gestionnaire.processus(id)!!
-        assertNotNull("commande sans réponse", p.commandeEtAttendre("time set day", Regex("Set the time|time to", RegexOption.IGNORE_CASE), 20))
+        assertNotNull("commande sans réponse", p.commandeEtAttendre("time set day", Regex("Set .*time", RegexOption.IGNORE_CASE), 20))
         val copie = Gestionnaire.sauvegardes(id).creer(p)
         assertTrue(copie.taille > 1000)
         if (arreter) {

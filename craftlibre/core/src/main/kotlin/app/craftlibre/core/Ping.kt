@@ -13,9 +13,9 @@ import java.net.Socket
  * l'adresse publique fonctionne vraiment, en passant par Internet.
  */
 object Ping {
-    data class Reponse(val version: String, val enLigne: Int, val maximum: Int, val message: String, val delaiMs: Long)
+    data class Reponse(val version: String, val enLigne: Int, val maximum: Int, val message: String, val delaiMs: Long, val protocole: Int = 0)
 
-    fun interroger(adresse: String, delaiMax: Int = 8_000): Reponse {
+    fun interroger(adresse: String, delaiMax: Int = 8_000, protocole: Int = 47): Reponse {
         val (hote, port) = resoudre(adresse)
         val debut = System.nanoTime()
         Socket().use { s ->
@@ -24,7 +24,7 @@ object Ping {
             s.tcpNoDelay = true
             val nom = adresse.substringBefore(':').toByteArray()
             val salut = ByteArrayOutputStream().apply {
-                varint(0); varint(47); varint(nom.size); write(nom)
+                varint(0); varint(protocole); varint(nom.size); write(nom)
                 write(port shr 8); write(port and 0xff); varint(1)
             }.toByteArray()
             s.getOutputStream().apply {
@@ -44,6 +44,7 @@ object Ping {
                 joueurs?.optInt("max") ?: 0,
                 texteDe(o.opt("description")),
                 (System.nanoTime() - debut) / 1_000_000,
+                o.optJSONObject("version")?.optInt("protocol") ?: 0,
             )
         }
     }

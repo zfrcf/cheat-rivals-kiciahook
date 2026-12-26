@@ -122,6 +122,7 @@ private fun OngletAccueil(v: Vue, onPlayit: () -> Unit) {
         val depuis = if (v.tourne && v.demarreA > 0) (System.currentTimeMillis() - v.demarreA) / 60_000 else -1
         listOf(
             "Loader" to "${v.s.loader.nom} ${v.s.version}" + if (v.s.loader != Loader.VANILLA && v.s.versionLoader.isNotEmpty()) " (${v.s.versionLoader})" else "",
+            "Versions admises" to if (v.s.toutesVersions && Compatibilite.possible(v.s.loader)) "Toutes en Java, sauf si un mod en impose une" else "Java ${v.s.version} seulement",
             "Mémoire" to if (v.memoireMo > 0) "${go(v.memoireMo)} utilisés, ${go(v.s.ramMo)} pour le jeu" else "${go(v.s.ramMo)} réservés",
             "En marche depuis" to when { depuis < 0 -> "–"; depuis < 60 -> "$depuis min"; else -> "${depuis / 60} h ${depuis % 60} min" },
         ).forEach { (a, b) ->

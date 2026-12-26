@@ -30,6 +30,7 @@ class TestsSansReseau {
         assertEquals("Steve_12", Journal.arrive(fabric))
         assertEquals("Alex", Journal.part(paper))
         assertEquals("Steve", Journal.arrive(forge))
+        assertEquals("Alex", Journal.arrive("[18:13:14] [Server thread/INFO]: System chat: Alex joined the game"))
         assertEquals(".Switch", Journal.arrive("[12:00:01 INFO]: .Switch joined the game"))
         assertTrue(Journal.pret("""[26Dec2026 12:00:01.123] [Server thread/INFO] [minecraft/DedicatedServer]: Done (3.2s)! For help, type "help""""))
         // Un joueur ne doit pas pouvoir inventer une arrivée depuis le tchat.
@@ -104,5 +105,11 @@ class TestsSansReseau {
         assertEquals(25566, e.portLibre())
         e.supprimer(s.id)
         assertTrue(e.lire().isEmpty())
+    }
+
+    /** Même JSON que celui envoyé par le plugin officiel de playit.gg, plus le port local. */
+    @Test fun requetePlayit() {
+        val attendu = """{"name":"craftlibre-ab","protocol":{"type":"tunnel-type","details":"minecraft-java"},"origin":{"type":"agent","data":{"agent_id":"a1","config":{"fields":[{"name":"local_ip","value":"127.0.0.1"},{"name":"local_port","value":"25566"}]}}},"endpoint":{"type":"region","details":{"region":"global","port":null}},"enabled":true,"firewall_id":null}"""
+        assertTrue(org.json.JSONObject(attendu).similar(ApiPlayit.corpsCreation("a1", "craftlibre-ab", 25566)))
     }
 }

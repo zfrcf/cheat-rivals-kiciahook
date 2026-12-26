@@ -174,6 +174,10 @@ object Gestionnaire {
         moteurs.installer(s.java, arret, suivi)
         val i = Installeur(etagere.dossier(id), s, moteurs.commande(s.java))
         i.installer(arret, suivi)
+        if (s.toutesVersions && Compatibilite.possible(s.loader)) {
+            suivi(Avancement("Ouverture à toutes les versions du jeu"))
+            Compatibilite.installer(modrinth(s), s.loader, suivi)
+        }
         reglerPort(s)
         etagere.enregistrer(s.copy(installe = true))
     }
@@ -332,7 +336,7 @@ object Gestionnaire {
             val s = etagere.lire().firstOrNull { it.id == id }
             val cle = clePlayit
             if (s?.acces == Acces.PLAYIT && cle != null) runCatching {
-                ApiPlayit.donnees(cle).tunnels.firstOrNull { it.portLocal == s.port && it.nom == nomTunnel(s) }?.let { ApiPlayit.supprimerTunnel(cle, it.id) }
+                ApiPlayit.tunnelsDuCompte(cle).firstOrNull { it.nom == nomTunnel(s) }?.let { ApiPlayit.supprimerTunnel(cle, it.id) }
             }
             processus.remove(id)
             etagere.supprimer(id)
@@ -385,15 +389,24 @@ object Gestionnaire {
     private fun assurerTunnel(s: Serveur) {
         val cle = clePlayit ?: return
         portee.launch {
+            // playit.gg n'accepte un tunnel que pour un agent qu'il a déjà vu connecté.
+            var tours = 0
+            while (!agent.connecte && agent.message != AgentPlayit.CLE_REFUSEE && tours++ < 120) delay(500)
             verrouTunnel.withLock {
-                try {
-                    val d = ApiPlayit.donnees(cle)
-                    // Le port a changé dans les réglages : l'ancien tunnel ne mène plus nulle part.
-                    d.tunnels.filter { it.nom == nomTunnel(s) && it.portLocal != s.port }.forEach { ApiPlayit.supprimerTunnel(cle, it.id) }
-                    if (d.tunnels.none { it.portLocal == s.port } && d.enAttente == 0) ApiPlayit.creerTunnel(cle, d.agentId, nomTunnel(s), s.port)
-                    erreursTunnel.remove(s.id)
-                } catch (e: Exception) {
-                    erreursTunnel[s.id] = ApiPlayit.expliquer(e)
+                for (essai in 1..3) {
+                    if (processus[s.id]?.vivant != true) return@withLock
+                    try {
+                        val miens = ApiPlayit.tunnelsDuCompte(cle)
+                        // Le port a changé dans les réglages : l'ancien tunnel ne mène plus nulle part.
+                        miens.filter { it.nom == nomTunnel(s) && it.portLocal != null && it.portLocal != s.port }.forEach { ApiPlayit.supprimerTunnel(cle, it.id) }
+                        if (miens.none { it.portLocal == s.port }) ApiPlayit.creerTunnel(cle, ApiPlayit.donnees(cle).agentId, nomTunnel(s), s.port)
+                        erreursTunnel.remove(s.id)
+                        break
+                    } catch (e: Exception) {
+                        val passager = e !is ApiPlayit.ErreurApi || e.detail in listOf("InvalidTunnelConfig", "AgentVersionTooOld", "AgentNotFound")
+                        if (essai == 3 || !passager) { erreursTunnel[s.id] = ApiPlayit.expliquer(e); break }
+                        delay(6_000)
+                    }
                 }
             }
             rafraichir()

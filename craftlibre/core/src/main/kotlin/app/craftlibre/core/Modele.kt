@@ -57,13 +57,15 @@ data class Serveur(
     val portBore: Int = 0,
     val installe: Boolean = false,
     val relanceAuto: Boolean = true,
+    /** Accepte toutes les versions de Minecraft Java (voir Compatibilite). */
+    val toutesVersions: Boolean = true,
     val creeLe: Long = System.currentTimeMillis(),
 ) {
     fun versJson(): JSONObject = JSONObject()
         .put("id", id).put("nom", nom).put("loader", loader.id).put("version", version)
         .put("versionLoader", versionLoader).put("java", java).put("ramMo", ramMo).put("port", port)
         .put("acces", acces.id).put("couleur", couleur).put("adressePublique", adressePublique)
-        .put("portBore", portBore).put("installe", installe).put("relanceAuto", relanceAuto).put("creeLe", creeLe)
+        .put("portBore", portBore).put("installe", installe).put("relanceAuto", relanceAuto).put("toutesVersions", toutesVersions).put("creeLe", creeLe)
 
     companion object {
         fun depuisJson(o: JSONObject) = Serveur(
@@ -81,6 +83,7 @@ data class Serveur(
             portBore = o.optInt("portBore"),
             installe = o.optBoolean("installe"),
             relanceAuto = o.optBoolean("relanceAuto", true),
+            toutesVersions = o.optBoolean("toutesVersions", true),
             creeLe = o.optLong("creeLe"),
         )
     }

@@ -146,6 +146,17 @@ fun EcranCreation(onRetour: () -> Unit, onCree: (String) -> Unit) {
                 Text("Changer", color = C.herbeVive, fontSize = 15.sp)
             }
 
+            version?.let { v ->
+                Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icone(if (Compatibilite.possible(loader)) "tetes" else "cadenas", 26.dp)
+                    Aide(
+                        if (Compatibilite.possible(loader)) "Toutes les versions de Minecraft Java pourront entrer, de la 1.8 à la plus récente."
+                        else "Seuls les joueurs en Java $v pourront entrer. Pour ouvrir à toutes les versions, choisis Paper, Purpur ou Fabric.",
+                        Modifier.padding(start = 12.dp), if (Compatibilite.possible(loader)) C.herbeVive else C.or,
+                    )
+                }
+            }
+
             Titre("Adresse du serveur")
             ChoixAcces(Acces.parId(acces)) { acces = it.id }
 
@@ -180,7 +191,7 @@ fun EcranCreation(onRetour: () -> Unit, onCree: (String) -> Unit) {
 
     if (choixVersion) Feuille({ choixVersion = false }) {
         Text("Version de Minecraft", style = MaterialTheme.typography.titleLarge)
-        Aide("Tes amis doivent avoir la même version que le serveur.", Modifier.padding(vertical = 8.dp))
+        Aide(if (Compatibilite.possible(loader)) "Tes amis pourront venir avec une autre version. Celle-ci fixe les blocs et objets du monde." else "Tes amis doivent avoir la même version que le serveur.", Modifier.padding(vertical = 8.dp))
         LazyColumn(Modifier.heightIn(max = 480.dp)) {
             items(versions.orEmpty().groupBy { famille(it) }.toList(), key = { it.first }) { (f, l) ->
                 Text(f, Modifier.padding(top = 14.dp, bottom = 8.dp), color = C.discret, fontSize = 15.sp)
