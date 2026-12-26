@@ -142,9 +142,56 @@ class EssaiSurAppareil {
     @Test fun f_neoforgeJava21() { parcours(Loader.NEOFORGE, "1.21.1") }
     @Test fun g_forgeJava17() { parcours(Loader.FORGE, "1.20.1") }
 
+    /**
+     * Fait ce que fait une Switch qui cherche une partie sur le Wi-Fi (Bedrock 26.60 et plus) : une question
+     * chiffrée sur le port UDP 7551. Rend la réponse déchiffrée. Format : NetherNetConstants, CloudburstMC/Network.
+     */
+    private fun chercherMondeLocal(): ByteArray {
+        val cle = java.security.MessageDigest.getInstance("SHA-256").digest(java.nio.ByteBuffer.allocate(8).order(java.nio.ByteOrder.LITTLE_ENDIAN).putLong(0xDEADBEEFL).array())
+        val aes = javax.crypto.spec.SecretKeySpec(cle, "AES")
+        fun sceau(b: ByteArray) = javax.crypto.Mac.getInstance("HmacSHA256").apply { init(javax.crypto.spec.SecretKeySpec(cle, "HmacSHA256")) }.doFinal(b)
+        val question = java.nio.ByteBuffer.allocate(20).order(java.nio.ByteOrder.LITTLE_ENDIAN).putShort(20).putShort(0).putLong(4242).put(1).array()
+        val envoi = sceau(question) + javax.crypto.Cipher.getInstance("AES/ECB/PKCS5Padding").apply { init(javax.crypto.Cipher.ENCRYPT_MODE, aes) }.doFinal(question)
+        java.net.DatagramSocket().use { s ->
+            s.soTimeout = 3_000
+            val recu = java.net.DatagramPacket(ByteArray(4096), 4096)
+            for (essai in 1..5) try {
+                s.send(java.net.DatagramPacket(envoi, envoi.size, java.net.InetAddress.getByName("127.0.0.1"), Passerelle.PORT_RECHERCHE))
+                s.receive(recu)
+                val clair = javax.crypto.Cipher.getInstance("AES/ECB/PKCS5Padding").apply { init(javax.crypto.Cipher.DECRYPT_MODE, aes) }.doFinal(recu.data, 32, recu.length - 32)
+                assertArrayEquals("réponse mal signée", sceau(clair), recu.data.copyOf(32))
+                return clair
+            } catch (_: java.net.SocketTimeoutException) {}
+        }
+        fail("aucune réponse à la recherche de monde local")
+        throw AssertionError()
+    }
+
+    /** Le serveur se présente comme un monde local aux Switch et consoles, avec la bibliothèque WebRTC d'Android. */
+    @Test fun i_mondeLocalPourLaSwitch() {
+        org.junit.Assume.assumeTrue("Geyser n'est pas encore fourni", Passerelle.possible(Loader.PAPER, "26.4.1"))
+        val id = parcours(Loader.PAPER, "26.4.1", arreter = false)
+        try {
+            attendre(60, "monde local", id) { it.mondeLocal }
+            val reponse = chercherMondeLocal()
+            assertEquals("ce n'est pas une réponse de découverte", 1, reponse[2].toInt())
+            // Le nom voyage en clair ou en hexadécimal selon les versions.
+            val brut = String(reponse, Charsets.ISO_8859_1)
+            val decode = Regex("[0-9a-fA-F]{20,}").find(brut)?.value?.chunked(2)?.filter { it.length == 2 }?.map { it.toInt(16).toChar() }?.joinToString("").orEmpty()
+            dire("réponse de découverte : ${reponse.size} octets")
+            assertTrue("nom du serveur absent", "Essai Paper" in brut || "Essai Paper" in decode)
+            assertFalse("bibliothèque WebRTC absente", Gestionnaire.processus(id)!!.console.any { "UnsatisfiedLinkError" in it.texte })
+            ouvrir(); photo("50-accueil-switch"); toucher("Essai Paper"); photo("51-switch")
+        } finally {
+            Gestionnaire.processus(id)?.console?.filter { "eyser" in it.texte || "LAN" in it.texte || "NetherNet" in it.texte }?.take(40)?.forEach { dire("  | ${it.texte}") }
+            Gestionnaire.arreter(id)
+            attendre(90, "arrêt", id) { it.etat == Etat.ARRETE }
+        }
+    }
+
     /** Deux serveurs en même temps, sur deux ports. */
     @Test fun h_deuxServeurs() {
-        val ids = Gestionnaire.vues.value.filter { it.s.loader == Loader.FABRIC || it.s.loader == Loader.PAPER }.map { it.s.id }
+        val ids = Gestionnaire.vues.value.filter { it.s.loader == Loader.FABRIC || (it.s.loader == Loader.PAPER && it.s.version == "1.21.11") }.map { it.s.id }
         assertEquals(2, ids.size)
         ids.forEach { Gestionnaire.demarrer(it) }
         ids.forEach { id -> attendre(420, "démarrage double", id) { it.etat == Etat.EN_LIGNE } }

@@ -69,6 +69,8 @@ class Processus(
     @Volatile var demarreA = 0L; private set
     @Volatile var diagnostic: String? = null; private set
     @Volatile var pid = -1; private set
+    /** Vrai quand Geyser répond aux Switch et consoles qui cherchent une partie sur le Wi-Fi. */
+    @Volatile var mondeLocal = false; private set
 
     private val compteur = AtomicLong()
     private val lignes = ArrayDeque<LigneConsole>()
@@ -86,6 +88,7 @@ class Processus(
         if (vivant) return
         arretDemande = false
         diagnostic = null
+        mondeLocal = false
         synchronized(presents) { presents.clear() }
         tuerOrphelin()
         noter("Démarrage…", LigneConsole.Genre.APPLI)
@@ -112,6 +115,7 @@ class Processus(
         }
         val code = p.waitFor()
         fichierPid().delete()
+        mondeLocal = false
         synchronized(presents) { presents.clear() }
         if (arretDemande || code == 0) {
             noter("Serveur arrêté.", LigneConsole.Genre.APPLI)
@@ -131,6 +135,8 @@ class Processus(
         noter(l, Journal.genre(l))
         var bouge = false
         if (etat == Etat.DEMARRAGE && Journal.pret(l)) { etat = Etat.EN_LIGNE; bouge = true }
+        if ("LAN discovery started" in l) { mondeLocal = true; bouge = true }
+        if ("LAN discovery could not start" in l || "LAN discovery will not start" in l) { mondeLocal = false; bouge = true }
         Journal.arrive(l)?.let { synchronized(presents) { presents += it }; bouge = true }
         Journal.part(l)?.let { synchronized(presents) { presents -= it }; bouge = true }
         val touches = synchronized(attentes) { attentes.filter { it.first.containsMatchIn(l) }.also { attentes.removeAll(it) } }

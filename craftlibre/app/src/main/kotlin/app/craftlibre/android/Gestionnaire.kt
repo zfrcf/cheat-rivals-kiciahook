@@ -34,7 +34,9 @@ data class Vue(
     val erreur: String?,
     val memoireMo: Int,
     val demarreA: Long,
+    val mondeLocal: Boolean = false,
 ) {
+    val bedrock get() = Passerelle.possible(s.loader, s.version)
     val tourne get() = etat != Etat.ARRETE && etat != Etat.PLANTE
 }
 
@@ -56,6 +58,9 @@ object Gestionnaire {
     private val etatsBore = ConcurrentHashMap<String, EtatTunnel>()
     private val erreurs = ConcurrentHashMap<String, String>()
     private val erreursTunnel = ConcurrentHashMap<String, String>()
+    private val erreursBedrock = ConcurrentHashMap<String, String>()
+    /** Le serveur à qui on a confié le port de recherche des mondes locaux. */
+    private val tientLocal = ConcurrentHashMap<String, Boolean>()
     private val travaux = ConcurrentHashMap<String, Avancement>()
     private val chantiers = ConcurrentHashMap<String, Job>()
     private val verrouTunnel = Mutex()
@@ -110,7 +115,7 @@ object Gestionnaire {
         val l = etagere.lire().map { s ->
             val p = processus[s.id]
             val etat = p?.etat ?: Etat.ARRETE
-            Vue(s, etat, p?.joueurs.orEmpty(), etatTunnel(s, etat), travaux[s.id], erreurs[s.id] ?: p?.diagnostic?.takeIf { etat == Etat.PLANTE }, if (p?.vivant == true) p.memoireMo() else 0, p?.demarreA ?: 0)
+            Vue(s, etat, p?.joueurs.orEmpty(), etatTunnel(s, etat), travaux[s.id], erreurs[s.id] ?: p?.diagnostic?.takeIf { etat == Etat.PLANTE }, if (p?.vivant == true) p.memoireMo() else 0, p?.demarreA ?: 0, p?.mondeLocal == true)
         }
         _vues.value = l
         ServiceServeurs.ajuster(ctx, l)
@@ -178,6 +183,7 @@ object Gestionnaire {
             suivi(Avancement("Ouverture à toutes les versions du jeu"))
             Compatibilite.installer(modrinth(s), s.loader, suivi)
         }
+        if (Passerelle.possible(s.loader, s.version)) Passerelle(etagere.dossier(id), s).installer(modrinth(s), arret, suivi)
         reglerPort(s)
         etagere.enregistrer(s.copy(installe = true))
     }
@@ -243,9 +249,10 @@ object Gestionnaire {
             try {
                 val i = Installeur(etagere.dossier(id), s, moteurs.commande(s.java))
                 if (!s.installe || !i.complet() || !moteurs.installe(s.java)) { installer(id); return@launch }
+                preparerBedrock(s)
                 appliquerAttente(id)
                 reglerPort(s)
-                val p = Processus(etagere.dossier(id), i.ligne(), moteurs.commande(s.java).env, { surEtat(id) }) { pouls.update { it + 1 } }
+                val p = Processus(etagere.dossier(id), i.ligne(), environnement(s), { surEtat(id) }) { pouls.update { it + 1 } }
                 processus[id] = p
                 retenirEnMarche(id, true)
                 p.demarrer()
@@ -255,6 +262,25 @@ object Gestionnaire {
             }
             rafraichir()
         }
+    }
+
+    /** Java trouve la bibliothèque WebRTC de Geyser dans le dossier des programmes de l'APK. */
+    private fun environnement(s: Serveur): Map<String, String> = moteurs.commande(s.java).env.let {
+        it + ("LD_LIBRARY_PATH" to it.getValue("LD_LIBRARY_PATH") + ":" + ctx.applicationInfo.nativeLibraryDir)
+    }
+
+    /** Ajoute Geyser aux serveurs créés avant lui, et règle qui répond aux recherches de monde local. */
+    private suspend fun preparerBedrock(s: Serveur) {
+        if (!Passerelle.possible(s.loader, s.version)) return
+        val pas = Passerelle(etagere.dossier(s.id), s)
+        if (!pas.installee()) {
+            chantier(s.id, "Ajout de Geyser") { suivi, arret -> pas.installer(modrinth(s), arret, suivi) }
+            chantiers[s.id]?.join()
+        }
+        // Un seul serveur à la fois peut tenir le port de recherche : le premier démarré.
+        val pris = _vues.value.any { it.s.id != s.id && it.tourne && tientLocal[it.s.id] == true }
+        tientLocal[s.id] = !pris
+        pas.configurer(local = !pris, jeton = s.jetonBedrock.takeIf { it.isNotEmpty() && s.acces == Acces.PLAYIT })
     }
 
     fun arreter(id: String) {
@@ -336,7 +362,7 @@ object Gestionnaire {
             val s = etagere.lire().firstOrNull { it.id == id }
             val cle = clePlayit
             if (s?.acces == Acces.PLAYIT && cle != null) runCatching {
-                ApiPlayit.tunnelsDuCompte(cle).firstOrNull { it.nom == nomTunnel(s) }?.let { ApiPlayit.supprimerTunnel(cle, it.id) }
+                ApiPlayit.tunnelsDuCompte(cle).filter { it.nom == nomTunnel(s) || it.nom == nomTunnel(s) + "-bedrock" }.forEach { ApiPlayit.supprimerTunnel(cle, it.id) }
             }
             processus.remove(id)
             etagere.supprimer(id)
@@ -410,8 +436,38 @@ object Gestionnaire {
                 }
             }
             rafraichir()
+            assurerTunnelBedrock(s, cle)
         }
     }
+
+    /** Second tunnel, pour les joueurs Bedrock d'Internet. Son absence n'empêche jamais le reste de marcher. */
+    private suspend fun assurerTunnelBedrock(s0: Serveur, cle: String) {
+        if (!Passerelle.possible(s0.loader, s0.version)) return
+        val nom = nomTunnel(s0) + "-bedrock"
+        try {
+            var t = ApiPlayit.tunnelsDuCompte(cle).firstOrNull { it.nom == nom }
+            if (t == null) {
+                ApiPlayit.creerTunnelBedrock(cle, ApiPlayit.donnees(cle).agentId, nom)
+                for (essai in 1..10) { delay(3_000); t = ApiPlayit.tunnelsDuCompte(cle).firstOrNull { it.nom == nom && it.jeton.isNotEmpty() && it.adresse.isNotEmpty() }; if (t != null) break }
+            }
+            val trouve = t ?: return
+            val s = etagere.lire().firstOrNull { it.id == s0.id } ?: return
+            erreursBedrock.remove(s.id)
+            if (trouve.jeton.isEmpty() || (trouve.jeton == s.jetonBedrock && trouve.adresse == s.adresseBedrock)) return
+            val n = s.copy(jetonBedrock = trouve.jeton, adresseBedrock = trouve.adresse)
+            etagere.enregistrer(n)
+            Passerelle(etagere.dossier(s.id), n).configurer(tientLocal[s.id] == true, n.jetonBedrock)
+            // Geyser relit sa configuration sans redémarrer le serveur ; aucun joueur Bedrock n'est encore là.
+            val p = processus[s.id] ?: return
+            var tours = 0
+            while (p.etat == Etat.DEMARRAGE && tours++ < 600) delay(500)
+            if (p.etat == Etat.EN_LIGNE && p.joueurs.none { it.startsWith(".") }) p.commande("geyser reload")
+        } catch (e: Exception) {
+            erreursBedrock[s0.id] = ApiPlayit.expliquer(e)
+        } finally { rafraichir() }
+    }
+
+    fun erreurBedrock(id: String): String? = erreursBedrock[id]
 
     private fun surAgent() {
         agent.tunnels.filter { it.adresse.isNotEmpty() }.forEach { t ->

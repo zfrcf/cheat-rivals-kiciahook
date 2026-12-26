@@ -103,6 +103,8 @@ object Commandes {
             regles("cadenas", "Liste blanche", "whitelist {valeur}", "Réserver le serveur aux invités ?", listOf("on" to "Oui", "off" to "Non"))
             add(Commande("lettre", "Inviter", Rayon.REGLES, listOf("whitelist add {pseudo}"), listOf(Champ.Texte("pseudo", "Pseudo à inviter", "Steve", pseudo = true))))
 
+            if (Passerelle.possible(loader, version)) add(Commande("telephone", "Inviter Switch", Rayon.REGLES, listOf("fwhitelist add {pseudo}"), listOf(Champ.Texte("pseudo", "Pseudo Xbox à inviter", "Steve", pseudo = false))))
+
             serveur("megaphone", "Annonce", "say {texte}", Champ.Texte("texte", "Message à tous", "On se retrouve au village !"))
             serveur("titre", "Grand titre", "title @a title {\"text\":{texte!}}", Champ.Texte("texte", "Titre affiché en grand", "Bienvenue"))
             serveur("disquette", "Enregistrer", "save-all")

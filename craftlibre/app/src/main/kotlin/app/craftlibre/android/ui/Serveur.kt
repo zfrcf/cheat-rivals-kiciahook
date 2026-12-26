@@ -108,6 +108,8 @@ private fun OngletAccueil(v: Vue, onPlayit: () -> Unit) {
             }
         }
 
+        if (v.bedrock) { Spacer(Modifier.height(14.dp)); CarteBedrock(v) }
+
         Titre("Joueurs", valeur = v.joueurs.size.takeIf { it > 0 }?.toString())
         if (v.joueurs.isEmpty()) Aide(if (v.etat == Etat.EN_LIGNE) "Personne pour l'instant. Envoie l'adresse à tes amis." else "Les joueurs connectés s'afficheront ici.")
         v.joueurs.forEach { j ->
@@ -183,6 +185,38 @@ private fun CarteAdresse(v: Vue, onPlayit: () -> Unit) {
                     Bouton("Ouvrir playit.gg", { ctx.ouvrirLien(t.lien!!) }, Modifier.weight(1f), couleur = C.pierreClaire)
                     Bouton("Réessayer", { Gestionnaire.reessayerTunnel(v.s.id) }, Modifier.weight(1f), couleur = C.pierreClaire)
                 }
+            }
+        }
+    }
+}
+
+/** Comment entrer depuis une Switch, une console, un mobile ou Minecraft pour Windows. */
+@Composable
+private fun CarteBedrock(v: Vue) {
+    val ctx = LocalContext.current
+    val port = Passerelle.ports(v.s.port).jeu
+    Column(Modifier.fillMaxWidth().relief(C.pierre).padding(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icone("telephone", 22.dp)
+            Text("Switch, consoles et mobiles", Modifier.padding(start = 10.dp), color = C.discret, fontSize = 14.sp)
+        }
+        Spacer(Modifier.height(10.dp))
+        when {
+            v.etat != Etat.EN_LIGNE -> Aide("Démarre le serveur : il apparaîtra comme un monde local sur la Switch et les consoles du même Wi-Fi.")
+            v.mondeLocal -> Text("Sur le même Wi-Fi, ouvre Minecraft puis Jouer : « ${v.s.nom} » apparaît avec les parties du réseau local.", fontSize = 15.sp, lineHeight = 21.sp)
+            else -> Aide("Un autre serveur occupe déjà la place de monde local. Arrête-le puis redémarre celui-ci pour le voir sur la Switch.", couleur = C.or)
+        }
+        if (v.etat == Etat.EN_LIGNE) {
+            Spacer(Modifier.height(10.dp))
+            Gestionnaire.ipLocale()?.let { Aide("Mobile ou Windows à la maison : serveur $it, port $port.") }
+            when {
+                v.s.adresseBedrock.isNotEmpty() && v.s.acces == Acces.PLAYIT -> {
+                    Aide("Mobile ou Windows ailleurs :", Modifier.padding(top = 8.dp))
+                    Text(v.s.adresseBedrock, Modifier.clickable { ctx.copier(v.s.adresseBedrock) }.padding(vertical = 4.dp), fontWeight = FontWeight.Bold, fontSize = 19.sp, color = C.herbeVive)
+                    Aide("Port 19132.")
+                }
+                v.s.acces == Acces.PLAYIT -> Aide(Gestionnaire.erreurBedrock(v.s.id) ?: "L'adresse Internet pour Bedrock se prépare.", Modifier.padding(top = 8.dp))
+                else -> Aide("Pour les joueurs Bedrock venant d'Internet, choisis l'adresse permanente dans les réglages.", Modifier.padding(top = 8.dp))
             }
         }
     }

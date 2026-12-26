@@ -18,6 +18,7 @@ import app.craftlibre.core.EtatTunnel
 class ServiceServeurs : Service() {
     private var reveil: PowerManager.WakeLock? = null
     private var wifi: WifiManager.WifiLock? = null
+    private var ecoute: WifiManager.MulticastLock? = null
 
     override fun onBind(i: Intent?): IBinder? = null
 
@@ -32,6 +33,8 @@ class ServiceServeurs : Service() {
         @Suppress("DEPRECATION")
         wifi = (applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager)
             .createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "CraftLibre:serveurs").apply { acquire() }
+        // Sans ce verrou, Android jette les messages diffusés à tout le réseau, dont ceux de la Switch.
+        ecoute = (applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager).createMulticastLock("CraftLibre:recherche").apply { acquire() }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -48,6 +51,7 @@ class ServiceServeurs : Service() {
         instance = null
         reveil?.takeIf { it.isHeld }?.release()
         wifi?.takeIf { it.isHeld }?.release()
+        ecoute?.takeIf { it.isHeld }?.release()
         super.onDestroy()
     }
 

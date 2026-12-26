@@ -161,6 +161,13 @@ fun EcranCreation(onRetour: () -> Unit, onCree: (String) -> Unit) {
                 }
             }
 
+            version?.takeIf { Passerelle.possible(loader, it) }?.let {
+                Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icone("telephone", 26.dp)
+                    Aide("Switch, consoles et mobiles aussi : le serveur leur apparaît comme un monde local sur le même Wi-Fi.", Modifier.padding(start = 12.dp), C.herbeVive)
+                }
+            }
+
             Titre("Adresse du serveur")
             ChoixAcces(Acces.parId(acces)) { acces = it.id }
 

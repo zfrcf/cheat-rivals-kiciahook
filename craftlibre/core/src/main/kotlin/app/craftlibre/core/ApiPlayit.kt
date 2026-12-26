@@ -10,7 +10,10 @@ object ApiPlayit {
 
     enum class Liaison { ATTENTE_VISITE, ATTENTE_ACCORD, ACCEPTEE, REFUSEE, EXPIREE }
 
-    data class Tunnel(val id: String, val nom: String, val adresse: String, val actif: Boolean, val portLocal: Int?)
+    data class Tunnel(val id: String, val nom: String, val adresse: String, val actif: Boolean, val portLocal: Int?, val jeton: String = "") {
+        // Le jeton permet de prendre la place du serveur : il ne doit finir dans aucun journal.
+        override fun toString() = "Tunnel($nom, $adresse)"
+    }
     data class Donnees(val agentId: String, val tunnels: List<Tunnel>, val enAttente: Int, val compte: String)
 
     class ErreurApi(val type: String, val detail: String) : Exception("$type : $detail")
@@ -58,8 +61,24 @@ object ApiPlayit {
         (appeler("/v1/tunnels/list", JSONObject(), cle) as JSONObject).getJSONArray("tunnels").objets().map { t ->
             val champs = t.optJSONObject("origin")?.optJSONObject("details")?.optJSONObject("config_data")?.optJSONArray("fields")?.objets().orEmpty()
                 .associate { it.getString("name") to it.getString("value") }
-            Tunnel(t.getString("id"), t.optString("name"), "", t.optBoolean("user_enabled", true), champs["local_port"]?.toIntOrNull())
+            Tunnel(t.getString("id"), t.optString("name"), hote(t), t.optBoolean("user_enabled", true), champs["local_port"]?.toIntOrNull(), if (t.isNull("nethernet_token")) "" else t.optString("nethernet_token"))
         }
+
+    /** Le nom de domaine du tunnel, sans port ; un domaine choisi par l'utilisateur passe avant le nom automatique. */
+    private fun hote(t: JSONObject): String {
+        val a = t.optJSONArray("connect_addresses")?.objets().orEmpty()
+        fun valeur(type: String, cle: String) = a.firstOrNull { it.optString("type") == type }?.optJSONObject("value")?.optString(cle)?.ifEmpty { null }
+        return (valeur("domain", "domain") ?: valeur("auto", "address") ?: "").replace(Regex(":\\d+$"), "")
+    }
+
+    /** Tunnel pour les joueurs Bedrock : Geyser s'y relie lui-même grâce au jeton, sans port local. */
+    fun creerTunnelBedrock(cle: String, agentId: String, nom: String): String =
+        (appeler("/v1/tunnels/create", corpsBedrock(agentId, nom), cle) as JSONObject).getString("id")
+
+    internal fun corpsBedrock(agentId: String, nom: String): JSONObject = JSONObject()
+        .put("name", nom).put("protocol", JSONObject().put("type", "tunnel-type").put("details", "nethernet"))
+        .put("origin", JSONObject().put("type", "agent").put("data", JSONObject().put("agent_id", agentId).put("config", JSONObject().put("fields", JSONObject.NULL))))
+        .put("endpoint", region()).put("enabled", true).put("firewall_id", JSONObject.NULL)
 
     fun creerTunnel(cle: String, agentId: String, nom: String, port: Int): String = try {
         appeler("/v1/tunnels/create", corpsCreation(agentId, nom, port), cle)

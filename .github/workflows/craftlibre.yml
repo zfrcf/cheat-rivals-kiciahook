@@ -35,6 +35,15 @@ jobs:
           V=$(printf '%s' "$MSG" | grep -oE '\[publier v[0-9]+(\.[0-9]+)*\]' | head -1 | sed -E 's/\[publier v([0-9.]+)\]/\1/')
           echo "version=$V" >> "$GITHUB_OUTPUT"
           echo "name=${V:-0.${{ github.run_number }}-dev}" >> "$GITHUB_OUTPUT"
+      - name: Geyser et sa bibliothèque Android, s'ils sont publiés
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: craftlibre
+        run: |
+          if gh release download craftlibre-passerelle-1 -D /tmp/passerelle -p '*.so' -p passerelle.json; then
+            cp /tmp/passerelle/passerelle.json core/src/main/resources/
+            for abi in arm64-v8a x86_64; do cp "/tmp/passerelle/libdatachannel-java-$abi.so" "app/src/main/jniLibs/$abi/libdatachannel-java.so"; done
+          else echo "Pas encore de passerelle : l'appli reste en Java seulement."; fi
       - name: Tests du cœur puis APK
         working-directory: craftlibre
         env:

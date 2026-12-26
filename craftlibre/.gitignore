@@ -3,3 +3,5 @@ build/
 .gradle/
 local.properties
 *.log
+core/src/main/resources/passerelle.json
+app/src/main/jniLibs/*/libdatachannel-java.so

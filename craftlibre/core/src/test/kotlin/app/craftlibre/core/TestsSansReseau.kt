@@ -108,6 +108,20 @@ class TestsSansReseau {
         assertTrue(e.lire().isEmpty())
     }
 
+    @Test fun passerelleBedrock() {
+        val a = Passerelle.ports(25565)
+        val b = Passerelle.ports(25566)
+        assertEquals(Passerelle.Ports(19132, 19133, 19134), a)
+        assertTrue(listOf(a.jeu, a.webrtc, a.local).intersect(listOf(b.jeu, b.webrtc, b.local)).isEmpty())
+        val c = Passerelle.config("Le \"village\" d'été", a, true, "abc")
+        assertContains(c, "mode: hybrid")
+        assertContains(c, "enabled: true")
+        assertContains(c, """primary-motd: "Le \"village\" d'été"""")
+        assertContains(Passerelle.config("x", a, false, null), "mode: builtin")
+        // Le jeton ne doit pas sortir par accident dans un journal.
+        assertFalse(ApiPlayit.Tunnel("1", "n", "a", true, null, "SECRET").toString().contains("SECRET"))
+    }
+
     /** Même JSON que celui envoyé par le plugin officiel de playit.gg, plus le port local. */
     @Test fun requetePlayit() {
         val attendu = """{"name":"craftlibre-ab","protocol":{"type":"tunnel-type","details":"minecraft-java"},"origin":{"type":"agent","data":{"agent_id":"a1","config":{"fields":[{"name":"local_ip","value":"127.0.0.1"},{"name":"local_port","value":"25566"}]}}},"endpoint":{"type":"region","details":{"region":"global","port":null}},"enabled":true,"firewall_id":null}"""

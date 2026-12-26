@@ -59,13 +59,17 @@ data class Serveur(
     val relanceAuto: Boolean = true,
     /** Accepte toutes les versions de Minecraft Java (voir Compatibilite). */
     val toutesVersions: Boolean = true,
+    /** Jeton du tunnel Bedrock chez playit.gg : il permet de se faire passer pour ce serveur, ne jamais l'afficher. */
+    val jetonBedrock: String = "",
+    val adresseBedrock: String = "",
     val creeLe: Long = System.currentTimeMillis(),
 ) {
     fun versJson(): JSONObject = JSONObject()
         .put("id", id).put("nom", nom).put("loader", loader.id).put("version", version)
         .put("versionLoader", versionLoader).put("java", java).put("ramMo", ramMo).put("port", port)
         .put("acces", acces.id).put("couleur", couleur).put("adressePublique", adressePublique)
-        .put("portBore", portBore).put("installe", installe).put("relanceAuto", relanceAuto).put("toutesVersions", toutesVersions).put("creeLe", creeLe)
+        .put("portBore", portBore).put("installe", installe).put("relanceAuto", relanceAuto).put("toutesVersions", toutesVersions)
+        .put("jetonBedrock", jetonBedrock).put("adresseBedrock", adresseBedrock).put("creeLe", creeLe)
 
     companion object {
         fun depuisJson(o: JSONObject) = Serveur(
@@ -84,6 +88,8 @@ data class Serveur(
             installe = o.optBoolean("installe"),
             relanceAuto = o.optBoolean("relanceAuto", true),
             toutesVersions = o.optBoolean("toutesVersions", true),
+            jetonBedrock = o.optString("jetonBedrock"),
+            adresseBedrock = o.optString("adresseBedrock"),
             creeLe = o.optLong("creeLe"),
         )
     }
