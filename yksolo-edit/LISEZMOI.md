@@ -3,6 +3,8 @@
 Vidéo verticale 1080×1920, 30 i/s, 23 s, calée à 128 BPM.
 
 - `sortie/yksolo-edit.mp4` : version finale avec bande-son originale
+- `edit_tiktok.py` : version TikTok sans texte (15,65 s, drop immédiat, boucle), sortie `sortie/yksolo-tiktok.mp4` ; nécessite `images/`
+- `musique/` : « Phonk Remix » de HoliznaCC0, licence CC0, déclarée non IA, https://freemusicarchive.org/music/holiznacc0/phonk-aura-farming/phonk-remix/
 - `son.py` : génère la bande-son (synthèse, libre de droits)
 - `edit.py` : génère la vidéo (coupes, effets, textes, watermark)
 - `images/` : images du personnage fournies par Antoine (non versionnées, dépôt public) ; si elles sont là, `edit.py` sort `sortie/yksolo-jinwoo.mp4` avec le plan `PJ`

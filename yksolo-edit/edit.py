@@ -106,6 +106,9 @@ def titre(a,b):
 TL=[titre(a,b) for _,_,a,b in TXT]
 WM=calque([(WATERMARK,police(58,'Bold'),1555,3)]); WO=cv2.GaussianBlur(WM,(0,0),5)
 
+# Réglages de structure, redéfinis par edit_tiktok.py
+DROP=4*BAR; MONTEE=(3*BAR,4*BAR); NOIR=[(8*BAR-2*S,8*BAR)]; FONDU=True; IMPACTS=[]; TIKTOK=False
+
 _h={}
 def _haut(l):
     if id(l) not in _h: _h[id(l)]=bool(l[1200:1300].any() and not l[900:1000].any())
@@ -113,17 +116,18 @@ def _haut(l):
 
 def rendu(n):
     t=n/FPS; i=max(k for k in range(len(P)) if T0[k]<=t+1e-6); _,_,nom,cx,cy,z0,z1,rot,mode=P[i][:9]
-    u=t-T0[i]; L=T0[i+1]-T0[i]; p=u/L; drop=t>=4*BAR-1e-6; fin=i==len(P)-1
+    u=t-T0[i]; L=T0[i+1]-T0[i]; p=u/L; drop=t>=DROP-1e-6; fin=i==len(P)-1 and not TIKTOK
     k=min([t-q for q in KICK if q<=t+1e-6],default=9); imp=np.exp(-k*(11 if drop else 7))*(1 if drop else .28)
-    if 3<=t/BAR<4: imp=max(imp,.5*(t/BAR-3)**2)
-    ent=np.exp(-u*13) if drop else 0; ez=1-(1-p)**2 if fin else p
+    if MONTEE and MONTEE[0]<=t<MONTEE[1]: imp=max(imp,.5*((t-MONTEE[0])/BAR)**2)
+    ent=np.exp(-u*13) if drop and not(TIKTOK and i==0) else 0; ez=1-(1-p)**2 if fin else p
     z=z0+(z1-z0)*ez+.20*ent+.055*imp; r=np.random.default_rng(n); am=26*imp*(0 if fin and u>.6 else 1)
     if len(P[i])>9: e=np.clip((p-.12)/.6,0,1); cx+=(P[i][9]-cx)*e*e*(3-2*e)
     dx,dy=r.uniform(-1,1,2)*am; ang=i*2.4; src=source(i,t)
     if ent>.09:                                  # entrée fouettée : vrai flou de mouvement
         a=0
         for q in np.linspace(0,1,15):
-            e=np.exp(-(u+q/FPS)*13); a=a+cadre(src,cx,cy,z+.10*e,rot*(1+e),dx+np.cos(ang)*420*e,dy+np.sin(ang)*420*e,True).astype(np.float32)
+            e=np.exp(-(u+q/FPS)*13); rad=TIKTOK and i%3==1        # un plan sur trois : flou de zoom au lieu du fouetté
+            a=a+cadre(src,cx,cy,z+(.75 if rad else .10)*e,rot*(1+e),dx+(0 if rad else np.cos(ang)*420*e),dy+(0 if rad else np.sin(ang)*420*e),True).astype(np.float32)
         x=a/15/255
     else: x=cadre(src,cx,cy,z,rot*(1-.4*p),dx,dy).astype(np.float32)/255
     if nom=='brume' and not CLIPS: x=x*.62           # ciel trop clair
@@ -143,11 +147,13 @@ def rendu(n):
             x=x*(1-.8*al*np.clip(hal*1.8,0,1)[...,None]); q=q*al; o=int(3+14*np.exp(-v*9))
             x=x*(1-q[...,None])+q[...,None]*.98
             x[...,0]+=np.clip(np.roll(q,o,1)-q,0,1)*.8; x[...,2]+=np.clip(np.roll(q,-o,1)-q,0,1)*.8
+    for c in IMPACTS:                            # image d'impact noir/blanc, 2 images
+        if 0<=t-c<2/FPS-1e-4: g=x.mean(2,keepdims=True); x=np.repeat(1-np.clip((g-.30)*9,0,1) if t-c<.5/FPS else np.clip((g-.30)*9,0,1),3,2).astype(np.float32)
     for c in COUPS:
         if 0<=t-c<.35: x=x+(1-x)*.85*np.exp(-(t-c)*13)
-    if 8*BAR-2*S<=t<8*BAR: x=x*.06
-    if t<.5: x=x*t/.5
-    if t>DUR-.55: x=x*max(0,(DUR-t)/.55)
+    if any(a<=t<b for a,b in NOIR): x=x*.06
+    if FONDU and t<.5: x=x*t/.5
+    if FONDU and t>DUR-.55: x=x*max(0,(DUR-t)/.55)
     ox,oy=r.integers(0,64,2); x=x+GR[oy:oy+H,ox:ox+W]
     x=x*(1-.7*WO[...,None]); x=x*(1-.5*WM[...,None])+.5*WM[...,None]   # watermark transparent
     return (np.clip(x,0,1)*255).astype(np.uint8)
