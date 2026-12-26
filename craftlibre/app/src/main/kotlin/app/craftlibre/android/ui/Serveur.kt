@@ -79,7 +79,7 @@ private fun OngletAccueil(v: Vue, onPlayit: () -> Unit) {
     var joueur by remember { mutableStateOf<String?>(null) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
         if (v.erreur != null) Encart(v.erreur, modifier = Modifier.padding(bottom = 14.dp)) {
-            if (!v.s.installe) Bouton("Réessayer l'installation", { Gestionnaire.installer(v.s.id, if (java.io.File(Gestionnaire.dossier(v.s.id), "eula.txt").exists()) null else Depart()) }, couleur = C.pierreClaire)
+            if (!v.s.installe) Bouton("Réessayer l'installation", { Gestionnaire.installer(v.s.id) }, couleur = C.pierreClaire)
         }
         if (v.travail != null) {
             Column(Modifier.fillMaxWidth().relief(C.pierre).padding(18.dp)) {

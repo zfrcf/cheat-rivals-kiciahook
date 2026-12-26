@@ -49,6 +49,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 50
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: apk, path: dist }
       - name: Accès KVM
@@ -76,12 +77,14 @@ jobs:
             adb pull /sdcard/Android/data/app.craftlibre/files photos || true
             cat essai.log
             grep -q "^OK (" resultat.txt
+            bash craftlibre/outils-ci-release.sh dist/CraftLibre.apk
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: photos
           path: |
             photos
+            release-*.png
             essai.log
             resultat.txt
 

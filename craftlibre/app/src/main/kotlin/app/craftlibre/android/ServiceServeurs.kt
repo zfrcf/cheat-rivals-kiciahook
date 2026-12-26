@@ -36,7 +36,7 @@ class ServiceServeurs : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when {
-            intent == null -> Gestionnaire.reprendre()
+            intent == null -> if (!Gestionnaire.reprendre() && !occupe(Gestionnaire.vues.value)) stopSelf()
             intent.action == TOUT_ARRETER -> Gestionnaire.toutArreter()
         }
         // Android a pu nous relancer pour rien (plus rien ne tourne) : on vérifie juste après.

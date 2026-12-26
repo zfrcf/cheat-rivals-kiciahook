@@ -13,6 +13,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
@@ -20,6 +21,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -152,7 +155,8 @@ fun BoutonIcone(icone: String, description: String, onClick: () -> Unit, modifie
     val source = remember { MutableInteractionSource() }
     val appuye by source.collectIsPressedAsState()
     Box(
-        modifier.size(taille).relief(couleur, appuye).clickable(source, null, enabled = actif, onClickLabel = description, role = Role.Button, onClick = onClick),
+        modifier.size(taille).relief(couleur, appuye).semantics { contentDescription = description }
+            .clickable(source, null, enabled = actif, role = Role.Button, onClick = onClick).alpha(if (actif) 1f else .45f),
         contentAlignment = Alignment.Center,
     ) { Icone(icone, taille / 2) }
 }
@@ -167,7 +171,7 @@ fun Aide(texte: String, modifier: Modifier = Modifier, couleur: Color = C.discre
 fun BarreHaut(titre: String, retour: (() -> Unit)? = null, droite: @Composable RowScope.() -> Unit = {}) {
     Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(end = 16.dp, start = if (retour == null) 16.dp else 4.dp), verticalAlignment = Alignment.CenterVertically) {
         if (retour != null) {
-            Box(Modifier.size(48.dp).clickable(onClickLabel = "Retour", role = Role.Button, onClick = retour), contentAlignment = Alignment.Center) { Text("‹", fontSize = 34.sp, color = C.texte) }
+            Box(Modifier.size(48.dp).semantics { contentDescription = "Retour" }.clickable(role = Role.Button, onClick = retour), contentAlignment = Alignment.Center) { Text("‹", fontSize = 34.sp, color = C.texte) }
         }
         Text(titre, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
         droite()

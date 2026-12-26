@@ -158,12 +158,14 @@ object Gestionnaire {
     fun creer(nom: String, loader: Loader, version: String, ramMo: Int, acces: Acces, depart: Depart): String {
         val s = Serveur(nom = nom.trim().ifEmpty { "Mon serveur" }, loader = loader, version = version, ramMo = ramMo, port = etagere.portLibre(), acces = acces)
         etagere.enregistrer(s)
-        installer(s.id, depart)
+        // Écrits tout de suite : si l'installation échoue faute de réseau, les choix ne sont pas perdus.
+        Installeur(etagere.dossier(s.id), s, CommandeJava("")).preparer(depart)
+        installer(s.id)
         return s.id
     }
 
-    /** Installe ou répare. [depart] n'est fourni qu'à la création : une réparation garde les réglages. */
-    fun installer(id: String, depart: Depart?) = chantier(id, "Préparation") { suivi, arret ->
+    /** Installe, reprend ou répare, sans toucher au monde, aux mods ni aux réglages. */
+    fun installer(id: String) = chantier(id, "Préparation") { suivi, arret ->
         val s0 = etagere.lire().first { it.id == id }
         if (arch == null) throw ErreurClaire("Ce téléphone est en 32 bits : Java pour Minecraft n'existe pas pour lui.")
         suivi(Avancement("Recherche de la bonne version"))
@@ -172,7 +174,6 @@ object Gestionnaire {
         moteurs.installer(s.java, arret, suivi)
         val i = Installeur(etagere.dossier(id), s, moteurs.commande(s.java))
         i.installer(arret, suivi)
-        if (depart != null) i.preparer(depart)
         reglerPort(s)
         etagere.enregistrer(s.copy(installe = true))
     }
@@ -237,7 +238,8 @@ object Gestionnaire {
             erreurs.remove(id)
             try {
                 val i = Installeur(etagere.dossier(id), s, moteurs.commande(s.java))
-                if (!s.installe || !i.complet() || !moteurs.installe(s.java)) { installer(id, null); return@launch }
+                if (!s.installe || !i.complet() || !moteurs.installe(s.java)) { installer(id); return@launch }
+                appliquerAttente(id)
                 reglerPort(s)
                 val p = Processus(etagere.dossier(id), i.ligne(), moteurs.commande(s.java).env, { surEtat(id) }) { pouls.update { it + 1 } }
                 processus[id] = p
@@ -287,6 +289,26 @@ object Gestionnaire {
         if (p["server-port"] != s.port.toString()) { p["server-port"] = s.port.toString(); p.enregistrer() }
     }
 
+    // Un serveur en marche peut réécrire server.properties : ce qu'on y change pendant ce temps est
+    // aussi gardé à part, puis reposé juste avant le prochain démarrage.
+    private fun attente(id: String) = Proprietes(File(etagere.dossier(id), "craftlibre-attente.properties"))
+
+    fun reglage(id: String, cle: String): String? = attente(id)[cle] ?: Proprietes(File(etagere.dossier(id), "server.properties"))[cle]
+
+    fun regler(id: String, cle: String, valeur: String) {
+        if (processus[id]?.vivant == true) attente(id).apply { this[cle] = valeur; enregistrer() }
+        else Proprietes(File(etagere.dossier(id), "server.properties")).apply { this[cle] = valeur; enregistrer() }
+    }
+
+    private fun appliquerAttente(id: String) {
+        val f = File(etagere.dossier(id), "craftlibre-attente.properties")
+        if (!f.exists()) return
+        val p = Proprietes(File(etagere.dossier(id), "server.properties"))
+        Proprietes(f).toutes().forEach { (k, v) -> p[k] = v }
+        p.enregistrer()
+        f.delete()
+    }
+
     private fun enMarche(): Set<String> = prefs.getStringSet("enMarche", emptySet()).orEmpty()
 
     @Synchronized
@@ -295,9 +317,11 @@ object Gestionnaire {
     }
 
     /** Appelé quand Android relance le service après l'avoir tué : on remet les serveurs en route. */
-    fun reprendre() {
-        val connus = etagere.lire().filter { it.relanceAuto }.map { it.id }.toSet()
-        enMarche().filter { it in connus && processus[it]?.vivant != true }.forEach { demarrer(it) }
+    fun reprendre(): Boolean {
+        val connus = etagere.lire().filter { it.relanceAuto && it.installe }.map { it.id }.toSet()
+        val aRelancer = enMarche().filter { it in connus && processus[it]?.vivant != true }
+        aRelancer.forEach { demarrer(it) }
+        return aRelancer.isNotEmpty()
     }
 
     fun supprimer(id: String) {
@@ -364,6 +388,8 @@ object Gestionnaire {
             verrouTunnel.withLock {
                 try {
                     val d = ApiPlayit.donnees(cle)
+                    // Le port a changé dans les réglages : l'ancien tunnel ne mène plus nulle part.
+                    d.tunnels.filter { it.nom == nomTunnel(s) && it.portLocal != s.port }.forEach { ApiPlayit.supprimerTunnel(cle, it.id) }
                     if (d.tunnels.none { it.portLocal == s.port } && d.enAttente == 0) ApiPlayit.creerTunnel(cle, d.agentId, nomTunnel(s), s.port)
                     erreursTunnel.remove(s.id)
                 } catch (e: Exception) {

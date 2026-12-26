@@ -26,10 +26,9 @@ import java.util.Locale
 @Composable
 fun OngletReglages(v: Vue, onPlayit: () -> Unit) {
     val id = v.s.id
-    val props = remember(id, v.etat, v.travail == null) { Proprietes(File(Gestionnaire.dossier(id), "server.properties")) }
     var tour by remember { mutableIntStateOf(0) }
-    fun lire(cle: String, defaut: String) = tour.let { props[cle]?.ifEmpty { null } ?: defaut }
-    fun ecrire(cle: String, valeur: String) { props[cle] = valeur; props.enregistrer(); tour++ }
+    fun lire(cle: String, defaut: String) = tour.let { Gestionnaire.reglage(id, cle)?.ifEmpty { null } ?: defaut }
+    fun ecrire(cle: String, valeur: String) { Gestionnaire.regler(id, cle, valeur); tour++ }
     var question by remember { mutableStateOf<Pair<Pair<String, String>, () -> Unit>?>(null) }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
@@ -42,7 +41,7 @@ fun OngletReglages(v: Vue, onPlayit: () -> Unit) {
         var nom by remember(id) { mutableStateOf(v.s.nom) }
         Saisie(nom, { nom = it.take(32); if (nom.isNotBlank()) Gestionnaire.modifier(id) { s -> s.copy(nom = nom.trim()) } }, "Nom du serveur")
         Spacer(Modifier.height(8.dp))
-        var motd by remember(props) { mutableStateOf(lire("motd", v.s.nom)) }
+        var motd by remember(id) { mutableStateOf(lire("motd", v.s.nom)) }
         Saisie(motd, { motd = it.take(118); ecrire("motd", motd) }, "Phrase affichée dans la liste du jeu")
         Aide("Mode de jeu", Modifier.padding(top = 14.dp, bottom = 8.dp))
         Choix(listOf("survival" to "Survie", "creative" to "Créatif", "adventure" to "Aventure", "spectator" to "Spectateur"), lire("gamemode", "survival"), { ecrire("gamemode", it) })
@@ -78,7 +77,7 @@ fun OngletReglages(v: Vue, onPlayit: () -> Unit) {
         if (!libre && v.tourne) Aide("Arrête le serveur pour accéder à ces actions.", Modifier.padding(bottom = 10.dp))
         Bouton("Mettre à jour ${v.s.loader.nom}", { Gestionnaire.mettreAJourLoader(id) }, Modifier.fillMaxWidth(), couleur = C.pierreClaire, actif = libre && v.s.loader != Loader.VANILLA)
         Spacer(Modifier.height(8.dp))
-        Bouton("Réparer l'installation", { Gestionnaire.installer(id, null) }, Modifier.fillMaxWidth(), couleur = C.pierreClaire, actif = libre)
+        Bouton("Réparer l'installation", { Gestionnaire.installer(id) }, Modifier.fillMaxWidth(), couleur = C.pierreClaire, actif = libre)
         Spacer(Modifier.height(8.dp))
         Bouton("Supprimer le serveur", { question = ("Supprimer ${v.s.nom} ?" to "Le monde, les mods et les sauvegardes seront effacés du téléphone. Exporte une sauvegarde avant si tu veux la garder.") to { Gestionnaire.supprimer(id) } }, Modifier.fillMaxWidth(), "poubelle", C.redstone, actif = v.travail == null)
         Spacer(Modifier.height(28.dp))

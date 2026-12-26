@@ -16,6 +16,8 @@ class Proprietes(private val fichier: File) {
         if (i >= 0) lignes[i] = l else lignes += l
     }
 
+    fun toutes(): Map<String, String> = lignes.filter { !it.startsWith("#") && '=' in it }.map { it.substringBefore('=').trim() }.associateWith { this[it].orEmpty() }
+
     fun enregistrer() = ecrireAtomique(fichier, lignes.joinToString("\n", postfix = "\n"))
 
     // Java lit ce format avec ses échappements : accents en \uXXXX, sinon ils ressortent en charabia.
