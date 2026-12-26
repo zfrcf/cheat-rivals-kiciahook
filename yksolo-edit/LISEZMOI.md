@@ -1,0 +1,40 @@
+# Edit ykSolo
+
+Vidéo verticale 1080×1920, 30 i/s, 23 s, calée à 128 BPM.
+
+- `sortie/yksolo-edit.mp4` : version finale avec bande-son originale
+- `son.py` : génère la bande-son (synthèse, libre de droits)
+- `edit.py` : génère la vidéo (coupes, effets, textes, watermark)
+- `images/` : images du personnage fournies par Antoine (non versionnées, dépôt public) ; si elles sont là, `edit.py` sort `sortie/yksolo-jinwoo.mp4` avec le plan `PJ`
+- `clips/` : mets-y tes propres vidéos ou images, triées par nom ; elles remplacent les photos au même montage
+
+## Refaire le rendu (environ 4 min)
+
+    pip install numpy scipy opencv-python-headless pillow
+    python3 son.py && python3 edit.py
+
+Le rendu crée aussi `sortie/yksolo-edit-muet.mp4`, à utiliser avec un son TikTok.
+Textes : liste `TXT` dans `edit.py`. Watermark : `WATERMARK`.
+
+## Crédits photos
+
+Licences Unsplash et Pixabay (usage gratuit, y compris commercial).
+
+| Fichier | Auteur | Source |
+|---|---|---|
+| lune | Daniloart16 | https://pixabay.com/photos/samurai-katana-sword-warrior-ninja-7057873/ |
+| templier | darksouls1 | https://pixabay.com/photos/templar-knight-medieval-dark-4298112/ |
+| cavalier | darksouls1 | https://pixabay.com/photos/knight-warrior-horse-armor-cloak-6948182/ |
+| cape | Willgard | https://pixabay.com/photos/fantasy-cloak-church-night-light-6211656/ |
+| eglise | TheDigitalArtist | https://pixabay.com/photos/church-weather-storm-destruction-3331036/ |
+| nef | George Katsikiotis | https://unsplash.com/photos/bUjQGVlpr3w |
+| foudre1 | David Moum | https://unsplash.com/photos/nbqlWhOVu6k |
+| foudre2 | Rahul Viswanath | https://unsplash.com/photos/nwRln_4Hm9M |
+| foudre3 | Branimir Balogović | https://unsplash.com/photos/v501xq7qPaI |
+| eclipse | Rafael Garcin | https://unsplash.com/photos/G1jzmDzfjzY |
+| oeil | Mustafi Numann | https://unsplash.com/photos/w5N3fxIHgvQ |
+| casque | Jonathan Kemper | https://unsplash.com/photos/bmX-mpT4Q18 |
+| armure | Natasa Grabovac | https://unsplash.com/photos/0GJ2sS-yS2w |
+| brume | Joshua Earle | https://unsplash.com/photos/XxVm1FQ12oM |
+| statues | Ezgi Deliklitas | https://unsplash.com/photos/4q4Kx2f7vP0 |
+| chevalier | Toby | https://unsplash.com/photos/Pr4zpAhlOIg |

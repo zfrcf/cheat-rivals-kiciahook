@@ -1,0 +1,9 @@
+sortie/_*
+sortie/*-muet.mp4
+sortie/son.wav
+__pycache__/
+clips/*
+!clips/.gitkeep
+images/*
+!images/.gitkeep
+sortie/yksolo-jinwoo*
