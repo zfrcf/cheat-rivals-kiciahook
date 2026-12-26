@@ -1,0 +1,54 @@
+name: Moteurs Java CraftLibre
+
+# Fabrique les OpenJDK pour Android et les publie dans la release « craftlibre-moteurs-N ».
+# Pour en refaire : augmenter NUMERO puis recopier moteurs.json dans l'application.
+on:
+  push:
+    paths:
+      - "craftlibre/moteurs/**"
+      - ".github/workflows/craftlibre-moteurs.yml"
+
+permissions:
+  contents: write
+
+env:
+  NUMERO: "1"
+
+jobs:
+  moteur:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        version: ["17", "21", "25"]
+        arch: [arm64, x86_64]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.version }}
+      - run: JDK_${{ matrix.version }}="$JAVA_HOME" python3 craftlibre/moteurs/construire.py ${{ matrix.version }} ${{ matrix.arch }} sortie
+      - uses: actions/upload-artifact@v4
+        with:
+          name: java-${{ matrix.version }}-${{ matrix.arch }}
+          path: sortie/*
+
+  publier:
+    needs: moteur
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: sortie
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          T="craftlibre-moteurs-$NUMERO"
+          if gh release view "$T" >/dev/null 2>&1; then echo "Release $T déjà publiée : rien à faire."; exit 0; fi
+          jq -s --arg b "https://github.com/$GITHUB_REPOSITORY/releases/download/$T/" \
+            '{base: $b, moteurs: .}' sortie/*.zip.json > moteurs.json
+          cat moteurs.json
+          gh release create "$T" sortie/*.zip moteurs.json --target "$GITHUB_SHA" --latest=false \
+            --title "Moteurs Java CraftLibre $NUMERO" --notes-file craftlibre/moteurs/LICENCES.md
