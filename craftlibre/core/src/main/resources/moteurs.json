@@ -1,0 +1,59 @@
+{
+  "base": "https://github.com/zfrcf/cheat-rivals-kiciahook/releases/download/craftlibre-moteurs-1/",
+  "moteurs": [
+    {
+      "fichier": "java-17-arm64.zip",
+      "version": 17,
+      "arch": "arm64",
+      "openjdk": "17.0.21.1",
+      "taille": 31215008,
+      "taille_installee": 92402879,
+      "sha256": "0c9e8e8c416091613cc10e73037b628160b248a4b5dc0354dd661f3a4c396a94"
+    },
+    {
+      "fichier": "java-17-x86_64.zip",
+      "version": 17,
+      "arch": "x86_64",
+      "openjdk": "17.0.21.1",
+      "taille": 31290153,
+      "taille_installee": 93151487,
+      "sha256": "1a2648b073b3b19019c23d74a838d1c75f2905bc3afa811824d13fe96ca1b6a9"
+    },
+    {
+      "fichier": "java-21-arm64.zip",
+      "version": 21,
+      "arch": "arm64",
+      "openjdk": "21.0.13.1",
+      "taille": 35852068,
+      "taille_installee": 112243872,
+      "sha256": "f9d3a553f20d8583eec5a5db80149e848c5c26f262de08d7a688739386d498e3"
+    },
+    {
+      "fichier": "java-21-x86_64.zip",
+      "version": 21,
+      "arch": "x86_64",
+      "openjdk": "21.0.13.1",
+      "taille": 36620927,
+      "taille_installee": 114311147,
+      "sha256": "0743d7a9ef93139d103d9b58fdc828b5ac8008460eb554b9a2cd5a5642e96ac8"
+    },
+    {
+      "fichier": "java-25-arm64.zip",
+      "version": 25,
+      "arch": "arm64",
+      "openjdk": "25.0.5.1",
+      "taille": 36730109,
+      "taille_installee": 113532774,
+      "sha256": "962ac6c2df2eb1eae0e9e8cf5e8967b6639a430d7f93f02679379067eee94e75"
+    },
+    {
+      "fichier": "java-25-x86_64.zip",
+      "version": 25,
+      "arch": "x86_64",
+      "openjdk": "25.0.5.1",
+      "taille": 38007792,
+      "taille_installee": 118507662,
+      "sha256": "936b3758d33e72b70c2d922b628d79f6f6e5e6810f6a29a5419a0ca09176b5b0"
+    }
+  ]
+}
