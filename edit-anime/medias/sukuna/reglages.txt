@@ -1,0 +1,12 @@
+titre | SUKUNA
+plat | 1.jpg, 5.jpg, 8.jpg
+ton | 2.jpg | 1.12 1.45 .16                    # lumière, saturation, teinte du thème
+ton | 8.jpg | .95 1.15 .10
+ton | 4.jpg | .97 1.10 .06
+yeux | 2.jpg | 177 251 | 280 224
+yeux | 3.jpg | 250 236 | 372 210
+yeux | 4.jpg | 313 435 | 483 446
+yeux | 5.jpg | 215 214 | 386 150
+yeux | 6.jpg | 256 345 | 449 321
+yeux | 7.jpg | 238 125 | 267 172
+yeux | 8.jpg | 258 312 | 505 314

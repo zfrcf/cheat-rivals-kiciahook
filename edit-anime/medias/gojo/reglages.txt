@@ -1,0 +1,12 @@
+titre | GOJO
+plat | 3.jpg, 5.jpg                          # décor mêlé au personnage : pas de détourage
+ajoute | 6.jpg | 92 296 200 288 310 280 420 286 492 300 492 330 92 330     # col oublié par le détourage
+ton | 4.jpg | .90 1.25 .22                     # lumière, saturation, teinte du thème
+ton | 5.jpg | 1.10 1.0 .15
+yeux | 2.jpg | 170 237 | 284 238
+yeux | 3.jpg | 112 176 | 173 175
+yeux | 4.jpg | 202 275 | 301 241
+yeux | 6.jpg | 245 122
+yeux | 7.jpg | 162 210 | 252 221
+yeux | 8.jpg | 278 869 | 443 831
+yeux | 9.jpg | 412 468

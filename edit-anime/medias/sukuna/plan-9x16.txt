@@ -1,0 +1,31 @@
+# fichier | x y largeur (début) | x y largeur (fin) — en pixels de l'image d'origine
+6.jpg | 352 362 300 | 352 356 248          #  0 accroche : regard
+4.jpg | 398 330 620 | 398 340 560 | étendre  #  1 titre derrière les cheveux
+7.jpg | 285 360 405 | 272 330 335          #  2
+7.jpg | 262 168 188 | 258 162 158          #  3 visage
+6.jpg | 449 336 130 | 449 333 110          #  4 oeil
+6.jpg | 352 368 392 | 352 368 414          #  5 large
+2.jpg | 207 369 414 | 212 350 365          #  6
+2.jpg | 235 278 228 | 235 272 198          #  7 sourire
+3.jpg | 318 300 262 | 318 296 218          #  8
+5.jpg | 303 368 414 | 297 350 390          #  9
+4.jpg | 400 360 405 | 400 392 350          # 10 fond rouge
+4.jpg | 398 472 250 | 398 468 212          # 11 yeux
+5.jpg | 432 368 410 | 412 368 388          # 12 poing
+5.jpg | 386 164 134 | 386 161 112          # 13 oeil
+7.jpg | 185 432 238 | 187 428 203          # 14 mains
+6.jpg | 352 374 285 | 352 368 242          # 15 regard
+4.jpg | 400 440 560 | 400 440 520 | étendre  # 16 silhouette
+8.jpg | 500 338 205 | 500 333 170          # 17 oeil
+1.jpg | 208 368 414 | 200 350 355          # 18 trône
+6.jpg | 605 384 262 | 605 370 240          # 19 main
+8.jpg | 376 368 414 | 376 358 390          # 20 temps le plus fort
+1.jpg | 330 575 168 | 330 572 154          # 21 coupes rapides
+3.jpg | 292 152 152 | 292 149 138          # 22 marque
+7.jpg | 262 588 152 | 262 592 138          # 23 bouche
+1.jpg | 200 436 300 | 197 364 292          # 24
+5.jpg | 283 233 262 | 284 230 250          # 25 regards alignés : oeil gauche au même endroit
+4.jpg | 398 493 327 | 398 491 315 | étendre  # 26
+2.jpg | 228 286 198 | 228 286 190          # 27
+3.jpg | 311 278 235 | 311 278 226          # 28
+6.jpg | 352 406 371 | 352 390 312          # 29 dernier regard

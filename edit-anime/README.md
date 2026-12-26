@@ -1,25 +1,28 @@
 # Édit animé — moteur de montage
 
-Reproduit le montage de la vidéo de référence (30 plans en 12,5 s, ~132 BPM, 60 i/s) avec **tes propres extraits**.
-
-1. Dépose tes vidéos ou images dans `medias/gojo`, `medias/sukuna` et `medias/jinwoo`.
-   Une seule vidéo longue suffit : les plans sont repérés et choisis automatiquement (idéal : 30 plans différents ou plus).
-2. Dépose ta musique sous le nom `medias/audio.mp3` (ou `.mp4`, `.wav`…), ou passe `--audio fichier`.
-3. Lance :
+Monte **tes propres images ou extraits** sur le rythme de la vidéo de référence : 30 plans en 12,5 s, 131,2 BPM, 60 i/s, coupes calées sur les temps de la musique.
 
 ```bash
-pip install opencv-python-headless numpy      # ffmpeg est aussi requis
-python3 edit.py tous                          # les 3 édits, dans rendus/
-python3 edit.py gojo --brouillon              # aperçu rapide
-python3 edit.py gojo --format 9:16            # vertical TikTok / Reels
+pip install opencv-python-headless numpy pillow        # ffmpeg est aussi requis
+python3 edit.py tous --audio musique.mp3               # les 3 édits en vertical 9:16, dans rendus/
+python3 edit.py gojo --brouillon                       # aperçu rapide
+python3 edit.py gojo --format 1:1                      # carré
+python3 edit.py gojo --filigrane "monNom"              # « ykSolo » par défaut, "" pour l'enlever
 ```
 
-**Choisir les plans à la main** : crée `medias/gojo/plan.txt`, une ligne par plan (`fichier.mp4 12.5` = à partir de 12,5 s).
+## Ajouter un personnage
 
-Pour une image, une ligne `6.jpg | x y côté | x y côté` donne le cadre de début et de fin, en pixels : c'est ce qui crée le mouvement de caméra.
+1. Dépose ses images (ou vidéos) dans `medias/<nom>/`. Sans autre fichier, les plans sont choisis automatiquement.
+2. `agrandir.py` les agrandit x4, puis `detourer.py` sépare le personnage du décor (mode d'emploi en tête de chaque fichier). C'est ce qui permet la profondeur, l'aura et le titre placé derrière la tête.
+3. `plan-9x16.txt` et `plan.txt` (carré) : un cadre par ligne, `fichier | x y largeur | x y largeur`, au début puis à la fin du plan, en pixels de l'image. Ajoute `| étendre` pour prolonger le décor au-delà de l'image.
+4. `reglages.txt`, commun aux deux formats :
+   - `titre | NOM`
+   - `yeux | fichier | x y | x y` : position des yeux, pour les éclats lumineux
+   - `plat | a.jpg, b.jpg` : images dont le détourage est mauvais, à laisser telles quelles
+   - `ton | fichier | lumière saturation teinte` : pour accorder une image aux autres
+   - `ajoute` / `retire | fichier | x y x y …` : retouche du détourage par polygone
+5. `agrandir.py … --plan plan-9x16.txt` refait une passe sur les gros plans pour qu'ils restent nets.
 
-**Images petites** : `agrandir.py` les agrandit x4 dans `hd/` (mode d'emploi en tête du fichier) ; `edit.py` utilise alors ces versions.
+Les couleurs de chaque édit sont dans `THEMES`, le rythme et les transitions dans `MONTAGE` (en haut de `edit.py`).
 
-**Couleurs** : gojo = bleu glacé, sukuna = rouge, jinwoo = violet nuit (réglables dans `AMBIANCES`).
-
-`python3 demo.py` fabrique des images d'essai originales. Les médias et les rendus ne sont jamais envoyés sur GitHub.
+Les images, la musique et les rendus ne sont jamais envoyés sur GitHub. Polices : Anton et Exo 2 (licence OFL, dans `polices/`).

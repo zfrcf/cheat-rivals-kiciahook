@@ -1,0 +1,31 @@
+# fichier | x y largeur (début) | x y largeur (fin) — en pixels de l'image d'origine
+1.jpg | 211 197 200 | 211 192 164          #  0 accroche : regard
+10.jpg | 200 176 338 | 200 172 304 | étendre  #  1 titre derrière les cheveux
+8.jpg | 248 303 341 | 248 292 300          #  2
+8.jpg | 250 188 182 | 250 182 153          #  3 visage
+9.jpg | 218 205 230 | 218 192 200          #  4 yeux
+6.jpg | 292 259 278 | 292 259 292          #  5 large
+3.jpg | 168 268 322 | 168 262 288 | étendre  #  6
+10.jpg | 203 238 152 | 203 235 128         #  7 yeux
+5.jpg | 168 248 265 | 168 240 222          #  8
+7.jpg | 350 270 252 | 350 263 216          #  9 pluie
+2.jpg | 318 176 198 | 318 170 176          # 10
+2.jpg | 316 127 120 | 316 124 100          # 11 visage
+4.jpg | 211 273 307 | 215 260 275          # 12 épée
+4.jpg | 256 180 152 | 256 177 130          # 13 visage
+2.jpg | 110 176 198 | 114 170 175          # 14 dragon
+1.jpg | 207 197 222 | 209 197 196          # 15 aura
+10.jpg | 200 252 284 | 200 252 268         # 16 silhouette
+6.jpg | 292 294 204 | 292 290 170          # 17 yeux
+3.jpg | 168 240 300 | 168 212 235 | étendre  # 18
+7.jpg | 297 240 152 | 299 237 128          # 19 oeil en flamme
+9.jpg | 218 223 251 | 218 214 226          # 20 temps le plus fort
+8.jpg | 106 166 186 | 106 163 170          # 21 coupes rapides : ombre gauche
+8.jpg | 413 216 180 | 413 212 166          # 22 ombre droite
+5.jpg | 167 299 334 | 167 290 312          # 23
+6.jpg | 292 372 204 | 292 360 172          # 24 doigt
+1.jpg | 211 194 162 | 211 194 150          # 25 regards alignés : oeil gauche au même endroit
+5.jpg | 167 209 163 | 167 209 156          # 26
+10.jpg | 202 231 125 | 202 231 119         # 27
+7.jpg | 351 244 181 | 351 244 173          # 28
+9.jpg | 218 223 251 | 218 197 214          # 29 dernier regard
