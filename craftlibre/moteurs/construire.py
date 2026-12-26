@@ -11,8 +11,7 @@ import hashlib, json, os, pathlib, re, shutil, subprocess, sys, tempfile, urllib
 
 DEPOT = "https://packages.termux.dev/apt/termux-main"
 ARCHS = {"arm64": "aarch64", "x86_64": "x86_64"}
-DEPS = ["libandroid-shmem", "libandroid-spawn", "libiconv", "zlib", "littlecms", "libjpeg-turbo",
-        "freetype", "libpng", "brotli", "libbz2"]
+DEPS = ["libc++", "libandroid-shmem", "libandroid-spawn", "libiconv", "zlib", "littlecms", "libjpeg-turbo"]
 MODULES = [
     "java.se", "jdk.unsupported", "jdk.crypto.ec", "jdk.crypto.cryptoki", "jdk.zipfs", "jdk.management",
     "jdk.naming.dns", "jdk.httpserver", "jdk.charsets", "jdk.jfr", "jdk.net", "jdk.nio.mapmode",
@@ -43,6 +42,21 @@ def extraire(paquets, nom, dossier):
     subprocess.run(["dpkg-deb", "-x", deb, cible], check=True, stderr=subprocess.DEVNULL)
     return cible / "data/data/com.termux/files/usr", p["Version"]
 
+# Bibliothèques présentes sur tout Android : les seules qu'un moteur a le droit de ne pas fournir.
+SYSTEME = {"libc.so", "libm.so", "libdl.so", "liblog.so", "libandroid.so", "libOpenSLES.so"}
+
+def verifier(image):
+    """Chaque bibliothèque réclamée doit être fournie, sinon Java meurt au démarrage sur le téléphone."""
+    fournies = {f.name for f in image.rglob("*.so*")} | SYSTEME
+    manques = {}
+    for f in [image / "bin/java", *image.rglob("*.so*")]:
+        sortie = subprocess.run(["readelf", "-d", f], capture_output=True, text=True).stdout
+        for lib in re.findall(r"NEEDED.*\[(.+?)\]", sortie):
+            if lib not in fournies:
+                manques.setdefault(lib, []).append(f.name)
+    if manques:
+        sys.exit(f"bibliothèques manquantes : {manques}")
+
 def main():
     version, arch, sortie = sys.argv[1], sys.argv[2], pathlib.Path(sys.argv[3])
     sortie.mkdir(parents=True, exist_ok=True)
@@ -70,8 +84,10 @@ def main():
         ca, _ = extraire(paquets, "ca-certificates-java", tmp)
         magasin = next(p for p in ca.rglob("cacerts") if p.is_file())
         shutil.copy(magasin, image / "lib/security/cacerts")
-        for inutile in ["libjsound.so", "libawt_xawt.so", "libsplashscreen.so", "libjawt.so"]:
+        # Son, fenêtres et polices : rien de tout cela n'existe sur un serveur, et il faudrait X11.
+        for inutile in ["libjsound.so", "libawt_xawt.so", "libsplashscreen.so", "libjawt.so", "libfontmanager.so"]:
             (image / "lib" / inutile).unlink(missing_ok=True)
+        verifier(image)
         nom = f"java-{version}-{arch}.zip"
         taille = 0
         with zipfile.ZipFile(sortie / nom, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:

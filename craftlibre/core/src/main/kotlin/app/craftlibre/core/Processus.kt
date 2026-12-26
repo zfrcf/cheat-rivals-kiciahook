@@ -125,7 +125,8 @@ class Processus(
     }
 
     private fun traiter(l: String) {
-        if (l.isBlank()) return
+        // L'éditeur de liens d'Android commente chaque bibliothèque de Java : sans intérêt ici.
+        if (l.isBlank() || l.startsWith("WARNING: linker:")) return
         noter(l, Journal.genre(l))
         var bouge = false
         if (etat == Etat.DEMARRAGE && Journal.pret(l)) { etat = Etat.EN_LIGNE; bouge = true }

@@ -108,7 +108,7 @@ private fun OngletAccueil(v: Vue, onPlayit: () -> Unit) {
             }
         }
 
-        Titre(if (v.joueurs.isEmpty()) "Joueurs" else "Joueurs (${v.joueurs.size})")
+        Titre("Joueurs", valeur = v.joueurs.size.takeIf { it > 0 }?.toString())
         if (v.joueurs.isEmpty()) Aide(if (v.etat == Etat.EN_LIGNE) "Personne pour l'instant. Envoie l'adresse à tes amis." else "Les joueurs connectés s'afficheront ici.")
         v.joueurs.forEach { j ->
             Row(Modifier.fillMaxWidth().padding(bottom = 8.dp).relief(C.pierre).clickable { joueur = j }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -150,7 +150,7 @@ private fun CarteAdresse(v: Vue, onPlayit: () -> Unit) {
         Spacer(Modifier.height(10.dp))
         when (t) {
             is EtatTunnel.Ouvert -> {
-                Text(t.adresse, Modifier.fillMaxWidth().clickable { ctx.copier(t.adresse) }, fontFamily = Pixel, fontSize = if (t.adresse.length > 24) 20.sp else 26.sp, color = C.herbeVive, lineHeight = 30.sp)
+                Text(t.adresse, Modifier.fillMaxWidth().clickable { ctx.copier(t.adresse) }, fontWeight = FontWeight.Bold, fontSize = if (t.adresse.length > 24) 20.sp else 25.sp, color = C.herbeVive, lineHeight = 30.sp)
                 Spacer(Modifier.height(14.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Bouton("Copier", { ctx.copier(t.adresse) }, Modifier.weight(1f), "copier", C.pierreClaire)
@@ -170,7 +170,7 @@ private fun CarteAdresse(v: Vue, onPlayit: () -> Unit) {
             }
             is EtatTunnel.Connexion -> { Text("Ouverture de l'adresse…", fontSize = 17.sp); Spacer(Modifier.height(10.dp)); BarreProgres(-1f) }
             is EtatTunnel.Ferme -> {
-                if (v.s.adressePublique.isNotEmpty()) Text(v.s.adressePublique, fontFamily = Pixel, fontSize = 24.sp, color = C.discret)
+                if (v.s.adressePublique.isNotEmpty()) Text(v.s.adressePublique, fontWeight = FontWeight.Bold, fontSize = 22.sp, color = C.discret)
                 Aide("L'adresse s'ouvre quand le serveur démarre.")
             }
             is EtatTunnel.Erreur -> Text(t.message, color = C.or, fontSize = 15.sp)

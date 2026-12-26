@@ -73,7 +73,7 @@ private fun CarteServeur(v: Vue, onOuvrir: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icone(if (v.s.acces == Acces.WIFI) "telephone" else "planete", 20.dp)
-            Text(adresse, Modifier.weight(1f).padding(horizontal = 10.dp), fontFamily = Pixel, fontSize = 17.sp, color = C.herbeVive, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(adresse, Modifier.weight(1f).padding(horizontal = 10.dp), fontWeight = FontWeight.SemiBold, fontSize = 17.sp, color = C.herbeVive, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Icone("copier", 20.dp)
         }
         if (v.erreur != null) Text(v.erreur, Modifier.fillMaxWidth().background(Color(0xFF43241F)).padding(14.dp), fontSize = 14.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
@@ -142,7 +142,7 @@ fun EcranCreation(onRetour: () -> Unit, onCree: (String) -> Unit) {
             Titre("Version de Minecraft")
             if (panne != null) Encart(panne!!, "nuage") { Bouton("Réessayer", { essai++ }, couleur = C.pierreClaire) }
             else Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).relief(C.pierre).clickable(enabled = versions != null) { choixVersion = true }.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(if (versions == null) "Recherche des versions…" else version ?: "Aucune version", Modifier.weight(1f), fontFamily = Pixel, fontSize = 20.sp)
+                Text(if (versions == null) "Recherche des versions…" else version ?: "Aucune version", Modifier.weight(1f), fontWeight = FontWeight.SemiBold, fontSize = 20.sp)
                 Text("Changer", color = C.herbeVive, fontSize = 15.sp)
             }
 
@@ -161,7 +161,7 @@ fun EcranCreation(onRetour: () -> Unit, onCree: (String) -> Unit) {
             Interrupteur("Comptes officiels seulement", "Vérifie chaque pseudo auprès de Microsoft. Sans ça, n'importe qui peut prendre ton pseudo.", officiels, { officiels = it })
             Interrupteur("Liste d'invités", "Seuls les pseudos que tu ajoutes pourront entrer.", blanche, { blanche = it })
 
-            Titre("Mémoire : ${go(ram)}")
+            Titre("Mémoire", valeur = go(ram))
             ReglageRam(ram) { ram = it }
 
             Spacer(Modifier.height(18.dp))
@@ -183,7 +183,7 @@ fun EcranCreation(onRetour: () -> Unit, onCree: (String) -> Unit) {
         Aide("Tes amis doivent avoir la même version que le serveur.", Modifier.padding(vertical = 8.dp))
         LazyColumn(Modifier.heightIn(max = 480.dp)) {
             items(versions.orEmpty().groupBy { famille(it) }.toList(), key = { it.first }) { (f, l) ->
-                Text(f, Modifier.padding(top = 14.dp, bottom = 8.dp), fontFamily = Pixel, color = C.discret, fontSize = 16.sp)
+                Text(f, Modifier.padding(top = 14.dp, bottom = 8.dp), color = C.discret, fontSize = 15.sp)
                 Choix(l.map { it to it }, version, { version = it; choixVersion = false })
             }
         }

@@ -61,7 +61,7 @@ fun OngletReglages(v: Vue, onPlayit: () -> Unit) {
         Interrupteur("Comptes officiels seulement", "Sans ça, n'importe qui peut prendre ton pseudo, chef compris.", lire("online-mode", "true") == "true", { ecrire("online-mode", "$it") })
         Interrupteur("Liste d'invités", "Ajoute les pseudos avec Commandes > Inviter.", lire("white-list", "false") == "true", { ecrire("white-list", "$it"); ecrire("enforce-whitelist", "$it") })
 
-        Titre("Mémoire : ${go(v.s.ramMo)}")
+        Titre("Mémoire", valeur = go(v.s.ramMo))
         ReglageRam(v.s.ramMo) { r -> if (r != v.s.ramMo) Gestionnaire.modifier(id) { it.copy(ramMo = r) } }
         Interrupteur("Relancer après un plantage", null, v.s.relanceAuto, { o -> Gestionnaire.modifier(id) { it.copy(relanceAuto = o) } })
         if (!v.tourne) {

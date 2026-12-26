@@ -7,7 +7,7 @@ Appli Android qui héberge de vrais serveurs Minecraft Java sur le téléphone.
 | `core/` | Logique sans Android : catalogue des versions, installation des loaders, Modrinth, processus serveur, tunnels, sauvegardes, commandes |
 | `app/` | Interface (Compose), service en arrière-plan, agent playit.gg |
 | `agent/` | Petit programme Rust basé sur la bibliothèque officielle de playit.gg ; `compiler.sh` le range dans `app/src/main/jniLibs` |
-| `moteurs/` | Fabrique les OpenJDK 17, 21 et 25 pour Android, publiés dans la release `craftlibre-moteurs-1` |
+| `moteurs/` | Fabrique les OpenJDK 17, 21 et 25 pour Android, publiés dans la release `craftlibre-moteurs-2` |
 
 ## Comment ça marche
 

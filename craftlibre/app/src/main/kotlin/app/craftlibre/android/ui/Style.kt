@@ -162,7 +162,11 @@ fun BoutonIcone(icone: String, description: String, onClick: () -> Unit, modifie
 }
 
 @Composable
-fun Titre(texte: String, modifier: Modifier = Modifier) = Text(texte, modifier.padding(top = 20.dp, bottom = 10.dp), style = MaterialTheme.typography.titleMedium)
+fun Titre(texte: String, modifier: Modifier = Modifier, valeur: String? = null) = Row(modifier.fillMaxWidth().padding(top = 20.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+    Text(texte, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+    // Les chiffres de la police en pixels se confondent (2, 6, 8) : toute valeur est en police normale.
+    if (valeur != null) Text(valeur, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = C.herbeVive)
+}
 
 @Composable
 fun Aide(texte: String, modifier: Modifier = Modifier, couleur: Color = C.discret) = Text(texte, modifier, color = couleur, fontSize = 14.sp, lineHeight = 20.sp)
