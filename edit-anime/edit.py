@@ -22,7 +22,7 @@ FIN = T0 + 24 * TEMPS
 # (temps musical de la coupe, transition d'entrée, avance, traîne) ; la coupe tombe pile sur le temps
 MONTAGE = [
     (None, 'coupe', 0, 0), (-2, 'zoom', .13, .20), (0, 'fenetre', .30, .07), (1, 'zoom', .13, .18), (2, 'zoom', .13, .18),
-    (3, 'dezoom', .13, .18), (4, 'monte', .28, .07), (5, 'zoom', .12, .17), (6, 'irruption', .20, 0), (7, 'chute', .12, .17),
+    (3, 'dezoom', .13, .18), (4, 'monte', .28, .07), (5, 'zoom', .12, .17), (6, 'irruption', .20, 0), (7, 'dezoom', .12, .17),
     (8, 'bandes', .32, .06), (9, 'zoom', .12, .17), (10, 'glisse', .28, .07), (11, 'zoom', .12, .17), (12, 'file', .12, .17),
     (13, 'file', .12, .17), (14, 'silhouette', .21, 0), (15, 'zoom', .12, .17), (16, 'fenetre', .27, .07), (17, 'chute', .12, .17),
     (18, 'fenetre', .28, .07), (18.5, 'coupe', 0, 0), (19, 'coupe', 0, 0), (19.5, 'coupe', 0, 0), (20, 'fondu', .08, .12),
@@ -262,7 +262,7 @@ class PlanImage:
         if self.alpha is None: return im, None, M
         a = self.alpha.poser(M, self.taille); t2 = (W // 2, H // 2); t4 = (W // 4, H // 4)
         d = self.fond.poser(Mf * .5, t2); a4 = cv2.resize(a, t4, interpolation=cv2.INTER_AREA); p = impulsion(t, .16)
-        aura = cv2.addWeighted(cv2.GaussianBlur(a4, (0, 0), W * .016), .30 + .55 * p, cv2.GaussianBlur(a4, (0, 0), W * .0035), .12 + .40 * p, 0)
+        aura = cv2.addWeighted(cv2.GaussianBlur(a4, (0, 0), W * .016), .44 + .16 * p, cv2.GaussianBlur(a4, (0, 0), W * .0035), .20 + .16 * p, 0)
         d = cv2.add(d, cv2.resize(cv2.add(cv2.applyColorMap(aura, atelier.carte_aura), atelier.brume(t)), t2))
         d = cv2.resize(d, self.taille, interpolation=cv2.INTER_LINEAR)
         if titre: d = titre(d, t)
@@ -345,7 +345,7 @@ class Atelier:
     def brume(self, t):
         W, H = self.taille; q = 512 * 4 / W * .22; n = lambda a, b: self.bruit[np.ix_(((self.iy + b) * q % 512).astype(int), ((self.ix + a) * q % 512).astype(int))]
         b = cv2.GaussianBlur(n(t * W * .035, t * W * .05) * n(-t * W * .025 + 90, t * W * .08 + 200), (0, 0), 2)
-        return cv2.applyColorMap(np.clip((b - .16) * self.pied * (560 + 260 * impulsion(t, .2)), 0, 255).astype(np.uint8), self.carte_brume)
+        return cv2.applyColorMap(np.clip((b - .16) * self.pied * (620 + 90 * impulsion(t, .2)), 0, 255).astype(np.uint8), self.carte_brume)
 
     def titre(self, d, t, s):
         """Titre géant posé sur le décor, donc derrière le personnage ; les lettres montent une à une."""
@@ -392,18 +392,18 @@ class Atelier:
         halo = cv2.GaussianBlur(f, (0, 0), W * .011); y = cv2.GaussianBlur(f, (0, 0), 1.5)
         for z in (1.03, 1.06, 1.12, 1.24): y = cv2.addWeighted(y, .5, poser(y, mat(t4, z, piv=self.piv), bord=cv2.BORDER_CONSTANT), .5, 0)     # rayons
         im = cv2.LUT(cv2.transform(im, self.sat), self.lut)
-        im = cv2.add(im, cv2.resize(cv2.applyColorMap(cv2.addWeighted(halo, .10 + .20 * p, y, .08 + .34 * p, 0), self.carte_aura), (W, H)))
+        im = cv2.add(im, cv2.resize(cv2.applyColorMap(cv2.addWeighted(halo, .12 + .08 * p, y, .10 + .22 * p, 0), self.carte_aura), (W, H)))
         l = self.lumiere(t, points, dose); im = cv2.subtract(cv2.add(im, l, dtype=cv2.CV_16U), cv2.multiply(im, l, scale=1 / 255., dtype=cv2.CV_16U), dtype=cv2.CV_8U)      # mode « écran »
         im = cv2.multiply(im, self.vig, scale=1 / 255.)
-        fort = any(0 <= t - c < .15 for c in IMPACTS); n = int(t * 60)
-        if fort:                                                               # image d'impact : deux tons, négatif puis positif
+        fort = any(0 <= t - c < .15 for c in IMPACTS); n = int(t * 60); sombre = borne(1.35 - float(cv2.mean(cv2.resize(im, (9, 16), interpolation=cv2.INTER_AREA))[1]) / 88)
+        if fort:                                                               # image d'impact : trois images en deux tons, façon planche encrée
             e = min(t - c for c in IMPACTS if t >= c - 1e-6); l = self.rayons[n // 2 % 3]
-            if e < .060:
+            if e < .050:
                 g = cv2.GaussianBlur(cv2.cvtColor(im, cv2.COLOR_BGR2GRAY), (0, 0), W * .0012); s = borne(float(g.mean()) * 1.1, 40, 170); g = cv2.convertScaleAbs(cv2.subtract(g, s - 12), alpha=10.6)
-                g = 255 - g if e < .030 else g; g = cv2.max(g, l) if e < .030 else cv2.subtract(g, l); im = cv2.applyColorMap(g, degrade(th['noir'], th['vif'] if e >= .030 else th['sombre'], (255, 255, 255)))
-            else: im = cv2.addWeighted(im, 1, cv2.merge([l] * 3), .55 * (1 - (e - .06) / .09), 0)
-        e = min((t - c for c in IMPACTS if t >= c - 1e-6), default=9.) if fort else depuis; e = 0. if fort and e < .06 else coupe * np.exp(-(e - (.06 if fort else 0)) / .05) * (.55 if fort else .40)
-        if e > .02: im = cv2.add(cv2.convertScaleAbs(im, alpha=1 + 1.5 * e), tuple(.16 * e * v for v in th['clair']) + (0,))      # surexposition brève, noirs conservés
+                im = cv2.applyColorMap(cv2.subtract(g, l), degrade(th['noir'], th['vif'], th['clair']))
+            else: im = cv2.addWeighted(im, 1, cv2.merge([l] * 3), (.16 + .34 * sombre) * (1 - (e - .05) / .10), 0)
+        e = 0. if fort else coupe * np.exp(-depuis / .05) * .14 * sombre
+        if e > .02: im = cv2.convertScaleAbs(im, alpha=1 + 1.5 * e)           # légère surexposition à la coupe, réservée aux images sombres
         im = cv2.addWeighted(im, 1, self.grain[n % 3], .045, -.045 * 128)
         return self.signer(im, self.fili, .50 * W, (.745 if H > W else .93) * H, .72)
 
@@ -441,14 +441,19 @@ def encadrer(A, B, a, rect, M, at, k):
 def transition(nom, A, B, tau, av, tr, sens, dt, at, B0):
     """A et B : fonctions rendant (image, masque, matrice). tau : temps par rapport à la coupe. Rend (image, matrice des yeux)."""
     W, H = at.taille; piv = at.piv; p = borne(1 + tau / av) if av else 1.; q = borne(tau / tr) if tr else 1.
-    if nom in ('zoom', 'dezoom', 'file', 'chute'):                             # même élan de part et d'autre de la coupe
-        g = {'zoom': (lambda v: (1 + 1.5 * v**3, 0, 0, sens * 9 * v**3), lambda v: (1 - .34 * v**3, 0, 0, -sens * 9 * v**3)),
-             'dezoom': (lambda v: (1 / (1 + 1.2 * v**3), 0, 0, -sens * 6 * v**3), lambda v: (1 + 1.5 * v**3, 0, 0, sens * 6 * v**3)),
-             'file': (lambda v: (1 + .10 * v, -sens * 1.05 * v**3, 0, sens * 3 * v**3), lambda v: (1 + .10 * v, sens * 1.05 * v**3, 0, -sens * 3 * v**3)),
-             'chute': (lambda v: (1 + .10 * v, 0, -1.05 * v**3, sens * 3 * v**3), lambda v: (1 + .10 * v, 0, 1.05 * v**3, -sens * 3 * v**3))}[nom]
+    if nom in ('zoom', 'dezoom'):                                              # même élan de part et d'autre de la coupe
+        g = {'zoom': (lambda v: (1 + 1.2 * v**3, 0, 0, sens * 9 * v**3), lambda v: (1 - .32 * v**3, 0, 0, -sens * 9 * v**3)),
+             'dezoom': (lambda v: (1 / (1 + 1.2 * v**3), 0, 0, -sens * 6 * v**3), lambda v: (1 + 1.0 * v**3, 0, 0, sens * 6 * v**3))}[nom]
         if tau < 0: im, _, M = A(); im, T = flou(im, lambda s: g[0](borne(1 + min(s, 0) / av)), tau, dt, piv)
         else: im, _, M = B(); im, T = flou(im, lambda s: g[1](1 - borne(max(s, 0) / tr)), tau, dt, piv)
         return im, None if M is None else chaine(T, M)
+    if nom in ('file', 'chute'):                                               # défilement : le plan suivant pousse le précédent
+        P = lambda s: .5 * borne(1 + s / av)**3 if s < 0 else 1 - .5 * (1 - borne(s / tr))**3
+        (a, _, _), (b, _, _) = A(), B(); o = P(tau); r = np.empty_like(a)
+        if nom == 'chute': n = int(round(o * H)); r[:H-n] = a[n:]; r[H-n:] = b[:n]; d = lambda s: (1, 0, P(tau) - P(s), 0)
+        elif sens > 0: n = int(round(o * W)); r[:, :W-n] = a[:, n:]; r[:, W-n:] = b[:, :n]; d = lambda s: (1, P(tau) - P(s), 0, 0)
+        else: n = int(round(o * W)); r[:, n:] = a[:, :W-n]; r[:, :n] = b[:, W-n:]; d = lambda s: (1, P(s) - P(tau), 0, 0)
+        return flou(r, d, tau, dt * 2.4, piv)[0], None                         # long filé, qui lisse aussi les écarts de luminosité
     if nom == 'irruption' and tau < 0:                                         # le personnage déboule avant son décor
         b, a, _ = B0()
         if a is not None:
@@ -477,12 +482,10 @@ def transition(nom, A, B, tau, av, tr, sens, dt, at, B0):
         for c, d in l: cv2.line(r, c, d, at.th['clair'], e, cv2.LINE_AA)
         return r, None
     if nom == 'silhouette' and tau < 0:
-        a, (b, m, _) = A()[0], B0(); k = min(3, int(p * 4)); th = at.th; plein = lambda c: np.full_like(a, c); l = cv2.merge([at.rayons[k % 3]] * 3)
+        a, (b, m, _) = A()[0], B0(); th = at.th; plein = lambda c: np.full_like(a, c); l = cv2.merge([at.rayons[int(p * 6) % 3]] * 3)
         if m is None: return cv2.addWeighted(a, 1 - .5 * p, b, .5 * p, 0), None
-        if k == 0: return fondre(plein(th['vif']), cv2.addWeighted(a, .45, a, 0, 0), m), None
-        if k == 1: return fondre(plein((255, 255, 255)), cv2.addWeighted(plein(th['noir']), 1, cv2.multiply(l, 1.), .35, 0), m), None
-        if k == 2: return fondre(plein(th['noir']), cv2.addWeighted(plein(th['vif']), 1, l, .5, 0), m), None
-        return fondre(cv2.addWeighted(b, .55, plein(th['vif']), .45, 0), plein(th['noir']), m), None
+        if p < .5: return fondre(plein(th['vif']), cv2.addWeighted(a, 1 - .75 * p, a, 0, 0), m), None                        # couleur, puis blanc sur noir
+        return fondre(plein((255, 255, 255)), cv2.addWeighted(plein(th['noir']), 1, l, .30, 0), m), None
     if nom == 'fondu':                                                         # les zones claires du plan suivant percent d'abord
         (a, _, _), (b, _, _) = A(), B(); l = cv2.GaussianBlur(cv2.cvtColor(b, cv2.COLOR_BGR2GRAY), (0, 0), W * .004).astype(np.float32) / 255
         w = np.clip((u * 1.7 - (1 - l)) / .55, 0, 1); return cv2.blendLinear(b, poser(a, mat((W, H), 1 + .25 * u * u, piv=piv)), w, 1 - w), None

@@ -20,8 +20,8 @@
 8.jpg | 368 780 736 | 366 810 630          # 18
 1.jpg | 335 165 185 | 325 158 170          # 19 main au bandeau
 2.jpg | 228 223 251 | 228 232 218          # 20 temps le plus fort
-5.jpg | 274 277 311 | 274 275 292          # 21 coupes rapides
-7.jpg | 200 250 281 | 201 248 264          # 22
+7.jpg | 200 250 281 | 201 248 264          # 21 coupes rapides
+5.jpg | 274 277 311 | 274 275 292          # 22
 1.jpg | 197 200 146 | 197 198 132          # 23 pouce
 9.jpg | 500 650 731 | 478 620 630          # 24
 3.jpg | 142 182 126 | 142 182 114          # 25 regards alignés : oeil gauche au même endroit
