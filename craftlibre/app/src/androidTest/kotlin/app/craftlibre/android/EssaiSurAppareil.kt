@@ -167,6 +167,24 @@ class EssaiSurAppareil {
         throw AssertionError()
     }
 
+    /**
+     * Une fausse console (essais/FausseConsole.java) rejoint le serveur de bout en bout : recherche locale,
+     * connexion WebRTC par la bibliothèque compilée pour Android, puis premier paquet de Bedrock 26.71.
+     */
+    private fun fausseConsole(id: String) {
+        val jar = File(ctx.cacheDir, "fausse-console.jar")
+        InstrumentationRegistry.getInstrumentation().context.assets.open("fausse-console.jar").use { e -> jar.outputStream().use { e.copyTo(it) } }
+        val d = Gestionnaire.dossier(id)
+        val libs = File(d, "libraries").walkTopDown().filter { f -> f.extension == "jar" && listOf("netty", "slf4j", "log4j", "gson", "fastutil", "guava").any { it in f.path } }
+        val java = Gestionnaire.moteurs.commande(25)
+        val p = ProcessBuilder(java.binaire, "-Xmx256M", "-Djava.io.tmpdir=${ctx.cacheDir}", "-cp", (listOf(jar, File(d, "plugins/${Passerelle.NOM_JAR}")) + libs).joinToString(":"), "FausseConsole", "127.0.0.1", "2259")
+            .redirectErrorStream(true).apply { environment().putAll(java.env); environment()["LD_LIBRARY_PATH"] += ":" + ctx.applicationInfo.nativeLibraryDir }.start()
+        val sortie = p.inputStream.bufferedReader().readText()
+        p.waitFor()
+        sortie.lines().filter { it.isNotBlank() && "WARNING" !in it }.takeLast(12).forEach { dire("  console : $it") }
+        assertEquals("la fausse console n'est pas entrée", 0, p.exitValue())
+    }
+
     /** Le serveur se présente comme un monde local aux Switch et consoles, avec la bibliothèque WebRTC d'Android. */
     @Test fun i_mondeLocalPourLaSwitch() {
         org.junit.Assume.assumeTrue("Geyser n'est pas encore fourni", Passerelle.possible(Loader.PAPER, "26.4.1"))
@@ -179,6 +197,7 @@ class EssaiSurAppareil {
             val brut = String(reponse, Charsets.ISO_8859_1)
             val decode = Regex("[0-9a-fA-F]{20,}").find(brut)?.value?.chunked(2)?.filter { it.length == 2 }?.map { it.toInt(16).toChar() }?.joinToString("").orEmpty()
             dire("réponse de découverte : ${reponse.size} octets")
+            fausseConsole(id)
             assertTrue("nom du serveur absent", "Essai Paper" in brut || "Essai Paper" in decode)
             assertFalse("bibliothèque WebRTC absente", Gestionnaire.processus(id)!!.console.any { "UnsatisfiedLinkError" in it.texte })
             ouvrir(); photo("50-accueil-switch"); toucher("Essai Paper"); photo("51-switch")

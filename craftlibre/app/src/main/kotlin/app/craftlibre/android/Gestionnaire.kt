@@ -252,7 +252,7 @@ object Gestionnaire {
                 preparerBedrock(s)
                 appliquerAttente(id)
                 reglerPort(s)
-                val p = Processus(etagere.dossier(id), i.ligne(), environnement(s), { surEtat(id) }) { pouls.update { it + 1 } }
+                val p = Processus(etagere.dossier(id), i.ligne(), environnement(s), { surEtat(id) }, Passerelle.PRETE.takeIf { Passerelle(etagere.dossier(id), s).installee() }) { pouls.update { it + 1 } }
                 processus[id] = p
                 retenirEnMarche(id, true)
                 p.demarrer()

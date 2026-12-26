@@ -63,6 +63,8 @@ class Processus(
     private val ligne: List<String>,
     private val env: Map<String, String>,
     private val surChangement: () -> Unit = {},
+    /** Texte à attendre en plus de « Done » : Geyser charge après, et le serveur refuse tout le monde pendant ce temps. */
+    private val attendreAussi: String? = null,
     private val surLigne: (LigneConsole) -> Unit = {},
 ) {
     @Volatile var etat = Etat.ARRETE; private set
@@ -77,6 +79,9 @@ class Processus(
     private val presents = linkedSetOf<String>()
     @Volatile private var process: Process? = null
     @Volatile private var arretDemande = false
+    private var enPanne = false
+    private var jeuPret = false
+    private var suitePrete = false
     private val attentes = mutableListOf<Pair<Regex, (String) -> Unit>>()
 
     val console: List<LigneConsole> get() = synchronized(lignes) { lignes.toList() }
@@ -89,6 +94,9 @@ class Processus(
         arretDemande = false
         diagnostic = null
         mondeLocal = false
+        enPanne = false
+        jeuPret = false
+        suitePrete = attendreAussi == null
         synchronized(presents) { presents.clear() }
         tuerOrphelin()
         noter("Démarrage…", LigneConsole.Genre.APPLI)
@@ -117,7 +125,7 @@ class Processus(
         fichierPid().delete()
         mondeLocal = false
         synchronized(presents) { presents.clear() }
-        if (arretDemande || code == 0) {
+        if (arretDemande || (code == 0 && !enPanne)) {
             noter("Serveur arrêté.", LigneConsole.Genre.APPLI)
             changer(Etat.ARRETE)
         } else {
@@ -134,7 +142,12 @@ class Processus(
         if (l.isBlank() || l.startsWith("WARNING: linker:")) return
         noter(l, Journal.genre(l))
         var bouge = false
-        if (etat == Etat.DEMARRAGE && Journal.pret(l)) { etat = Etat.EN_LIGNE; bouge = true }
+        if (etat == Etat.DEMARRAGE) {
+            if (Journal.pret(l)) { jeuPret = true; if (!suitePrete) ouvrirQuandMeme() }
+            if (attendreAussi != null && attendreAussi in l) suitePrete = true
+            if (jeuPret && suitePrete) { etat = Etat.EN_LIGNE; bouge = true }
+        }
+        if (etat != Etat.ARRET && PANNES.any { it in l }) acheverPlus()
         if ("LAN discovery started" in l) { mondeLocal = true; bouge = true }
         if ("LAN discovery could not start" in l || "LAN discovery will not start" in l) { mondeLocal = false; bouge = true }
         Journal.arrive(l)?.let { synchronized(presents) { presents += it }; bouge = true }
@@ -142,6 +155,26 @@ class Processus(
         val touches = synchronized(attentes) { attentes.filter { it.first.containsMatchIn(l) }.also { attentes.removeAll(it) } }
         touches.forEach { it.second(l) }
         if (bouge) surChangement()
+    }
+
+    /** Si la pièce attendue ne se manifeste jamais, les joueurs Java ne doivent pas en faire les frais. */
+    private fun ouvrirQuandMeme() {
+        val p = process
+        Thread({
+            if (p?.waitFor(120, TimeUnit.SECONDS) == false && p === process && etat == Etat.DEMARRAGE) changer(Etat.EN_LIGNE)
+        }, "attente-${dossier.name}").apply { isDaemon = true }.start()
+    }
+
+    /**
+     * Après une panne fatale, des mods gardent parfois le processus en vie sans serveur dedans : il
+     * bloquerait le port et l'appli attendrait pour rien. On lui laisse le temps d'écrire son rapport.
+     */
+    @Synchronized
+    private fun acheverPlus() {
+        if (enPanne) return
+        enPanne = true
+        val p = process ?: return
+        Thread({ if (!p.waitFor(20, TimeUnit.SECONDS)) p.destroyForcibly() }, "panne-${dossier.name}").apply { isDaemon = true }.start()
     }
 
     private fun noter(texte: String, genre: LigneConsole.Genre) {
@@ -193,6 +226,10 @@ class Processus(
 
     fun forcerArret() { arretDemande = true; process?.destroyForcibly() }
     fun attendreFin(secondes: Long): Boolean = process?.waitFor(secondes, TimeUnit.SECONDS) ?: true
+
+    private companion object {
+        val PANNES = listOf("FAILED TO BIND TO PORT", "Failed to initialize server", "This crash report has been saved to", "Failed to start the minecraft server")
+    }
 
     private fun fichierPid() = File(dossier, ".pid")
 

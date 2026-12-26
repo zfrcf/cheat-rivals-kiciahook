@@ -203,14 +203,15 @@ fun EcranAide(onRetour: () -> Unit, onPlayit: () -> Unit) {
             Titre("Bon à savoir")
             listOf(
                 "Avec Paper ou Purpur, tes amis en Java entrent avec n'importe quelle version depuis la 1.8. Avec Fabric ou Quilt, à partir de la 1.21.",
-                "Switch, consoles et mobiles (Minecraft Bedrock) : pas encore possible dans cette version, c'est en préparation.",
+                "Switch, consoles et mobiles entrent aussi, avec Paper ou Purpur à partir de la 1.20.5, et avec Fabric ou NeoForge en 26.4. Sur la Switch, le serveur apparaît comme un monde local : il faut le même Wi-Fi que le téléphone.",
+                "Si la Switch ne voit rien : vérifie qu'elle n'est pas sur un Wi-Fi « invité », et que Minecraft est à jour des deux côtés. Un mod qui ajoute des blocs ne peut pas marcher sur Switch.",
                 "Le premier démarrage est long : le téléphone fabrique le monde. Les suivants sont bien plus rapides.",
                 "Avec une adresse publique, tous les joueurs semblent venir du même endroit : bannis par pseudo, jamais par adresse IP.",
                 "Paper est le choix le plus fluide pour un téléphone. Forge et NeoForge demandent beaucoup de mémoire.",
             ).forEach { Aide("▪ $it", Modifier.padding(bottom = 10.dp)) }
             Titre("À propos")
             Aide("CraftLibre ${BuildConfig.VERSION_NAME}. Application indépendante, ni approuvée par Mojang ou Microsoft, ni associée à eux. Minecraft est une marque de Mojang Synergies AB.")
-            Aide("Composants : OpenJDK (GPL v2 + exception Classpath) compilé par Termux, agent playit.gg (BSD), protocole bore (MIT), police Pixelify Sans (OFL), mods fournis par Modrinth.", Modifier.padding(top = 10.dp))
+            Aide("Composants : OpenJDK (GPL v2 + exception Classpath) compilé par Termux, agent playit.gg (BSD), Geyser modifié et Floodgate (MIT), libdatachannel (MPL 2.0), famille ViaVersion (GPL v3), protocole bore (MIT), police Pixelify Sans (OFL), mods fournis par Modrinth.", Modifier.padding(top = 10.dp))
             Spacer(Modifier.height(28.dp))
         }
     }

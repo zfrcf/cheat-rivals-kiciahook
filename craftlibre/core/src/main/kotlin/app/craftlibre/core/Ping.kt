@@ -15,7 +15,15 @@ import java.net.Socket
 object Ping {
     data class Reponse(val version: String, val enLigne: Int, val maximum: Int, val message: String, val delaiMs: Long, val protocole: Int = 0)
 
+    /** Un serveur tout juste démarré coupe parfois la première connexion : on insiste un peu, comme un joueur. */
     fun interroger(adresse: String, delaiMax: Int = 8_000, protocole: Int = 47): Reponse {
+        repeat(2) {
+            try { return essayer(adresse, delaiMax, protocole) } catch (_: IOException) { Thread.sleep(1_500) }
+        }
+        return essayer(adresse, delaiMax, protocole)
+    }
+
+    private fun essayer(adresse: String, delaiMax: Int, protocole: Int): Reponse {
         val (hote, port) = resoudre(adresse)
         val debut = System.nanoTime()
         Socket().use { s ->

@@ -59,6 +59,8 @@ class Passerelle(private val dossier: File, private val s: Serveur) {
         const val NOM_JAR = "Geyser-CraftLibre.jar"
         /** Port fixe, imposé par le jeu, où la Switch cherche les parties du réseau local. */
         const val PORT_RECHERCHE = 7551
+        /** Ce que Geyser écrit quand il a fini de charger. */
+        const val PRETE = "Run /geyser help"
         private const val GEYSERMC = "https://download.geysermc.org/v2/projects"
 
         private val manifeste by lazy {
@@ -99,6 +101,7 @@ class Passerelle(private val dossier: File, private val s: Serveur) {
                 |motd:
                 |  primary-motd: $titre
                 |  secondary-motd: CraftLibre
+                |  passthrough-motd: false
                 |gameplay:
                 |  server-name: $titre
                 |config-version: 12
