@@ -81,6 +81,18 @@ fun Context.demanderBatterie() {
         .onFailure { runCatching { startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) } }
 }
 
+/** EMUI ne prévient pas Android de son propre mode Économie : il le note dans « SmartModeStatus » (4 = actif). */
+fun Context.economieActive() = getSystemService(PowerManager::class.java).isPowerSaveMode ||
+    runCatching { Settings.System.getInt(contentResolver, "SmartModeStatus", 0) == 4 }.getOrDefault(false)
+
+fun Context.ouvrirBatterie() {
+    val essais = listOf(
+        Intent().setComponent(ComponentName("com.huawei.systemmanager", "com.huawei.systemmanager.power.ui.HwPowerManagerActivity")),
+        Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS), Intent(Intent.ACTION_POWER_USAGE_SUMMARY),
+    )
+    for (i in essais) if (runCatching { startActivity(i) }.isSuccess) return
+}
+
 val estHuawei get() = android.os.Build.MANUFACTURER.lowercase() in listOf("huawei", "honor")
 
 /** Huawei et Honor coupent les applis en fond malgré tout : l'écran à régler est chez eux. */

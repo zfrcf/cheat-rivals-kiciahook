@@ -1,6 +1,11 @@
-**CraftLibre 1.1** — héberge des serveurs Minecraft directement sur ton téléphone (Android 8 et plus, 64 bits).
+**CraftLibre 1.2** — héberge des serveurs Minecraft directement sur ton téléphone (Android 8 et plus, 64 bits).
 
-**Nouveau : Switch, consoles et mobiles.** Avec Paper ou Purpur (1.20.5 et plus), et avec Fabric ou NeoForge en 26.4, le serveur apparaît comme un **monde local** aux consoles branchées sur le même Wi-Fi. Les serveurs déjà créés sont mis à niveau à leur prochain démarrage.
+**Nouveau dans la 1.2**
+- Alerte quand le mode Économie d'énergie ou Huawei coupe le serveur dès qu'on ouvre un jeu, avec le bouton pour régler ça.
+- L'adresse à utiliser pour jouer sur le même téléphone (PojavLauncher).
+- La console s'ouvre sur les dernières lignes.
+
+**Depuis la 1.1 : Switch, consoles et mobiles.** Avec Paper ou Purpur (1.20.5 et plus), et avec Fabric ou NeoForge en 26.4, le serveur apparaît comme un **monde local** aux consoles branchées sur le même Wi-Fi. Les serveurs déjà créés sont mis à niveau à leur prochain démarrage.
 
 1. Télécharge `CraftLibre.apk` et ouvre-le ; il s'installe par-dessus la version précédente sans rien effacer. Android peut signaler une appli « conçue pour une ancienne version » : c'est normal, c'est ce qui permet de lancer Java.
 2. « Nouveau serveur » : loader, version, type d'adresse, puis « Construire ».

@@ -12,6 +12,10 @@
 - Une vraie Switch : la connexion d'un vrai compte Xbox en monde local ne peut pas être simulée.
 - Le vrai P30, l'adresse publique par playit.gg (Java et Bedrock) et par bore.pub.
 
+## Retour réel du 27/12/2026 (P30, Fabric 1.21.11)
+- Le serveur tourne sur le P30 et un PC l'a rejoint par l'adresse playit.gg : la liaison et le tunnel Java marchent.
+- Dès que PojavLauncher passait à l'écran, le PC tombait en 6 à 16 s, sans ralentissement du serveur. L'appli était gelée 50 s et plus. Constaté : économie d'énergie active et CraftLibre « gérée automatiquement » par Huawei. Passée en gestion manuelle le 27/12 ; effet à confirmer.
+
 ## Limites connues
 - Fabric et Quilt : les jeux Java d'avant la 1.21 ne passent pas.
 - Un seul serveur à la fois sur le port de recherche 7551.

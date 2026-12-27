@@ -69,6 +69,13 @@ object Gestionnaire {
     val vues: StateFlow<List<Vue>> = _vues
     private val _playit = MutableStateFlow(Playit(false))
     val playit: StateFlow<Playit> = _playit
+    /** Durée en secondes du dernier gel de l'appli par le téléphone pendant qu'un serveur tournait. */
+    val gel = MutableStateFlow(0)
+    /** Le réglage « Lancement d'application » de Huawei ne se lit pas : on retient que l'utilisateur l'a fait. */
+    var reglageHuaweiFait: Boolean
+        get() = prefs.getBoolean("huaweiFait", false)
+        set(v) { prefs.edit().putBoolean("huaweiFait", v).apply() }
+
     /** Change à chaque nouvelle ligne de console, pour que l'écran se redessine. */
     val pouls = MutableStateFlow(0L)
 
@@ -92,8 +99,14 @@ object Gestionnaire {
         rafraichir()
         portee.launch {
             while (true) {
+                val avant = android.os.SystemClock.elapsedRealtime()
                 delay(3_000)
-                if (_vues.value.any { it.tourne }) rafraichir()
+                if (_vues.value.any { it.tourne }) {
+                    // Trois secondes qui en durent vingt : le téléphone nous a mis en pause, et le tunnel avec.
+                    val trou = (android.os.SystemClock.elapsedRealtime() - avant) / 1000 - 3
+                    if (trou > 15) { gel.value = trou.toInt(); reglageHuaweiFait = false }
+                    rafraichir()
+                }
             }
         }
     }

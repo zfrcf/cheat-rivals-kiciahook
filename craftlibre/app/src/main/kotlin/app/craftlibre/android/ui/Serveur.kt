@@ -29,6 +29,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.craftlibre.android.*
 import app.craftlibre.core.*
@@ -101,6 +102,8 @@ private fun OngletAccueil(v: Vue, onPlayit: () -> Unit) {
             if (v.etat == Etat.EN_LIGNE) Bouton("Redémarrer", { Gestionnaire.redemarrer(v.s.id) }, Modifier.weight(1f), couleur = C.pierreClaire)
         } else Bouton(if (v.s.installe) "Démarrer" else "Installer", { Gestionnaire.demarrer(v.s.id) }, Modifier.fillMaxWidth(), "demarrer")
 
+        AlertesTelephone()
+
         if (!ctx.batterieLibre()) {
             Spacer(Modifier.height(14.dp))
             Encart("Android peut couper le serveur quand l'écran s'éteint. Autorise CraftLibre à rester actif.", "horloge", Color(0xFF3B3218)) {
@@ -138,6 +141,40 @@ private fun OngletAccueil(v: Vue, onPlayit: () -> Unit) {
     joueur?.let { j -> FeuilleJoueur(v, j) { joueur = null } }
 }
 
+/** Ce qui fait tomber les joueurs dès qu'on ouvre une autre appli, un jeu par exemple. */
+@Composable
+private fun AlertesTelephone() {
+    val ctx = LocalContext.current
+    val gel by Gestionnaire.gel.collectAsStateWithLifecycle()
+    var economie by remember { mutableStateOf(ctx.economieActive()) }
+    var huaweiFait by remember(gel) { mutableStateOf(Gestionnaire.reglageHuaweiFait) }
+    LifecycleResumeEffect(Unit) { economie = ctx.economieActive(); onPauseOrDispose { } }
+    if (economie) {
+        Spacer(Modifier.height(14.dp))
+        Encart("Économie d'énergie activée. Dès que tu ouvres un jeu ou une autre appli, le téléphone coupe le réseau du serveur et tout le monde est déconnecté. Désactive-la pendant que tu joues.", "eclair", Color(0xFF43241F)) {
+            Bouton("Ouvrir la batterie", { ctx.ouvrirBatterie() }, couleur = C.pierreClaire)
+        }
+    }
+    if (estHuawei && !huaweiFait) {
+        Spacer(Modifier.height(14.dp))
+        Encart(
+            (if (gel > 0) "Le téléphone a gelé CraftLibre pendant $gel secondes. " else "") +
+                "Pour que le serveur survive quand tu ouvres un jeu : dans « Lancement d'application », décoche CraftLibre, puis laisse les trois cases cochées.",
+            "horloge", Color(0xFF3B3218),
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Bouton("Ouvrir ce réglage", { ctx.ouvrirLancementHuawei() }, Modifier.weight(1f), couleur = C.pierreClaire)
+                Bouton("C'est fait", { Gestionnaire.reglageHuaweiFait = true; Gestionnaire.gel.value = 0; huaweiFait = true }, Modifier.weight(1f), couleur = C.pierreClaire)
+            }
+        }
+    } else if (gel > 0) {
+        Spacer(Modifier.height(14.dp))
+        Encart("Le téléphone a gelé CraftLibre pendant $gel secondes : les joueurs ont pu être déconnectés. Vérifie l'économie d'énergie et le réglage de batterie de CraftLibre.", "horloge", Color(0xFF3B3218)) {
+            Bouton("Compris", { Gestionnaire.gel.value = 0 }, couleur = C.pierreClaire)
+        }
+    }
+}
+
 @Composable
 private fun CarteAdresse(v: Vue, onPlayit: () -> Unit) {
     val ctx = LocalContext.current
@@ -169,6 +206,11 @@ private fun CarteAdresse(v: Vue, onPlayit: () -> Unit) {
                     }
                 }, enabled = !enTest) { Text(if (enTest) "Test en cours…" else "Vérifier qu'elle marche", color = C.lapis) }
                 essai?.let { (ok, texte) -> Aide(texte, couleur = if (ok) C.herbeVive else C.or) }
+                if (v.etat == Etat.EN_LIGNE) {
+                    // Passer par Internet pour revenir au même téléphone ralentit et casse dès que le tunnel hésite.
+                    val ici = if (v.s.port == 25565) "localhost" else "localhost:${v.s.port}"
+                    Text("Pour jouer sur ce téléphone (PojavLauncher) : $ici", Modifier.fillMaxWidth().clickable { ctx.copier(ici) }.padding(top = 10.dp), fontSize = 15.sp, lineHeight = 21.sp)
+                }
                 if (v.etat == Etat.DEMARRAGE) Aide("Le serveur finit de démarrer : attends « En ligne » avant de rejoindre.", Modifier.padding(top = 8.dp))
             }
             is EtatTunnel.Connexion -> { Text("Ouverture de l'adresse…", fontSize = 17.sp); Spacer(Modifier.height(10.dp)); BarreProgres(-1f) }
@@ -348,7 +390,8 @@ private fun OngletConsole(v: Vue) {
         lignes = Gestionnaire.processus(v.s.id)?.console.orEmpty()
         Gestionnaire.pouls.sample(200).collect { lignes = Gestionnaire.processus(v.s.id)?.console.orEmpty() }
     }
-    val liste = rememberLazyListState()
+    // On ouvre sur les dernières lignes : c'est là qu'est la réponse.
+    val liste = rememberLazyListState((lignes.size - 1).coerceAtLeast(0))
     val enBas by remember { derivedStateOf { liste.layoutInfo.let { i -> (i.visibleItemsInfo.lastOrNull()?.index ?: 0) >= i.totalItemsCount - 3 } } }
     LaunchedEffect(lignes.lastOrNull()?.numero) { if (enBas && lignes.isNotEmpty()) liste.scrollToItem(lignes.size - 1) }
     var texte by remember { mutableStateOf("") }
