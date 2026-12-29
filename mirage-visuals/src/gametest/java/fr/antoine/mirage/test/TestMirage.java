@@ -35,7 +35,11 @@ public class TestMirage implements FabricClientGameTest {
 	private final List<String> echecs = new ArrayList<>();
 	private ClientGameTestContext x;
 
+	/** Pour ne rejouer que quelques étapes : -Petapes=<expression régulière>. */
+	private static final String ETAPES = System.getProperty("mirage.etapes", "");
+
 	private void etape(String nom, Etape e) {
+		if (!ETAPES.isEmpty() && !nom.matches(ETAPES)) return;
 		try { e.faire(); System.out.println("[MIRAGE-TEST] ok " + nom); }
 		catch (Throwable t) { echecs.add(nom + " : " + t); System.out.println("[MIRAGE-TEST] ÉCHEC " + nom); t.printStackTrace(System.out); try { fermer(); } catch (Throwable u) { System.out.println("[MIRAGE-TEST] écran non fermé"); } }
 	}
@@ -159,6 +163,16 @@ public class TestMirage implements FabricClientGameTest {
 		});
 		for (String p : List.of("solde", "paiement", "maj", "stats", "media", "skelly", "elytre", "schema", "regear", "retouche", "commandes", "recettes", "tp", "reglages", "avatar", "theme"))
 			etape("page " + p, () -> { x.runOnClient(mc -> MenuMirage.allerA(p)); x.waitTicks(6); photo("menu_" + p); });
+		etape("une image par base", () -> {
+			String sans = x.computeOnClient(mc -> Schemas.fichiers().stream().filter(f -> Schemas.rubrique(f) != 3 && mc.getResourceManager().getResource(Mirage.id("textures/apercu/" + f.replaceAll("[.](schem|litematic)$", "") + ".png")).isEmpty()).toList().toString());
+			if (!sans.equals("[]")) throw new AssertionError("sans image : " + sans);
+			String createur = x.computeOnClient(mc -> Schemas.fichiers().stream().filter(f -> Schemas.rubrique(f) == 2).findFirst().orElse(""));
+			if (createur.isEmpty()) return;
+			String avant = x.computeOnClient(mc -> { String f = Cfg.c.fichier; Cfg.c.fichier = createur; MenuMirage.allerA("schema"); return f; });
+			x.waitTicks(6);
+			photo("menu_createur");
+			x.runOnClient(mc -> Cfg.c.fichier = avant);
+		});
 		etape("bas de la page stats", () -> {
 			x.runOnClient(mc -> { MenuMirage.allerA("stats"); for (int i = 0; i < 4; i++) Simulation.recette(); fr.antoine.mirage.Argent.payer("LoupTest", 5e6); });
 			x.getInput().setCursorPos(1000, 500);
@@ -1055,9 +1069,12 @@ public class TestMirage implements FabricClientGameTest {
 			etape("la base pousse autour du joueur, gestes dans la base", () -> {
 				x.runOnClient(mc -> { Blocs.enleverSchema(mc.level); Fantomes.vider(); Cfg.c.vague = true; Cfg.c.fichier = "cathedrale.schem"; });
 				s.runCommand("tp @a 0.5 -60 0.5 20 5");
+				// Sous la base, l'herbe va regagner cette terre : le mod doit rendre le monde tel qu'il est devenu.
+				s.runCommand("fill -14 -61 -14 14 -61 -4 minecraft:dirt");
 				x.waitTicks(15);
 				Vec3 corps = vrai(s);
-				long avant = x.computeOnClient(TestMirage::empreinte);
+				int[] avant = x.computeOnClient(mc -> releve(mc.level));
+				s.runCommand("gamerule random_tick_speed 300");
 				x.getInput().pressKey(Mirage.BASE);
 				x.waitTick();
 				verifier("la vague part", mc -> fr.antoine.mirage.Vague.monte() && Blocs.positionCachee());
@@ -1113,7 +1130,10 @@ public class TestMirage implements FabricClientGameTest {
 				x.waitTicks(20);
 				if (vrai(s).distanceTo(corps) > .05 || vu().distanceTo(corps) > .05) throw new AssertionError("pas revenu : " + vrai(s) + " / " + vu());
 				verifier("regard rendu", mc -> Math.abs(mc.player.getYRot() - 20) < .1 && !Blocs.posee() && !Blocs.positionCachee());
-				if (x.computeOnClient(TestMirage::empreinte) != avant) throw new AssertionError("terrain différent après le retrait");
+				s.runCommand("gamerule random_tick_speed 3");
+				x.waitTicks(20);
+				verifier("plus aucun faux bloc", mc -> !Blocs.actif);
+				if (memeTerrain(s, avant) == 0) throw new AssertionError("l'herbe n'a pas repoussé : essai sans valeur");
 				x.runOnClient(mc -> { Cfg.c.vague = false; Fantomes.vider(); });
 			});
 			etape("/tpaccept mène à la fausse base", () -> {
@@ -1170,12 +1190,35 @@ public class TestMirage implements FabricClientGameTest {
 		});
 	}
 
-	/** Empreinte de tout ce qui est affiché autour du départ. */
-	private static long empreinte(Minecraft mc) {
-		long h = 7;
+	private static final int LARGE = 62, HAUT = 90;
+
+	/** Tous les blocs autour du départ, colonne par colonne. */
+	private static int[] releve(net.minecraft.world.level.Level l) {
+		int bas = l.getMinY(), i = 0;
+		int[] r = new int[(2 * LARGE + 1) * (2 * LARGE + 1) * (HAUT - bas)];
 		BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
-		for (int a = -62; a <= 62; a++) for (int b = -62; b <= 62; b++) for (int y = mc.level.getMinY(); y < 90; y++) h = h * 31 + net.minecraft.world.level.block.Block.getId(mc.level.getBlockState(p.set(a, y, b)));
-		return h;
+		for (int a = -LARGE; a <= LARGE; a++) for (int b = -LARGE; b <= LARGE; b++) for (int y = bas; y < HAUT; y++) r[i++] = net.minecraft.world.level.block.Block.getId(l.getBlockState(p.set(a, y, b)));
+		return r;
+	}
+
+	/** Le terrain doit être rendu à l'identique, sauf là où le serveur l'a vraiment changé entre-temps (herbe broutée, plante qui pousse). */
+	private int memeTerrain(TestServerContext s, int[] avant) {
+		int[] apres = x.computeOnClient(mc -> releve(mc.level));
+		if (java.util.Arrays.equals(avant, apres)) return 0;
+		int[] vrai = s.computeOnServer(sv -> releve(sv.overworld()));
+		int bas = x.computeOnClient(mc -> mc.level.getMinY()), h = HAUT - bas, changes = 0, faux = 0;
+		StringBuilder l = new StringBuilder();
+		for (int i = 0; i < apres.length; i++) {
+			if (apres[i] == avant[i]) continue;
+			boolean normal = apres[i] == vrai[i];
+			if (normal) changes++; else faux++;
+			if (normal ? changes > 6 : faux > 12) continue;
+			l.append(normal ? "\n  changé par le serveur " : "\n  FAUX ").append(i / h / (2 * LARGE + 1) - LARGE).append(' ').append(i % h + bas).append(' ').append(i / h % (2 * LARGE + 1) - LARGE).append(" : ");
+			for (int e : new int[]{avant[i], apres[i], vrai[i]}) l.append(net.minecraft.world.level.block.Block.stateById(e)).append(" / ");
+		}
+		System.out.println("[MIRAGE-TEST] terrain : " + changes + " cases changées par le serveur, " + faux + " mal rendues (avant / après / serveur)" + l);
+		if (faux > 0) throw new AssertionError(faux + " cases du terrain mal rendues");
+		return changes;
 	}
 
 	private int suivre(String nom, int photos) {
@@ -1206,7 +1249,7 @@ public class TestMirage implements FabricClientGameTest {
 			x.waitTicks(6);
 			x.runOnClient(mc -> { mc.options.setCameraType(camera); Cfg.c.fichier = Schemas.fichiers().stream().filter(n -> n.startsWith(f + ".")).findFirst().orElseThrow(); });
 			x.waitTicks(4);
-			long avant = x.computeOnClient(TestMirage::empreinte);
+			int[] avant = x.computeOnClient(mc -> releve(mc.level));
 			photo("vague_" + nom + "_avant");
 			Vec3 v0 = vu();
 			long t = System.nanoTime();
@@ -1241,7 +1284,7 @@ public class TestMirage implements FabricClientGameTest {
 			x.waitTicks(3);
 			photo("vague_" + nom + "_apres");
 			verifier("plus rien d'affiché", mc -> !Blocs.actif && !Blocs.posee() && fr.antoine.mirage.Decor.nombre() == 0 && !fr.antoine.mirage.Corps.decale());
-			if (x.computeOnClient(TestMirage::empreinte) != avant) throw new AssertionError("le terrain n'est pas rendu à l'identique");
+			memeTerrain(s, avant);
 			if (vu().distanceTo(v0) > .3) throw new AssertionError("le joueur est tombé : " + vu());
 		});
 		x.runOnClient(mc -> mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));

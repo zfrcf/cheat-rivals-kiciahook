@@ -20,7 +20,7 @@ Mod client Fabric pour Minecraft Java **1.21.11** : il change ce que **toi seul*
 3. Appuie sur **M** (clavier AZERTY) : la base pousse du sol autour de toi, bloc par bloc, pendant que le vrai terrain s'efface. Tu ne bouges pas, et la salle s'ouvre du côté que montre la caméra.
 4. Appuie encore sur **M** : elle rentre dans le sol et le terrain revient à l'identique. **ù** la remplace par la base suivante.
 
-La durée (1 seconde au départ), les bruits, la clarté et le recul de la caméra se règlent au même endroit.
+La durée (1 seconde au départ), les bruits, la clarté et le recul de la caméra se règlent au même endroit. Une machine sans salle où se tenir (auto regear seul, par exemple) pousse devant toi.
 
 ## Commandes et touches
 
@@ -59,7 +59,7 @@ Si un autre mod utilise déjà une de ces touches (Iris prend O et K), Mirage la
 | Solde des autres | Choisis ce que `/bal Joueur` affiche. Tes faux paiements s'y ajoutent. |
 | Fausses stats | Change les valeurs du tableau du serveur en gardant ses icônes (ou affiche le sien s'il n'y en a pas). Temps de jeu, morts et éliminations avancent tout seuls. `/stats` et `/stats Joueur` ouvrent une fausse fenêtre. |
 | Faux média | Pseudo et grade (caméra, +, ++, +++, couronne, étoile ou texte) dans la liste Tab, le chat et l'étiquette. |
-| Faux spawners | 7 créatures : squelette, zombie, creeper, araignée, blaze, golem de fer, enderman. Empilables, avec leur butin, sa valeur et le gain par heure. |
+| Faux spawners | 7 créatures : squelette, zombie, creeper, araignée, blaze, golem de fer, enderman. Empilables, avec leur butin, sa valeur et le gain par heure. Ils t'attendent si tu changes de dimension. |
 | Vol elytra | Le plastron en cuivre prend l'apparence des élytres. Il faut le porter pour voler. Saut, puis saut en l'air, fusée au clic droit, puissance réglable. |
 | Fausse base | **9 stashs et 18 bases**, dont une cathédrale. Chaque stash est une grande nef avec un monument au fond : totem, Warden, gardien ancien, renard, creeper, Wither, dragon, sapin, creaking. Station d'auto regear partout, coffre de l'Ender commun, bougies, cloches et étagères utilisables, panneaux à écrire. Coffres remplis (ceux qui ont un cadre contiennent l'objet montré), armures à enfiler, étagères, portes, leviers, spawners. Tu peux poser et casser des blocs (clic molette : 64 du bloc visé) et enregistrer le résultat. |
 | Auto regear | Frappe le bloc musical (ou appuie sur le bouton) d'une station : les distributeurs enfilent l'armure, le totem arrive en main secondaire, puis la barre et l'inventaire se remplissent et le stock des coffres baisse. 3 kits : cristal, masse, minage. |
