@@ -77,7 +77,7 @@ public final class Blocs {
 
 	private Blocs() {}
 
-	public static void oublier() { Coffres.oublier(); Schemas.oublier(); Decor.oublier(); Regear.oublier(); donnees.clear(); aDecorer = null; aDegager = aEntrer = false; zone = null; coque.clear(); base.clear(); enferme = dedans = false; pilesBase.clear(); Fondu.oublier(); faux.clear(); parChunk.clear(); file.clear(); actif = false; }
+	public static void oublier() { Vague.arreter(); Coffres.oublier(); Schemas.oublier(); Decor.oublier(); Regear.oublier(); donnees.clear(); aDecorer = null; aDegager = aEntrer = false; arrivee = null; zone = null; coque.clear(); base.clear(); enferme = dedans = false; pilesBase.clear(); Fondu.oublier(); faux.clear(); parChunk.clear(); file.clear(); actif = false; }
 	public static int nombreSchema() { return (int) faux.long2ObjectEntrySet().stream().filter(e -> e.getValue().pile == null && !e.getValue().montre.isAir() && !coque.contains(e.getLongKey())).count() + file.size(); }
 
 	private static void ecrire(ClientLevel l, BlockPos p, BlockState s) {
@@ -127,6 +127,7 @@ public final class Blocs {
 
 	/** Rend tous les blocs à la réalité, faux spawners compris. */
 	public static void toutEnlever(ClientLevel l) {
+		Vague.arreter();
 		file.clear();
 		if (l != null) for (long k : faux.keySet().toLongArray()) retirer(l, BlockPos.of(k));
 		oublier();
@@ -217,14 +218,24 @@ public final class Blocs {
 	private static int x0, y0, z0, x1, y1, z1;
 	private static boolean cachable;
 
+	/** Affiche la construction d'un coup. */
 	public static void placer(Schemas.Plan plan, Rotation tour) {
+		preparer(plan, tour);
+		file.addAll(plan.blocs());
+		aDecorer = decor(plan);
+		if (cachable) aVider(Minecraft.getInstance().level, x0, z0, x1, z1, p -> montrer(Minecraft.getInstance().level, p, Blocks.AIR.defaultBlockState()));
+	}
+
+	private static List<Schemas.Entite> decor(Schemas.Plan plan) { return plan.entites().stream().filter(e -> !e.nbt().getStringOr("id", "").equals(Schemas.ARRIVEE)).toList(); }
+
+	/** Retient l'emprise et les contenus de la construction ; rien n'est encore affiché. */
+	private static void preparer(Schemas.Plan plan, Rotation tour) {
 		List<Schemas.Bloc> blocs = plan.blocs();
 		ClientLevel monde = Minecraft.getInstance().level;
-		file.addAll(blocs);
 		aDegager = true;
 		aEntrer = false;
-		aDecorer = plan.entites().stream().filter(e -> !e.nbt().getStringOr("id", "").equals(Schemas.ARRIVEE)).toList();
-		arrivee = plan.entites().stream().filter(e -> e.nbt().getStringOr("id", "").equals(Schemas.ARRIVEE)).findFirst().orElse(null);
+		arrivee = null;
+		pose = plan;
 		tourDecor = tour;
 		for (Schemas.Donnee d : plan.donnees()) {
 			donnees.put(d.pos().asLong(), d.nbt());
@@ -248,7 +259,60 @@ public final class Blocs {
 		y1 += 6;
 		zone = blocs.isEmpty() ? null : new AABB(x0, y0 - 1, z0, x1 + 1, y1 + 2, z1 + 1);
 		cachable = zone != null && (long) (x1 - x0 + 3) * (y1 - y0 + 2) * (z1 - z0 + 3) <= VOLUME_MAX;
-		if (cachable) vider(Minecraft.getInstance().level, x0, z0, x1, z1);
+	}
+
+	// ───────── Apparition et retrait en vague ─────────
+
+	/** La base pousse du sol, à partir de la hauteur {@code sol}. {@code autour} : le joueur est dedans et ne bouge pas. */
+	static void faireMonter(Schemas.Plan plan, Rotation tour, int sol, boolean autour) {
+		ClientLevel l = Minecraft.getInstance().level;
+		LocalPlayer j = Minecraft.getInstance().player;
+		preparer(plan, tour);
+		if (zone == null) return;
+		Long2ObjectOpenHashMap<BlockState> fin = new Long2ObjectOpenHashMap<>(plan.blocs().size() * 2);
+		for (Schemas.Bloc b : plan.blocs()) if (l.isInsideBuildHeight(b.pos().getY()) && pile(b.pos()) == null) fin.put(b.pos().asLong(), b.etat());
+		if (cachable) aVider(l, x0, z0, x1, z1, p -> fin.put(p.asLong(), Blocks.AIR.defaultBlockState()));
+		if (autour && cachable && Cfg.c.cacherExterieur) coque(l, p -> { BlockState s = fin.get(p.asLong()); return s != null ? s : l.getBlockState(p); }, (p, s) -> { coque.add(p.asLong()); fin.put(p.asLong(), s); });
+		actif = true;
+		if (autour) { plancher = sol + 1; Corps.soulever(j, true); }
+		Vague.monter(l, fin, coque::contains, Cfg.c.decor ? decor(plan) : List.of(), tour, sol, y0, y1 - 6, j.position(), rayon(j), () -> { enferme = !coque.isEmpty(); });
+	}
+
+	/** Distance du joueur au coin le plus éloigné de la base. */
+	private static double rayon(LocalPlayer j) { return Math.hypot(Math.max(Math.abs(x0 - j.getX()), Math.abs(x1 - j.getX())), Math.max(Math.abs(z0 - j.getZ()), Math.abs(z1 - j.getZ()))); }
+
+	/** La base rentre dans le sol et rend le vrai terrain. Le joueur reprend d'abord la place de son personnage. */
+	public static void faireDisparaitre() {
+		Minecraft mc = Minecraft.getInstance();
+		if (zone == null || Vague.active()) return;
+		if (!Cfg.c.vague || !file.isEmpty()) { enleverSchema(mc.level); return; }
+		Corps.reprendre(mc.player);
+		// Le ciel revient tout de suite : il se découvre à mesure que les murs descendent.
+		enferme = dedans = false;
+		positionMasquee();
+		Long2ObjectOpenHashMap<BlockState> vus = new Long2ObjectOpenHashMap<>(faux.size());
+		for (var e : faux.long2ObjectEntrySet()) if (e.getValue().pile == null) vus.put(e.getLongKey(), e.getValue().montre);
+		int sol = dansLaBase(mc.player.position(), .3) ? net.minecraft.util.Mth.floor(mc.player.getY()) - 1 : niveau;
+		Vague.descendre(mc.level, vus, coque::contains, Math.clamp(sol, y0, y1 - 6), y0, y1 - 6, mc.player.position(), rayon(mc.player), () -> enleverSchema(mc.level));
+	}
+
+	/** Une fausse base est affichée, ou en train d'apparaître. */
+	public static boolean posee() { return zone != null; }
+
+	/** Raccourci clavier : la base choisie apparaît autour du joueur, ou disparaît. */
+	static void basculer() {
+		if (Vague.active()) return;
+		if (zone != null) faireDisparaitre(); else Schemas.apparaitre(Cfg.c.fichier);
+	}
+
+	/** Change ce que montre une case, à l'écran seulement. */
+	static void montrer(ClientLevel l, BlockPos p, BlockState s) { ajouter(l, p, s, null); }
+
+	/** Vide une case de la base qui s'en va : le vrai terrain y reviendra, ou tout de suite s'il n'y avait que de l'air. */
+	static void effacer(ClientLevel l, BlockPos p) {
+		Faux f = faux.get(p.asLong());
+		if (f == null) return;
+		if (f.reel.isAir()) retirer(l, p); else changer(l, p, Blocks.AIR.defaultBlockState());
 	}
 
 	// ───────── Cacher l'extérieur ─────────
@@ -271,10 +335,12 @@ public final class Blocs {
 	static List<BlockPos> creux() { return java.util.Arrays.stream(creux.toLongArray()).mapToObj(BlockPos::of).toList(); }
 
 	/** Efface de l'écran le vrai terrain qui dépasserait dans la base (arbres, collines, eau). */
-	private static void vider(ClientLevel l, int xa, int za, int xb, int zb) {
+	private static void vider(ClientLevel l, int xa, int za, int xb, int zb) { aVider(l, xa, za, xb, zb, p -> montrer(l, p, Blocks.AIR.defaultBlockState())); }
+
+	private static void aVider(ClientLevel l, int xa, int za, int xb, int zb, java.util.function.Consumer<BlockPos> sortie) {
 		BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
 		for (int x = Math.max(xa, x0); x <= Math.min(xb, x1); x++) for (int z = Math.max(za, z0); z <= Math.min(zb, z1); z++) for (int y = y0 + 1; y <= y1; y++)
-			if ((y > niveau || creux.contains(BlockPos.asLong(x, y, z))) && !l.getBlockState(p.set(x, y, z)).isAir() && !base.contains(p.asLong()) && !faux.containsKey(p.asLong())) ajouter(l, p.immutable(), Blocks.AIR.defaultBlockState(), null);
+			if ((y > niveau || creux.contains(BlockPos.asLong(x, y, z))) && !l.getBlockState(p.set(x, y, z)).isAir() && !base.contains(p.asLong()) && !faux.containsKey(p.asLong())) sortie.accept(p.immutable());
 	}
 
 	/** Vérifie que l'enveloppe est complète : renvoie le premier trou, ou null (tests). */
@@ -290,7 +356,10 @@ public final class Blocs {
 	}
 
 	/** Entoure la base d'une paroi de roche qu'on traverse pour sortir, bouche les trous du sol et éclaire l'intérieur. */
-	private static void enfermer(ClientLevel l) {
+	private static void enfermer(ClientLevel l) { coque(l, l::getBlockState, (p, s) -> garnir(l, p, s)); }
+
+	/** Cases de la paroi, d'après ce que montre {@code etat}. */
+	private static void coque(ClientLevel l, java.util.function.Function<BlockPos, BlockState> etat, java.util.function.BiConsumer<BlockPos, BlockState> sortie) {
 		BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
 		for (int x = x0 - 1; x <= x1 + 1; x++) for (int y = y0; y <= y1 + 1; y++) for (int z = z0 - 1; z <= z1 + 1; z++) {
 			boolean lampe = false;
@@ -301,10 +370,10 @@ public final class Blocs {
 			p.set(x, y, z);
 			boolean construit = base.contains(p.asLong());
 			// Sous un sol en verre, on verrait le vrai terrain.
-			if (y == y0 && construit && !l.getBlockState(p).isSolidRender()) garnir(l, new BlockPos(x, y - 1, z), roche(x, y - 1, z));
+			if (y == y0 && construit && !etat.apply(p).isSolidRender()) sortie.accept(new BlockPos(x, y - 1, z), roche(x, y - 1, z));
 			if (construit || pile(p) != null || !l.isInsideBuildHeight(y)) continue;
-			if (!lampe) garnir(l, p.immutable(), roche(x, y, z));
-			else if (l.getBlockState(p).isAir()) garnir(l, p.immutable(), Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, 15));
+			if (!lampe) sortie.accept(p.immutable(), roche(x, y, z));
+			else if (etat.apply(p).isAir()) sortie.accept(p.immutable(), Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, 15));
 		}
 	}
 
@@ -322,9 +391,12 @@ public final class Blocs {
 
 	private static boolean positionMasquee;
 
+	private static void positionMasquee() { if (positionMasquee != positionCachee()) { positionMasquee = positionCachee(); Minecraft.getInstance().debugEntries.rebuildCurrentList(); } }
+
 	private static void ajusterCoque(ClientLevel l, LocalPlayer j) {
 		dedans = !Corps.traverse() && dansLaBase(j.position(), dedans ? .3 : 0);
-		if (positionMasquee != positionCachee()) { positionMasquee = positionCachee(); Minecraft.getInstance().debugEntries.rebuildCurrentList(); }
+		positionMasquee();
+		if (Vague.active()) return;
 		boolean voulu = Cfg.c.cacherExterieur && cachable && file.isEmpty() && !Corps.traverse() && dansLaBase(j.position(), enferme ? .3 : 0);
 		if (voulu == enferme) return;
 		enferme = voulu;
@@ -354,9 +426,12 @@ public final class Blocs {
 	}
 
 	static void retirerSchema(ClientLevel l) {
+		Vague.arreter();
 		Decor.retirer(l);
 		donnees.clear();
 		aDecorer = null;
+		pose = null;
+		arrivee = null;
 		zone = null;
 		enferme = false;
 		coque.clear();
@@ -369,79 +444,41 @@ public final class Blocs {
 	}
 
 	static void tick(ClientLevel l) {
+		if (Vague.active()) {
+			Vague.tick(l);
+			// Le sol sous les pieds est en train de changer : on ne passe pas au travers.
+			LocalPlayer j = Minecraft.getInstance().player;
+			if (Vague.monte() && Corps.decale() && zone != null && j.getY() < plancher) { j.setPos(j.getX(), plancher, j.getZ()); j.setDeltaMovement(j.getDeltaMovement().multiply(1, 0, 1)); }
+			if (Vague.active()) { if (Vague.monte()) ajusterCoque(l, j); return; }
+		}
 		for (int i = 0; i < PAR_TICK && !file.isEmpty(); i++) {
 			Schemas.Bloc b = file.poll();
 			if (l.isInsideBuildHeight(b.pos().getY()) && pile(b.pos()) == null) ajouter(l, b.pos(), b.etat(), null);
 		}
 		LocalPlayer j = Minecraft.getInstance().player;
 		if (file.isEmpty() && aDecorer != null) { Decor.placer(l, aDecorer, tourDecor); aDecorer = null; }
-		if (file.isEmpty() && aDegager) { aDegager = false; if (!aEntrer || !installer(l, j)) degager(j); aEntrer = false; }
+		if (file.isEmpty() && aDegager) { aDegager = false; if (!aEntrer || !installer(j)) degager(j); aEntrer = false; pose = null; }
 		ajusterCoque(l, Minecraft.getInstance().player);
 	}
 
 	private static boolean aEntrer;
-	/** Point d'arrivée prévu par l'auteur de la construction, s'il y en a un. */
-	private static Schemas.Entite arrivee;
+	/** Construction en cours de pose, et l'endroit où le joueur s'y retrouvera. */
+	private static Schemas.Plan pose;
+	private static Visite.Arrivee arrivee;
+	/** Hauteur des pieds du joueur quand la base pousse autour de lui. */
+	static double plancher;
 
 	/** Une fois la base posée, le joueur se retrouvera à l'intérieur, à l'entrée de la plus longue salle. */
-	static void entrer() { aEntrer = true; }
+	static void entrer() { aEntrer = true; arrivee = pose == null ? null : new Visite(pose, tourDecor).arrivee; }
 
-	private static boolean libre(ClientLevel l, BlockPos.MutableBlockPos p, int x, int y, int z) {
-		return base.contains(p.set(x, y - 1, z).asLong()) && l.getBlockState(p).isFaceSturdy(l, p, Direction.UP) && vide(l, p, x, y, z);
-	}
-
-	private static boolean vide(ClientLevel l, BlockPos.MutableBlockPos p, int x, int y, int z) {
-		for (int h = 0; h < 2; h++) {
-			BlockState s = l.getBlockState(p.set(x, y + h, z));
-			if (!s.getFluidState().isEmpty() || !s.getCollisionShape(l, p).isEmpty()) return false;
-		}
-		return true;
-	}
-
-	private static int course(ClientLevel l, BlockPos.MutableBlockPos p, int x, int y, int z, Direction d, int max) {
-		int n = 0;
-		while (n < max && dansLaBase(new Vec3(x + d.getStepX() * (n + 1) + .5, y, z + d.getStepZ() * (n + 1) + .5), 0) && vide(l, p, x + d.getStepX() * (n + 1), y, z + d.getStepZ() * (n + 1))) n++;
-		return n;
-	}
-
-	/** Cherche le meilleur point d'arrivée couvert : du dégagement devant soi, de la place sur les côtés, et les coffres en vue. */
-	private static boolean installer(ClientLevel l, LocalPlayer j) {
-		if (!Cfg.c.collisions || zone == null || !cachable) return false;
-		if (arrivee != null) {
-			float cap = arrivee.nbt().getListOrEmpty("Rotation").getFloatOr(0, 0) + switch (tourDecor) { case CLOCKWISE_90 -> 90; case CLOCKWISE_180 -> 180; case COUNTERCLOCKWISE_90 -> -90; default -> 0; };
-			poser(j, arrivee.pos(), net.minecraft.util.Mth.wrapDegrees(cap));
-			return true;
-		}
-		BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
-		List<BlockPos> coffres = new java.util.ArrayList<>();
-		for (long k : base.toLongArray()) { BlockPos q = BlockPos.of(k); BlockState s = l.getBlockState(q); if (Coffres.rangement(s) && !(s.getBlock() instanceof net.minecraft.world.level.block.HopperBlock)) coffres.add(q); }
-		double mieux = 0;
-		BlockPos ou = null;
-		Direction vers = Direction.SOUTH;
-		for (int y = y0 + 1; y < y1 - 7; y++) for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) {
-			if (!libre(l, p, x, y, z)) continue;
-			boolean toit = false;
-			for (int h = y + 2; h <= y1 && !toit; h++) toit = !l.getBlockState(p.set(x, h, z)).isAir();
-			if (!toit) continue;
-			for (Direction d : Direction.Plane.HORIZONTAL) {
-				int avant = course(l, p, x, y, z, d, 40);
-				if (avant < 3) continue;
-				int cotes = Math.min(course(l, p, x, y, z, d.getClockWise(), 5), course(l, p, x, y, z, d.getCounterClockWise(), 5)), vus = 0;
-				for (BlockPos q : coffres) {
-					int dx = q.getX() - x, dz = q.getZ() - z, loin = dx * d.getStepX() + dz * d.getStepZ(), cote = Math.abs(dx * d.getStepZ() - dz * d.getStepX()), haut = q.getY() - y;
-					if (loin > 0 && loin <= Math.min(18, avant + 1) && cote <= 7 && haut >= -1 && haut <= 6) vus++;
-				}
-				double note = Math.min(avant, 26) + cotes * 2 + Math.min(vus, 50) * .8 - course(l, p, x, y, z, d.getOpposite(), 12) * .9;
-				if (note > mieux) { mieux = note; ou = new BlockPos(x, y, z); vers = d; }
-			}
-		}
-		if (ou == null) return false;
-		poser(j, Vec3.atBottomCenterOf(ou), vers.toYRot());
+	private static boolean installer(LocalPlayer j) {
+		if (!Cfg.c.collisions || zone == null || !cachable || arrivee == null) return false;
+		poser(j, arrivee.pos(), arrivee.cap());
 		return true;
 	}
 
 	private static void poser(LocalPlayer j, Vec3 v, float cap) {
-		Corps.soulever(j);
+		Corps.soulever(j, false);
 		j.setPos(v);
 		j.setYRot(cap);
 		j.setXRot(4);
@@ -453,7 +490,7 @@ public final class Blocs {
 	private static void degager(LocalPlayer j) {
 		if (!Cfg.c.collisions) return;
 		for (double dy = 0; dy <= 40; dy += .5) if (j.level().noCollision(j, j.getBoundingBox().move(0, dy, 0).deflate(.01))) {
-			if (dy > 0) { Vec3 p = j.position().add(0, dy, 0); Corps.soulever(j); j.setPos(p); j.setDeltaMovement(Vec3.ZERO); }
+			if (dy > 0) { Vec3 p = j.position().add(0, dy, 0); Corps.soulever(j, false); j.setPos(p); j.setDeltaMovement(Vec3.ZERO); }
 			return;
 		}
 	}
@@ -504,6 +541,7 @@ public final class Blocs {
 	/** Bloc à utiliser pour les collisions, ou null si l'état affiché convient. */
 	public static BlockState pourCollision(BlockState etat, BlockGetter g, BlockPos p) {
 		if (!(g instanceof ClientLevel) && !(g instanceof LevelChunk c && c.getLevel().isClientSide())) return null;
+		if (Cfg.c.collisions && Vague.monte() && Corps.decale()) { BlockState v = Vague.prevu(p); if (v != null && v != etat) return v; }
 		// La paroi se traverse à pied pour sortir, mais son sol porte, et elle arrête un vol.
 		if (Cfg.c.collisions && !Corps.traverse() && (p.getY() <= y0 || Vol.actif() || !coque.contains(p.asLong()))) return null;
 		Faux f = faux.get(p.asLong());

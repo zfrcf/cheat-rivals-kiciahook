@@ -593,14 +593,17 @@ public class MenuMirage extends Screen {
 				note(g, "Le vol est seulement visuel : ton personnage reste sur place et tu y reviens en te posant. Sur un serveur public, tu voles à 40 blocs autour de lui au maximum.");
 			}
 			case "schema" -> {
-				bouton(g, t, "Devant moi", CX, demi, true, () -> placerSchema(true));
-				bouton(g, t, "Entrer dedans", CX + demi + 8, demi, true, () -> { String f = c.fichier; fermerPuis(() -> Schemas.arriver(f)); });
+				boutonLigne(g, t, Blocs.posee() ? "Faire disparaître la base" : "Faire apparaître autour de moi", true, () -> { String f = c.fichier; if (Blocs.posee()) fermerPuis(Blocs::faireDisparaitre); else fermerPuis(() -> Schemas.apparaitre(f)); });
+				touche(g, t, "Apparaître / disparaître", Mirage.BASE);
+				cy += 3;
+				bouton(g, t, "Poser devant moi", CX, demi, false, () -> placerSchema(true));
+				bouton(g, t, "Entrer par un fondu", CX + demi + 8, demi, false, () -> { String f = c.fichier; fermerPuis(() -> Schemas.arriver(f)); });
 				cy += 23;
 				int q = (CW - 12) / 4;
 				bouton(g, t, "Tourner", CX, q, false, () -> bouger(() -> Schemas.tourner(minecraft.level)));
 				bouton(g, t, "Monter", CX + q + 4, q, false, () -> bouger(() -> Schemas.decaler(minecraft.level, 1)));
 				bouton(g, t, "Baisser", CX + 2 * (q + 4), q, false, () -> bouger(() -> Schemas.decaler(minecraft.level, -1)));
-				bouton(g, t, "Retirer", CX + 3 * (q + 4), q, false, () -> { Blocs.enleverSchema(minecraft.level); statut = "Fausse base retirée."; });
+				bouton(g, t, "Retirer", CX + 3 * (q + 4), q, false, () -> { Blocs.enleverSchema(minecraft.level); statut = "Fausse base retirée d'un coup."; });
 				cy += 26;
 				if (Corps.decale()) boutonLigne(g, t, "Revenir à mon personnage", false, () -> fermerPuis(() -> Corps.revenir(minecraft.player)));
 				List<String> tous = fichiers();
@@ -614,7 +617,7 @@ public class MenuMirage extends Screen {
 				List<String> l = tous.stream().filter(n -> Schemas.rubrique(n) == rubrique).toList();
 				for (int i = 0; i < l.size(); i++) {
 					String n = l.get(i);
-					bouton(g, t, Schemas.titre(n), i % 2 == 0 ? CX : CX + demi + 8, demi, n.equals(c.fichier), () -> { c.fichier = n; sauver(); statut = Schemas.titre(n) + " choisi."; });
+					bouton(g, t, Schemas.titre(n), i % 2 == 0 ? CX : CX + demi + 8, demi, n.equals(c.fichier), () -> { c.fichier = n; sauver(); Schemas.prechauffer(); statut = Schemas.titre(n) + " choisi."; });
 					if (i % 2 == 1 || i == l.size() - 1) cy += 21;
 				}
 				Schemas.Credit k = Schemas.credit(c.fichier);
@@ -633,6 +636,11 @@ public class MenuMirage extends Screen {
 				}
 				cy += 4;
 				boutonLigne(g, t, "Enregistrer mes changements", false, () -> bouger(() -> { String f = Schemas.enregistrer(minecraft.level); listeFichiers = null; c.fichier = f; rubrique = 3; sauver(); statut = "Enregistré : " + Schemas.titre(f); }));
+				ligneInter(g, t, "La base pousse du sol", c.vague, () -> c.vague ^= true);
+				if (c.vague) {
+					curseur(g, t, String.format("Durée : %.1f s", c.dureeVague), c.dureeVague, .4, 6, v -> c.dureeVague = Math.round(v * 10) / 10.0);
+					ligneInter(g, t, "Bruits de construction", c.sonVague, () -> c.sonVague ^= true);
+				}
 				deuxInter(g, t, "Blocs solides", c.collisions, () -> c.collisions ^= true, "Coffres pleins", c.coffresPleins, () -> { c.coffresPleins ^= true; Coffres.refaire(); });
 				ligneInter(g, t, "Cadres et présentoirs d'armure", c.decor, () -> c.decor ^= true);
 				ligneInter(g, t, "Cacher l'extérieur", c.cacherExterieur, () -> c.cacherExterieur ^= true);

@@ -191,6 +191,7 @@ public final class Schemas {
 		tour = switch (d) { case WEST -> Rotation.CLOCKWISE_90; case NORTH -> Rotation.CLOCKWISE_180; case EAST -> Rotation.COUNTERCLOCKWISE_90; default -> Rotation.NONE; };
 		nom = fichier;
 		BlockPos p = j.blockPosition();
+		Vague.arreter();
 		Plan b = lire(l, fichier);
 		int za = Integer.MAX_VALUE, zb = Integer.MIN_VALUE, bas = za, haut = zb;
 		for (Bloc c : b.blocs) { za = Math.min(za, c.pos.getZ()); zb = Math.max(zb, c.pos.getZ()); bas = Math.min(bas, c.pos.getY()); haut = Math.max(haut, c.pos.getY()); }
@@ -199,7 +200,52 @@ public final class Schemas {
 		// Une cave plus profonde que le monde, ou une tour plus haute : on décale tout pour ne rien perdre.
 		int sol = b.sol == BAS ? bas : b.sol, min = l.getMinY() + 1 + sol - bas, max = l.getMaxY() + 1 + sol - haut;
 		centre = centre.atY(Math.max(min, Math.min(max, centre.getY())));
-		return rafraichir(l, b);
+		if (!devant || !Cfg.c.vague) return rafraichir(l, b);
+		Blocs.retirerSchema(l);
+		Plan q = placer(b, centre, tour);
+		Blocs.faireMonter(q, tour, centre.getY() - 1, false);
+		return q.blocs.size();
+	}
+
+	/** Hauteur où se posera le sol de la base : celle des pieds, ou du sol dessous si le joueur saute. */
+	private static int pieds(ClientLevel l, LocalPlayer j) {
+		int y = net.minecraft.util.Mth.floor(j.getY() + .07);
+		if (j.onGround() || j.getAbilities().flying) return y;
+		BlockPos p = j.blockPosition();
+		for (int i = 1; i <= 5; i++) if (!Blocs.reel(l, p.below(i)).getCollisionShape(l, p.below(i)).isEmpty()) return p.getY() - i + 1;
+		return y;
+	}
+
+	/**
+	 * La base pousse autour du joueur, qui ne bouge pas : son point d'arrivée vient se placer sous ses pieds,
+	 * et la salle s'ouvre du côté que montre la caméra, vue F5 comprise.
+	 */
+	public static boolean apparaitre(String fichier) {
+		var mc = net.minecraft.client.Minecraft.getInstance();
+		ClientLevel l = mc.level;
+		LocalPlayer j = mc.player;
+		if (Vague.active()) return false;
+		if (Vol.actif()) { Mirage.info("§cPose-toi avant de faire apparaître la base."); return false; }
+		try {
+			Memo m = memo(l.registryAccess().lookupOrThrow(Registries.BLOCK), fichier);
+			if (m.visite.arrivee == null || !Cfg.c.collisions || !Cfg.c.vague) return arriver(fichier);
+			var camera = mc.options.getCameraType();
+			float vue = j.getYRot() + (camera.isMirrored() ? 180 : 0);
+			Rotation r = Rotation.values()[Math.round(net.minecraft.util.Mth.wrapDegrees(vue - m.visite.arrivee.cap()) / 90) & 3];
+			BlockPos repere = m.visite.place(camera.isFirstPerson() ? 0 : 5), cible = j.blockPosition().atY(pieds(l, j));
+			// Pas la place sous les pieds pour les caves de cette base : on y entre par le fondu, à la bonne hauteur.
+			int bas = m.plan.blocs.stream().mapToInt(c -> c.pos.getY()).min().orElse(0);
+			if (cible.getY() - (repere.getY() - bas) < l.getMinY()) return arriver(fichier);
+			Blocs.enleverSchema(l);
+			tour = r;
+			nom = fichier;
+			centre = cible.subtract(repere.rotate(r)).offset(milieu(m.plan, r));
+			Blocs.faireMonter(placer(m.plan, centre, r), r, cible.getY() - 1, true);
+			Cfg.c.schema = true;
+			Cfg.c.fichier = fichier;
+			Cfg.enregistrer();
+			return true;
+		} catch (IOException | RuntimeException e) { Mirage.LOG.warn("Apparition impossible : {}", fichier, e); Mirage.info("§cFichier illisible : " + e.getMessage()); return false; }
 	}
 
 	/** Pose la base autour du joueur et l'emmène directement à l'intérieur. */
@@ -231,15 +277,20 @@ public final class Schemas {
 	/** Blocs seuls, centrés sur {@code base} (sol au niveau des pieds - 1). */
 	public static List<Bloc> charger(ClientLevel l, String nom, BlockPos base, Rotation tour) throws IOException { return placer(lire(l, nom), base, tour).blocs; }
 
-	/** Tourne le plan et le centre sur {@code base}. */
-	static Plan placer(Plan b, BlockPos base, Rotation tour) {
+	/** Point du plan tourné qui se pose sur le centre demandé : milieu de l'emprise, juste au-dessus du sol. */
+	private static BlockPos milieu(Plan b, Rotation tour) {
 		int x0 = Integer.MAX_VALUE, y0 = x0, z0 = x0, x1 = Integer.MIN_VALUE, z1 = x1;
 		for (Bloc c : b.blocs) {
 			BlockPos q = c.pos.rotate(tour);
 			x0 = Math.min(x0, q.getX()); x1 = Math.max(x1, q.getX()); y0 = Math.min(y0, q.getY());
 			z0 = Math.min(z0, q.getZ()); z1 = Math.max(z1, q.getZ());
 		}
-		BlockPos d = new BlockPos(base.getX() - (x0 + x1) / 2, base.getY() - 1 - (b.sol == BAS ? y0 : b.sol), base.getZ() - (z0 + z1) / 2);
+		return new BlockPos((x0 + x1) / 2, 1 + (b.sol == BAS ? y0 : b.sol), (z0 + z1) / 2);
+	}
+
+	/** Tourne le plan et le centre sur {@code base}. */
+	static Plan placer(Plan b, BlockPos base, Rotation tour) {
+		BlockPos d = base.subtract(milieu(b, tour));
 		Vec3 v = Vec3.atLowerCornerOf(d);
 		Plan r = new Plan(new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), b.sol == BAS ? BAS : base.getY() - 1);
 		for (BlockPos c : b.creux) r.creux.add(c.rotate(tour).offset(d));
@@ -251,9 +302,33 @@ public final class Schemas {
 
 	// ───────── Lecture ─────────
 
-	public static Plan lire(ClientLevel l, String nom) throws IOException {
+	/** Dernière construction lue, gardée en mémoire : elle réapparaît sans attendre. */
+	private record Memo(String nom, long date, Plan plan, Visite visite) {}
+	private static volatile java.lang.ref.SoftReference<Memo> memo = new java.lang.ref.SoftReference<>(null);
+
+	private static Memo memo(HolderLookup<Block> r, String nom) throws IOException {
+		long date = Files.getLastModifiedTime(chemin(nom)).toMillis();
+		Memo m = memo.get();
+		if (m != null && m.nom.equals(nom) && m.date == date) return m;
+		Plan b = lire(r, nom);
+		m = new Memo(nom, date, b, new Visite(b, Rotation.NONE));
+		memo = new java.lang.ref.SoftReference<>(m);
+		return m;
+	}
+
+	/** Lit à l'avance la base choisie, en arrière-plan : rien ne saccade quand on appuie sur la touche. */
+	public static void prechauffer() {
+		var mc = net.minecraft.client.Minecraft.getInstance();
+		if (mc.level == null || !Cfg.c.schema) return;
+		HolderLookup<Block> r = mc.level.registryAccess().lookupOrThrow(Registries.BLOCK);
+		String f = Cfg.c.fichier;
+		net.minecraft.util.Util.backgroundExecutor().execute(() -> { try { memo(r, f); } catch (IOException | RuntimeException e) { Mirage.LOG.debug("Lecture anticipée impossible : {}", f, e); } });
+	}
+
+	public static Plan lire(ClientLevel l, String nom) throws IOException { return memo(l.registryAccess().lookupOrThrow(Registries.BLOCK), nom).plan; }
+
+	private static Plan lire(HolderLookup<Block> r, String nom) throws IOException {
 		CompoundTag t = NbtIo.readCompressed(chemin(nom), NbtAccounter.create(512L << 20));
-		HolderLookup<Block> r = l.registryAccess().lookupOrThrow(Registries.BLOCK);
 		String n = nom.toLowerCase(Locale.ROOT);
 		Plan b = new Plan();
 		if (n.endsWith(".litematic")) litematic(t, r, b); else if (n.endsWith(".nbt")) structure(t, r, b); else sponge(t, r, b);

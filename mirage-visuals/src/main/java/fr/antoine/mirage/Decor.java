@@ -83,10 +83,13 @@ public final class Decor {
 
 	static void placer(ClientLevel l, List<Schemas.Entite> liste, Rotation tour) {
 		retirer(l);
-		if (!Cfg.c.decor) return;
-		for (Schemas.Entite x : liste) try {
+		if (Cfg.c.decor) for (Schemas.Entite x : liste) poser(l, x, tour);
+	}
+
+	static void poser(ClientLevel l, Schemas.Entite x, Rotation tour) {
+		try {
 			Entity e = creer(l, x.pos(), x.nbt(), tour);
-			if (e == null) continue;
+			if (e == null) return;
 			e.setId(suivant--);
 			l.addEntity(e);
 			fixes.put(e.getId(), e);
@@ -100,7 +103,7 @@ public final class Decor {
 		volants.clear();
 	}
 
-	private static void enlever(ClientLevel l, Entity e) { fixes.remove(e.getId()); l.removeEntity(e.getId(), Entity.RemovalReason.DISCARDED); }
+	static void enlever(ClientLevel l, Entity e) { fixes.remove(e.getId()); l.removeEntity(e.getId(), Entity.RemovalReason.DISCARDED); }
 
 	/** Un bloc disparaît : les cadres accrochés dessus tombent dans l'inventaire visuel. */
 	static void blocCasse(LocalPlayer j, ClientLevel l, BlockPos p) {

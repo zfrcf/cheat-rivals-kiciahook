@@ -67,7 +67,7 @@ public class TestMirage implements FabricClientGameTest {
 			m.getClientWorld().waitForChunksRender();
 			grand();
 			if (partie.equals("menu")) francais();
-			if (partie.equals("menu")) menu(); else if (partie.equals("galerie")) galerie(m.getServer()); else jeu(m.getServer());
+			if (partie.equals("menu")) menu(); else if (partie.equals("galerie")) galerie(m.getServer()); else if (partie.equals("vague")) vague(m.getServer()); else jeu(m.getServer());
 		}
 		cobayes(false);
 		System.out.println("[MIRAGE-TEST] bilan : " + (echecs.isEmpty() ? "tout est bon" : echecs));
@@ -97,7 +97,7 @@ public class TestMirage implements FabricClientGameTest {
 	}
 
 	private void toutActiver() {
-		x.runOnClient(mc -> { Cfg k = Cfg.c; k.butin = k.solde = k.paiement = k.majSolde = k.stats = k.skelly = k.elytre = k.schema = k.recettes = k.tp = true; Cfg.enregistrer(); });
+		x.runOnClient(mc -> { Cfg k = Cfg.c; k.butin = k.solde = k.paiement = k.majSolde = k.stats = k.skelly = k.elytre = k.schema = k.recettes = k.tp = true; k.vague = false; Cfg.enregistrer(); });
 	}
 
 	private void menu() {
@@ -1074,14 +1074,92 @@ public class TestMirage implements FabricClientGameTest {
 	private static final int G = 1;
 
 	private static void sol(net.minecraft.client.gui.screens.worldselection.WorldCreationUiState ui) {
-		if (!System.getProperty("mirage.test", "").equals("galerie")) return;
+		boolean plage = System.getProperty("mirage.test", "").equals("vague");
+		if (!plage && !System.getProperty("mirage.test", "").equals("galerie")) return;
 		ui.updateDimensions((r, d) -> {
 			var g = net.minecraft.world.level.levelgen.flat.FlatLevelGeneratorSettings.getDefault(r.lookupOrThrow(net.minecraft.core.registries.Registries.BIOME), r.lookupOrThrow(net.minecraft.core.registries.Registries.STRUCTURE_SET), r.lookupOrThrow(net.minecraft.core.registries.Registries.PLACED_FEATURE));
 			g.getLayersInfo().clear();
-			g.getLayersInfo().addAll(List.of(new net.minecraft.world.level.levelgen.flat.FlatLayerInfo(1, Blocks.BEDROCK), new net.minecraft.world.level.levelgen.flat.FlatLayerInfo(60, Blocks.STONE), new net.minecraft.world.level.levelgen.flat.FlatLayerInfo(3, Blocks.DIRT), new net.minecraft.world.level.levelgen.flat.FlatLayerInfo(1, Blocks.GRASS_BLOCK)));
+			if (plage) g.getLayersInfo().addAll(List.of(new net.minecraft.world.level.levelgen.flat.FlatLayerInfo(1, Blocks.BEDROCK), new net.minecraft.world.level.levelgen.flat.FlatLayerInfo(57, Blocks.STONE), new net.minecraft.world.level.levelgen.flat.FlatLayerInfo(3, Blocks.SANDSTONE), new net.minecraft.world.level.levelgen.flat.FlatLayerInfo(4, Blocks.SAND)));
+			else g.getLayersInfo().addAll(List.of(new net.minecraft.world.level.levelgen.flat.FlatLayerInfo(1, Blocks.BEDROCK), new net.minecraft.world.level.levelgen.flat.FlatLayerInfo(60, Blocks.STONE), new net.minecraft.world.level.levelgen.flat.FlatLayerInfo(3, Blocks.DIRT), new net.minecraft.world.level.levelgen.flat.FlatLayerInfo(1, Blocks.GRASS_BLOCK)));
 			g.updateLayers();
 			return d.replaceOverworldGenerator(r, new net.minecraft.world.level.levelgen.FlatLevelSource(g));
 		});
+	}
+
+	/** Empreinte de tout ce qui est affiché autour du départ. */
+	private static long empreinte(Minecraft mc) {
+		long h = 7;
+		BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+		for (int a = -62; a <= 62; a++) for (int b = -62; b <= 62; b++) for (int y = mc.level.getMinY(); y < 90; y++) h = h * 31 + net.minecraft.world.level.block.Block.getId(mc.level.getBlockState(p.set(a, y, b)));
+		return h;
+	}
+
+	private int suivre(String nom, int photos) {
+		int n = 0;
+		for (; n < 400 && x.computeOnClient(mc -> fr.antoine.mirage.Vague.active()); n++) { if (n < photos) photo(String.format("vague_%s_%02d", nom, n)); x.waitTick(); }
+		if (n >= 400) throw new AssertionError("la vague ne finit pas");
+		return n;
+	}
+
+	/** La scène de la vidéo : une plage, la base qui pousse autour du joueur vu de face, puis qui s'en va. */
+	private void vague(TestServerContext s) {
+		s.runCommand("gamemode survival @a");
+		s.runCommand("time set 6000");
+		s.runCommand("gamerule random_tick_speed 0");
+		s.runCommand("tp @a 0.5 " + G + " 0.5 35 8");
+		x.waitTicks(10);
+		int[][] arbres = {{-14, 16}, {-6, 21}, {3, 18}, {12, 22}, {19, 12}, {-21, 8}, {8, -16}, {-10, -19}, {24, -4}, {-26, -8}, {0, 30}, {16, 32}, {-18, 30}, {30, 22}, {-34, 20}};
+		for (int[] a : arbres) s.runCommand("place feature minecraft:" + (a[0] % 2 == 0 ? "mega_jungle_tree " : "jungle_tree ") + a[0] + " " + G + " " + a[1]);
+		s.runCommand("fill -9 1 6 -4 1 9 minecraft:sandstone");
+		s.runCommand("kill @e[type=item]");
+		x.runOnClient(mc -> { Cfg.c.toutCouper(); Cfg.c.vague = true; Cfg.enregistrer(); mc.options.renderDistance().set(8); });
+		x.waitTicks(30);
+		String fichier = System.getProperty("mirage.bases", "stash_quartz");
+		for (String f : fichier.split("[|]")) for (var camera : f.equals(fichier.split("[|]")[0]) ? net.minecraft.client.CameraType.values() : new net.minecraft.client.CameraType[]{net.minecraft.client.CameraType.THIRD_PERSON_FRONT}) etape(f + " " + camera, () -> {
+			String nom = f + "_" + camera.ordinal();
+			boolean photos = camera == net.minecraft.client.CameraType.THIRD_PERSON_FRONT;
+			s.runCommand("tp @a 0.5 " + G + " 0.5 35 8");
+			x.waitTicks(6);
+			x.runOnClient(mc -> { mc.options.setCameraType(camera); Cfg.c.fichier = f + ".schem"; });
+			x.waitTicks(4);
+			long avant = x.computeOnClient(TestMirage::empreinte);
+			photo("vague_" + nom + "_avant");
+			Vec3 v0 = vu();
+			long t = System.nanoTime();
+			x.getInput().pressKey(Mirage.BASE);
+			x.waitTick();
+			System.out.println("[MIRAGE-TEST] " + nom + " : premier tour en " + (System.nanoTime() - t) / 1_000_000 + " ms");
+			verifier("la vague part", mc -> fr.antoine.mirage.Vague.monte());
+			int n = suivre(nom + "_monte", photos ? 40 : 0);
+			System.out.println("[MIRAGE-TEST] " + nom + " : montée en " + n + " tours, au pire " + fr.antoine.mirage.Vague.pire + " µs par tour et " + fr.antoine.mirage.Vague.pireImage + " µs par image");
+			x.waitTicks(3);
+			photo("vague_" + nom + "_pleine");
+			Vec3 v1 = vu();
+			if (v1.distanceTo(v0) > .01) throw new AssertionError("le joueur a bougé : " + v0 + " → " + v1);
+			verifier("personnage immobile", mc -> fr.antoine.mirage.Corps.decale());
+			verifier("pas de fondu noir", mc -> !fr.antoine.mirage.Fondu.actif());
+			String trou = x.computeOnClient(mc -> Blocs.enferme() + " " + Blocs.trou(mc.level));
+			if (!trou.equals("true null")) throw new AssertionError("extérieur visible : " + trou);
+			// On se promène, puis la même touche rend le terrain.
+			x.getInput().holdKeyFor(o -> o.keyUp, 25);
+			x.runOnClient(mc -> mc.player.setYRot(mc.player.getYRot() + 70));
+			x.waitTicks(2);
+			photo("vague_" + nom + "_promenade");
+			double loin = vu().distanceTo(v0);
+			x.getInput().pressKey(Mirage.BASE);
+			x.waitTick();
+			verifier("la vague redescend", mc -> fr.antoine.mirage.Vague.active() && !fr.antoine.mirage.Vague.monte());
+			float cap = x.computeOnClient(mc -> mc.player.getYRot());
+			if (vu().distanceTo(v0) > .3 || loin > .7 && Math.abs(cap - 35) > .1) throw new AssertionError("pas revenu au personnage : " + vu() + " cap " + cap + " (promenade " + loin + ")");
+			n = suivre(nom + "_descend", photos ? 40 : 0);
+			System.out.println("[MIRAGE-TEST] " + nom + " : promenade de " + String.format("%.1f", loin) + " blocs, descente en " + n + " tours, au pire " + fr.antoine.mirage.Vague.pire + " µs par tour et " + fr.antoine.mirage.Vague.pireImage + " µs par image");
+			x.waitTicks(3);
+			photo("vague_" + nom + "_apres");
+			verifier("plus rien d'affiché", mc -> !Blocs.actif && !Blocs.posee() && fr.antoine.mirage.Decor.nombre() == 0 && !fr.antoine.mirage.Corps.decale());
+			if (x.computeOnClient(TestMirage::empreinte) != avant) throw new AssertionError("le terrain n'est pas rendu à l'identique");
+			if (vu().distanceTo(v0) > .3) throw new AssertionError("le joueur est tombé : " + vu());
+		});
+		x.runOnClient(mc -> mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
 	}
 
 	private void galerie(TestServerContext s) {

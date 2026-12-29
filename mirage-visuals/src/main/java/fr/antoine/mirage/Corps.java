@@ -63,7 +63,7 @@ public final class Corps {
 			return;
 		}
 		if (!fige) {
-			if (dedans || surFaux(j, p)) entrer(j, avant == null ? p : avant, dedans); else avant = p;
+			if (dedans || surFaux(j, p)) entrer(j, avant == null ? p : avant, dedans, false); else avant = p;
 			return;
 		}
 		if (j.getHealth() < vie - .01f) { rentrer(j, "§cTon personnage prend des dégâts : tu es revenu à lui."); return; }
@@ -73,7 +73,7 @@ public final class Corps {
 		if (!dedans && (interieur || j.onGround()) && !surFaux(j, p)) rentrer(j, null);
 	}
 
-	private static void entrer(LocalPlayer j, Vec3 ou, boolean base) {
+	private static void entrer(LocalPlayer j, Vec3 ou, boolean base, boolean muet) {
 		reel = ou;
 		// Le personnage doit attendre debout : s'il entre en sautant, il est reposé sur le vrai sol.
 		if (!j.getAbilities().flying) {
@@ -86,24 +86,39 @@ public final class Corps {
 		interieur = base;
 		lacet = j.getYRot(); tangage = j.getXRot(); vie = j.getHealth();
 		j.connection.send(new ServerboundPlayerInputPacket(Input.EMPTY));
-		if (base) Mirage.info("§7Ton personnage attend à l'entrée. Traverse la paroi de roche pour sortir.");
+		if (base && !muet) Mirage.info("§7Ton personnage attend à l'entrée. Traverse la paroi de roche pour sortir.");
 	}
 
-	private static void rentrer(LocalPlayer j, String message) {
+	private static void rentrer(LocalPlayer j, String message) { rentrer(j, message, false); }
+
+	private static void rentrer(LocalPlayer j, String message, boolean muet) {
 		fige = interieur = false;
 		if (!Vol.actif()) { j.setPos(reel); j.setDeltaMovement(Vec3.ZERO); }
 		avant = reel;
 		j.connection.send(new ServerboundPlayerInputPacket(j.input.keyPresses));
 		libre = Blocs.dansLaBase(reel, .3);
-		if (libre) message = "§eTon personnage est dans la base : sors en marchant, elle te laisse passer.";
+		if (libre && !muet) message = "§eTon personnage est dans la base : sors en marchant, elle te laisse passer.";
 		if (message != null) Mirage.info(message);
 	}
 
 	/** Bouton « Revenir à mon personnage ». */
 	public static void revenir(LocalPlayer j) { if (fige) rentrer(j, null); }
 
-	/** La base apparaît sur le joueur, qui va être remonté : le personnage, lui, reste où il est. */
-	static void soulever(LocalPlayer j) { if (concerne(j) && !fige) entrer(j, j.position(), true); }
+	/** Avant que la base ne s'efface : la vue revient au personnage, qui regarde là où il regardait. */
+	static void reprendre(LocalPlayer j) {
+		if (!fige) return;
+		boolean loin = loin(j);
+		float a = lacet, b = tangage;
+		rentrer(j, null, true);
+		if (!loin) return;
+		j.setYRot(a);
+		j.setXRot(b);
+		j.setOldPosAndRot();
+		j.yBodyRot = j.yBodyRotO = j.yHeadRot = j.yHeadRotO = a;
+	}
+
+	/** La base apparaît sur le joueur : le personnage, lui, reste où il est. {@code muet} : sans message à l'écran. */
+	static void soulever(LocalPlayer j, boolean muet) { if (concerne(j) && !fige) entrer(j, j.position(), true, muet); }
 
 	/** Le joueur tient sur un bloc fictif, ou occupe un vrai bloc masqué. */
 	private static boolean surFaux(LocalPlayer j, Vec3 p) {

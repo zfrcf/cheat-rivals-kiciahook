@@ -6,5 +6,6 @@
   "key.mirage.recette_auto": "Pluie de paiements (marche / arrêt)",
   "key.mirage.recette_une": "Un seul faux paiement reçu",
   "key.mirage.tp_auto": "Pluie de demandes de TP (marche / arrêt)",
-  "key.mirage.tp_une": "Une seule fausse demande de TP"
+  "key.mirage.tp_une": "Une seule fausse demande de TP",
+  "key.mirage.base": "Show / hide the fake base"
 }

@@ -70,6 +70,9 @@ public class Cfg {
 	// Schematic
 	public String fichier = "stash_quartz.schem";
 	public boolean collisions = true, coffresPleins = true, cacherExterieur = true, cacherPosition = true, decor = true;
+	/** La base pousse du sol bloc par bloc et repart de la même façon ; durée en secondes. */
+	public boolean vague = true, sonVague = true;
+	public double dureeVague = 1;
 
 	// Auto regear
 	public String kit = "cristal";
