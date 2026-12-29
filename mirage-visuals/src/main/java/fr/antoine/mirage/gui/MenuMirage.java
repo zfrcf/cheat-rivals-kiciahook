@@ -643,6 +643,7 @@ public class MenuMirage extends Screen {
 				}
 				deuxInter(g, t, "Blocs solides", c.collisions, () -> c.collisions ^= true, "Coffres pleins", c.coffresPleins, () -> { c.coffresPleins ^= true; Coffres.refaire(); });
 				ligneInter(g, t, "Cadres et présentoirs d'armure", c.decor, () -> c.decor ^= true);
+				curseur(g, t, "Clarté de la base : " + Math.round(c.clarte * 100) + " %", c.clarte, 0, 1, v -> c.clarte = Math.round(v * 20) / 20.0);
 				ligneInter(g, t, "Cacher l'extérieur", c.cacherExterieur, () -> c.cacherExterieur ^= true);
 				ligneInter(g, t, "Cacher cartes et coordonnées", c.cacherPosition, () -> c.cacherPosition ^= true);
 				note(g, "Stashs : frappe le bloc musical de la station pour te rééquiper. Clic droit sur une armure pour l'enfiler, sur un coffre pour l'ouvrir, sur un levier pour les lampes.");

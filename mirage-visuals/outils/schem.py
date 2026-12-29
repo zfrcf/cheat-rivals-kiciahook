@@ -266,15 +266,15 @@ class B:
             for j in range(3):
                 x0 = cx + 3 if sx > 0 else cx - 4
                 s.double(x0, y + 1 + j, z + 1, 'north'); s.boite(x0, y + 1 + j, z + 2, x0 + 1, y + 1 + j, z + 2, M)
-                s.panneau(cx + 2 * sx, y + 1 + j, z, 'north', ['', etiquettes[sx][j]], P.get('bois', 'dark_oak'), P.get('encre', 'white'))
+                s.panneau(cx + 2 * sx, y + 1 + j, z, 'north', ['', etiquettes[sx][j]], P.get('bois_nom', P.get('bois', 'dark_oak')), P.get('encre', 'white'))
                 if n > 1:
                     x1 = cx + 6 if sx > 0 else cx - 7
                     s.boite(cx + 5 * sx, y + 1, z + 1, cx + 5 * sx, y + 4, z + 2, A)
                     s.double(x1, y + 1 + j, z + 1, 'north'); s.boite(x1, y + 1 + j, z + 2, x1 + 1, y + 1 + j, z + 2, M)
-                    s.panneau(cx + 5 * sx, y + 1 + j, z, 'north', ['', {-1: ('Inventaire', 'Cristaux', 'Obsidienne'), 1: ('Inventaire', 'Pommes', 'Bouteilles')}[sx][j]], P.get('bois', 'dark_oak'), P.get('encre', 'white'))
+                    s.panneau(cx + 5 * sx, y + 1 + j, z, 'north', ['', {-1: ('Inventaire', 'Cristaux', 'Obsidienne'), 1: ('Inventaire', 'Pommes', 'Bouteilles')}[sx][j]], P.get('bois_nom', P.get('bois', 'dark_oak')), P.get('encre', 'white'))
             s.boite(cx + 3 * sx, y + 4, z + 2, cx + (7 if n > 1 else 4) * sx, y + 4, z + 2, A); s.boite(cx + 3 * sx, y + 4, z + 1, cx + (7 if n > 1 else 4) * sx, y + 4, z + 1, P['dalle_slab'].replace('bottom', 'top'))
         s.boite(cx - 1, y + 5, z + 1, cx + 1, y + 5, z + 2, A)
-        s.panneau(cx, y + 4, z, 'north', ['', 'AUTO REGEAR', 'Frappe la note', ''], P.get('bois', 'dark_oak'), P.get('encre', 'white'))
+        s.panneau(cx, y + 4, z, 'north', ['', 'AUTO REGEAR', 'Frappe la note', ''], P.get('bois_nom', P.get('bois', 'dark_oak')), P.get('encre', 'white'))
     def cage(s, x, z, P, y=1, h=1):
         """Socle et spawner, avec une bordure basse."""
         for dx in (-1, 0, 1):

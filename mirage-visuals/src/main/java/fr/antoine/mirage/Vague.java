@@ -92,6 +92,9 @@ public final class Vague {
 			}
 			lumiere[6] = LightTexture.pack(bloc, ciel);
 		}
+
+		/** Une face qu'on vient de découvrir n'a pas encore reçu sa lumière : elle emprunte celle d'à côté. */
+		int eclat(int face) { int v = lumiere[face]; return v != 0 ? v : lumiere[6] != 0 ? lumiere[6] : LightTexture.pack(8, 8); }
 	}
 
 	private static final BlockPos.MutableBlockPos voisin = new BlockPos.MutableBlockPos();
@@ -124,6 +127,9 @@ public final class Vague {
 	public static boolean monte() { return casiers != null && monte; }
 	public static int copies() { return copies.size(); }
 
+	/** Part de la base déjà là, de 0 à 1. */
+	static float avancee() { float a = casiers == null ? 1 : Mth.clamp((float) (temps / (casiers.size() * PAS)), 0, 1); return casiers == null || monte ? a : 1 - a; }
+
 	/** Bloc plein qui va apparaître ici : on marche dessus et on bute contre lui avant même qu'il soit dessiné. */
 	static BlockState prevu(BlockPos p) { return monte && prevus != null ? prevus.get(p.asLong()) : null; }
 
@@ -131,20 +137,20 @@ public final class Vague {
 
 	// ───────── Préparation ─────────
 
-	/** Déroulé de la vague : du sol vers le haut, un peu plus tôt près du joueur. */
-	private record Horaire(int sol, double haut, double bas, double cx, double cz, double rayon, int duree, boolean monte) {
+	/** Déroulé de la vague : du sol vers le haut, un peu plus tôt près du joueur. {@code vu} : hauteur du plafond ; toits et tours, hors de vue, suivent d'un trait. */
+	private record Horaire(int sol, double vu, double haut, double bas, double cx, double cz, double rayon, int duree, boolean monte) {
 		int casier(BlockPos p) {
-			double h = Math.min(1, p.getY() >= sol ? (p.getY() - sol) / haut : (sol - p.getY()) / bas * .5);
+			double y = p.getY() - sol, h = y < 0 ? Math.min(1, -y / bas) * .5 : y <= vu + 1 || vu + 1 >= haut ? Math.min(1, y / Math.min(vu + 1, haut)) * .92 : .92 + .08 * Math.min(1, (y - vu - 1) / (haut - vu - 1));
 			double r = Math.min(1, Math.hypot(p.getX() + .5 - cx, p.getZ() + .5 - cz) / rayon), t = h * .84 + r * .16;
 			int hasard = Math.floorMod(p.getX() * 73428767 ^ p.getY() * 912931 ^ p.getZ() * 42317861, HASARD);
 			return (int) (((monte ? t : 1 - t) * duree + hasard) / PAS);
 		}
 	}
 
-	private static Horaire horaire(int sol, int y0, int y1, Vec3 c, double rayon, boolean monte) {
+	private static Horaire horaire(int sol, int plafond, int y0, int y1, Vec3 c, double rayon, boolean monte) {
 		int duree = (int) (Cfg.c.dureeVague * 1000);
 		croissance = Mth.clamp((int) (duree * .16), 130, 600);
-		Horaire h = new Horaire(sol, Math.max(1, y1 - sol), Math.max(1, sol - y0), c.x, c.z, Math.max(1, rayon), duree, monte);
+		Horaire h = new Horaire(sol, Math.max(1, plafond - sol), Math.max(1, y1 - sol), Math.max(1, sol - y0), c.x, c.z, Math.max(1, rayon), duree, monte);
 		casiers = new ArrayList<>();
 		for (int i = 0; i <= (duree + HASARD) / PAS + 1; i++) casiers.add(new ArrayList<>());
 		objets = new ArrayList<>();
@@ -167,8 +173,8 @@ public final class Vague {
 	}
 
 	/** {@code cases} : état final de tout ce qui change ; {@code paroi} : cases posées sans animation, hors de vue. */
-	static void monter(ClientLevel l, Long2ObjectOpenHashMap<BlockState> cases, LongPredicate paroi, List<Schemas.Entite> decor, Rotation tourDecor, int sol, int y0, int y1, Vec3 centre, double rayon, Runnable ensuite) {
-		Horaire h = horaire(sol, y0, y1, centre, rayon, true);
+	static void monter(ClientLevel l, Long2ObjectOpenHashMap<BlockState> cases, LongPredicate paroi, List<Schemas.Entite> decor, Rotation tourDecor, int sol, int plafond, int y0, int y1, Vec3 centre, double rayon, Runnable ensuite) {
+		Horaire h = horaire(sol, plafond, y0, y1, centre, rayon, true);
 		BlockPos.MutableBlockPos q = new BlockPos.MutableBlockPos();
 		prevus = new Long2ObjectOpenHashMap<>(cases.size());
 		for (Long2ObjectMap.Entry<BlockState> e : cases.long2ObjectEntrySet()) {
@@ -184,8 +190,8 @@ public final class Vague {
 	}
 
 	/** {@code cases} : ce qui est affiché en ce moment et doit rendre la place au vrai terrain. */
-	static void descendre(ClientLevel l, Long2ObjectOpenHashMap<BlockState> cases, LongPredicate paroi, int sol, int y0, int y1, Vec3 centre, double rayon, Runnable ensuite) {
-		Horaire h = horaire(sol, y0, y1, centre, rayon, false);
+	static void descendre(ClientLevel l, Long2ObjectOpenHashMap<BlockState> cases, LongPredicate paroi, int sol, int plafond, int y0, int y1, Vec3 centre, double rayon, Runnable ensuite) {
+		Horaire h = horaire(sol, plafond, y0, y1, centre, rayon, false);
 		BlockPos.MutableBlockPos q = new BlockPos.MutableBlockPos();
 		for (Long2ObjectMap.Entry<BlockState> e : cases.long2ObjectEntrySet()) {
 			BlockPos p = BlockPos.of(e.getLongKey());
@@ -228,7 +234,7 @@ public final class Vague {
 		if (monte) copies.removeIf(c -> c.change > 0 && (c.change <= dessines && temps > c.instant + MAINTIEN || force));
 		else for (Copie c : copies) if (c.depart < 0 && (c.change <= dessines || force)) c.depart = temps;
 		if (!monte) copies.removeIf(c -> c.depart >= 0 && temps > c.depart + croissance);
-		for (int i = tours % 3; i < copies.size(); i += 3) copies.get(i).eclairer(l);
+		for (Copie c : copies) c.eclairer(l);
 		if (bruit != null && Cfg.c.sonVague) {
 			SoundType s = bruit.etat.getSoundType();
 			float a = commences / (float) casiers.size();
@@ -304,7 +310,7 @@ public final class Vague {
 			m.scale(e, e, e);
 			if (k.etat.hasProperty(BlockStateProperties.HORIZONTAL_FACING)) m.mulPose(Axis.YP.rotationDegrees(-k.etat.getValue(BlockStateProperties.HORIZONTAL_FACING).toYRot()));
 			m.translate(-.5, -.5, -.5);
-			c.commandQueue().submitBlock(m, k.etat, k.lumiere[6], OverlayTexture.NO_OVERLAY, 0);
+			c.commandQueue().submitBlock(m, k.etat, k.eclat(6), OverlayTexture.NO_OVERLAY, 0);
 			m.popPose();
 		}
 	}
@@ -324,7 +330,7 @@ public final class Vague {
 				Vector3fc n = q.direction().getUnitVec3f(), a = q.position0();
 				if (plein && (x + (a.x() - .5f) * e) * n.x() + (y + (a.y() - .5f) * e) * n.y() + (z + (a.z() - .5f) * e) * n.z() >= 0) continue;
 				float ombre = l.getShade(q.direction(), q.shade());
-				int k = c.teintes[i], rouge = (int) ((k >> 16 & 255) * ombre), vert = (int) ((k >> 8 & 255) * ombre), bleu = (int) ((k & 255) * ombre), lum = LightTexture.lightCoordsWithEmission(c.lumiere[plein ? q.direction().ordinal() : 6], q.lightEmission());
+				int k = c.teintes[i], rouge = (int) ((k >> 16 & 255) * ombre), vert = (int) ((k >> 8 & 255) * ombre), bleu = (int) ((k & 255) * ombre), lum = LightTexture.lightCoordsWithEmission(c.eclat(plein ? q.direction().ordinal() : 6), q.lightEmission());
 				for (int s = 0; s < 4; s++) {
 					Vector3fc b = q.position(s);
 					long uv = q.packedUV(s);

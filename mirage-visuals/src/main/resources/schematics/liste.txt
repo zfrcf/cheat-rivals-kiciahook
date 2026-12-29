@@ -10,6 +10,7 @@ stash_ocean
 stash_pale
 stash_quartz
 bunker
+cathedrale
 chalet
 chateau
 citadelle_end

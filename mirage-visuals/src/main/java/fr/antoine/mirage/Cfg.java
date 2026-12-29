@@ -73,6 +73,8 @@ public class Cfg {
 	/** La base pousse du sol bloc par bloc et repart de la même façon ; durée en secondes. */
 	public boolean vague = true, sonVague = true;
 	public double dureeVague = 1;
+	/** Lumière neutre dans la base, de 0 (seules les lampes éclairent) à 1 (plus aucune ombre). */
+	public double clarte = .6;
 
 	// Auto regear
 	public String kit = "cristal";

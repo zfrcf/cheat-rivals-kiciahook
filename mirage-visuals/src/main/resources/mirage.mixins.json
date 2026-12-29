@@ -2,9 +2,37 @@
   "required": true,
   "package": "fr.antoine.mirage.mixin",
   "compatibilityLevel": "JAVA_21",
-  "client": ["ItemModelResolverMixin", "GuiGraphicsMixin", "ScreenMixin", "GuiMixin", "AbstractContainerScreenMixin", "HumanoidMobRendererMixin",
-    "AvatarRendererMixin", "InventoryScreenMixin", "ChatComponentMixin", "PlayerTabOverlayMixin", "LocalPlayerMixin", "PlayerMixin",
-    "ClientPacketListenerMixin", "ClientLevelMixin", "BlockStateBaseMixin", "MultiPlayerGameModeMixin", "ItemInHandRendererMixin", "PlayerTeamMixin", "PlayerScoreEntryMixin", "EntityRenderDispatcherMixin",
-    "DebugScreenEntryListMixin", "CarteXaeroMixin", "RepereXaeroMixin", "MinecraftMixin", "LevelRendererMixin", "FogRendererMixin", "ArmedEntityRenderStateMixin"],
-  "injectors": { "defaultRequire": 1 }
+  "client": [
+    "AbstractContainerScreenMixin",
+    "ArmedEntityRenderStateMixin",
+    "AvatarRendererMixin",
+    "BlockStateBaseMixin",
+    "CarteXaeroMixin",
+    "ChatComponentMixin",
+    "ClientLevelMixin",
+    "ClientPacketListenerMixin",
+    "DebugScreenEntryListMixin",
+    "EntityRenderDispatcherMixin",
+    "FogRendererMixin",
+    "GuiGraphicsMixin",
+    "GuiMixin",
+    "HumanoidMobRendererMixin",
+    "InventoryScreenMixin",
+    "ItemInHandRendererMixin",
+    "ItemModelResolverMixin",
+    "LevelRendererMixin",
+    "LightTextureMixin",
+    "LocalPlayerMixin",
+    "MinecraftMixin",
+    "MultiPlayerGameModeMixin",
+    "PlayerMixin",
+    "PlayerScoreEntryMixin",
+    "PlayerTabOverlayMixin",
+    "PlayerTeamMixin",
+    "RepereXaeroMixin",
+    "ScreenMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
 }

@@ -274,8 +274,23 @@ public final class Blocs {
 		if (cachable) aVider(l, x0, z0, x1, z1, p -> fin.put(p.asLong(), Blocks.AIR.defaultBlockState()));
 		if (autour && cachable && Cfg.c.cacherExterieur) coque(l, p -> { BlockState s = fin.get(p.asLong()); return s != null ? s : l.getBlockState(p); }, (p, s) -> { coque.add(p.asLong()); fin.put(p.asLong(), s); });
 		actif = true;
+		int haut = autour ? plafond(j.blockPosition().atY(sol + 1), p -> fin.getOrDefault(p.asLong(), Blocks.AIR.defaultBlockState())) : y1 - 6;
 		if (autour) { plancher = sol + 1; Corps.soulever(j, true); }
-		Vague.monter(l, fin, coque::contains, Cfg.c.decor ? decor(plan) : List.of(), tour, sol, y0, y1 - 6, j.position(), rayon(j), () -> { enferme = !coque.isEmpty(); });
+		Vague.monter(l, fin, coque::contains, Cfg.c.decor ? decor(plan) : List.of(), tour, sol, haut, y0, y1 - 6, j.position(), rayon(j), () -> { enferme = !coque.isEmpty(); });
+	}
+
+	/** Hauteur du plafond autour du joueur, ou sommet de la base s'il est à ciel ouvert. */
+	private static int plafond(BlockPos pieds, java.util.function.Function<BlockPos, BlockState> etat) {
+		int max = 0, ouverts = 0, n = 0;
+		BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+		for (int a = -14; a <= 14; a += 2) for (int b = -14; b <= 14; b += 2) {
+			int x = pieds.getX() + a, z = pieds.getZ() + b, y = pieds.getY();
+			if (x < x0 || x > x1 || z < z0 || z > z1 || etat.apply(p.set(x, y, z)).isSolidRender() || etat.apply(p.set(x, y + 1, z)).isSolidRender()) continue;
+			while (y < y1 - 6 && !etat.apply(p.set(x, y, z)).isSolidRender()) y++;
+			n++;
+			if (y >= y1 - 6) ouverts++; else max = Math.max(max, y);
+		}
+		return n == 0 || ouverts * 5 > n ? y1 - 6 : Math.max(max, pieds.getY() + 3);
 	}
 
 	/** Distance du joueur au coin le plus éloigné de la base. */
@@ -288,12 +303,12 @@ public final class Blocs {
 		if (!Cfg.c.vague || !file.isEmpty()) { enleverSchema(mc.level); return; }
 		Corps.reprendre(mc.player);
 		// Le ciel revient tout de suite : il se découvre à mesure que les murs descendent.
-		enferme = dedans = false;
-		positionMasquee();
+		enferme = false;
 		Long2ObjectOpenHashMap<BlockState> vus = new Long2ObjectOpenHashMap<>(faux.size());
 		for (var e : faux.long2ObjectEntrySet()) if (e.getValue().pile == null) vus.put(e.getLongKey(), e.getValue().montre);
-		int sol = dansLaBase(mc.player.position(), .3) ? net.minecraft.util.Mth.floor(mc.player.getY()) - 1 : niveau;
-		Vague.descendre(mc.level, vus, coque::contains, Math.clamp(sol, y0, y1 - 6), y0, y1 - 6, mc.player.position(), rayon(mc.player), () -> enleverSchema(mc.level));
+		boolean dedans = dansLaBase(mc.player.position(), .3);
+		int sol = Math.clamp(dedans ? net.minecraft.util.Mth.floor(mc.player.getY() + .07) - 1 : niveau, y0, y1 - 6);
+		Vague.descendre(mc.level, vus, coque::contains, sol, dedans ? plafond(mc.player.blockPosition().atY(sol + 1), p -> coque.contains(p.asLong()) ? Blocks.AIR.defaultBlockState() : mc.level.getBlockState(p)) : y1 - 6, y0, y1 - 6, mc.player.position(), rayon(mc.player), () -> enleverSchema(mc.level));
 	}
 
 	/** Une fausse base est affichée, ou en train d'apparaître. */
@@ -325,6 +340,9 @@ public final class Blocs {
 
 	/** Minicarte et coordonnées sont masquées : le joueur se promène dans la base. */
 	public static boolean positionCachee() { return dedans && Cfg.c.cacherPosition; }
+
+	/** Clarté ajoutée partout dans la base, de 0 à 1 : elle vient et s'en va avec les murs. */
+	public static float clarte() { return enferme || Vague.active() && !coque.isEmpty() ? (float) Cfg.c.clarte * Vague.avancee() : 0; }
 
 	/** Le joueur est dans la base et ne voit plus rien du dehors. */
 	public static boolean enferme() { return enferme; }

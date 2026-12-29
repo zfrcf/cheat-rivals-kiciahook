@@ -162,6 +162,7 @@ public final class Schemas {
 			case "coffre fort" -> "Coffre-fort";
 			case "ferme a spawners" -> "Ferme à spawners";
 			case "chateau" -> "Château";
+			case "cathedrale" -> "Cathédrale";
 			case "forteresse nether" -> "Forteresse Nether";
 			case "citadelle end" -> "Citadelle de l'End";
 			case "dome ocean" -> "Dôme océan";
