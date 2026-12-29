@@ -40,7 +40,7 @@ public final class Coffres {
 	static void duFichier(BlockPos p, NonNullList<ItemStack> l) { if (l.stream().anyMatch(x -> !x.isEmpty())) fichier.put(p.asLong(), l); }
 
 	/** « Coffres pleins » a changé : les contenus sont refaits, ceux du fichier restent. */
-	public static void refaire() { contenus.clear(); }
+	public static void refaire() { contenus.clear(); ender = null; }
 	public static void oublier() { contenus.clear(); neufs.clear(); fichier.clear(); }
 	static void neuf(BlockPos p) { neufs.add(p.asLong()); }
 
@@ -120,7 +120,24 @@ public final class Coffres {
 		return t.is(s.getBlock()) && t.getValue(ChestBlock.TYPE) == s.getValue(ChestBlock.TYPE).getOpposite() ? q : null;
 	}
 
+	/** Tous les coffres de l'Ender ouvrent le même contenu, comme les vrais ; il survit au retrait de la base. */
+	private static SimpleContainer ender;
+
+	private static SimpleContainer ender() {
+		if (ender != null) return ender;
+		ender = new SimpleContainer(27);
+		if (!Cfg.c.coffresPleins) return ender;
+		ItemStack[] l = {
+			Kits.shulker(Items.BLACK_SHULKER_BOX), Kits.shulker(Items.BLUE_SHULKER_BOX), Kits.shulker(Items.GREEN_SHULKER_BOX), Kits.boite(Items.LIGHT_BLUE_SHULKER_BOX, n(Items.DIAMOND_BLOCK)), Kits.boite(Items.PINK_SHULKER_BOX, n(Items.TOTEM_OF_UNDYING)),
+			Kits.boite(Items.PURPLE_SHULKER_BOX, n(Items.SPAWNER)), Kits.boite(Items.RED_SHULKER_BOX, n(Items.END_CRYSTAL)), Kits.boite(Items.WHITE_SHULKER_BOX, n(Items.NETHERITE_BLOCK)), Kits.boite(Items.ORANGE_SHULKER_BOX, Kits.elytres()),
+			Kits.shulker(Items.SHULKER_BOX), Kits.shulker(Items.SHULKER_BOX), Kits.boite(Items.SHULKER_BOX, n(Items.ANCIENT_DEBRIS)), Kits.boite(Items.SHULKER_BOX, n(Items.EXPERIENCE_BOTTLE)), Kits.boite(Items.SHULKER_BOX, n(Items.GOLDEN_APPLE)),
+			new ItemStack(Items.ENCHANTED_GOLDEN_APPLE, 27), new ItemStack(Items.NETHERITE_INGOT, 41), Kits.masse(), Kits.pioche()};
+		for (int i = 0; i < l.length; i++) ender.setItem(i, l[i]);
+		return ender;
+	}
+
 	private static SimpleContainer contenu(ClientLevel l, BlockPos p, BlockState s, BlockPos autre) {
+		if (s.getBlock() instanceof EnderChestBlock) return ender();
 		BlockPos cle = autre != null && autre.asLong() < p.asLong() ? autre : p;
 		boolean petit = s.getBlock() instanceof HopperBlock || s.getBlock() instanceof DispenserBlock;
 		int taille = petit ? 9 : autre != null ? 54 : 27;

@@ -1032,6 +1032,70 @@ public class TestMirage implements FabricClientGameTest {
 					fermer();
 				}
 			});
+			etape("la base pousse autour du joueur, gestes dans la base", () -> {
+				x.runOnClient(mc -> { Blocs.enleverSchema(mc.level); Fantomes.vider(); Cfg.c.vague = true; Cfg.c.fichier = "cathedrale.schem"; });
+				s.runCommand("tp @a 0.5 -60 0.5 20 5");
+				x.waitTicks(15);
+				Vec3 corps = vrai(s);
+				long avant = x.computeOnClient(TestMirage::empreinte);
+				x.getInput().pressKey(Mirage.BASE);
+				x.waitTick();
+				verifier("la vague part", mc -> fr.antoine.mirage.Vague.monte() && Blocs.positionCachee());
+				suivre("serveur", 0);
+				x.waitTicks(4);
+				if (vrai(s).distanceTo(corps) > .01 || vu().distanceTo(corps) > .01) throw new AssertionError("quelqu'un a bougé : " + vrai(s) + " / " + vu());
+				photo("cathedrale_serveur");
+				// Coffre de l'Ender : trois rangées de boîtes, et le même contenu dans tous
+				for (int k = 0; k < 2; k++) {
+					int n = k;
+					BlockPos e = x.computeOnClient(mc -> { List<BlockPos> l = new ArrayList<>(); for (BlockPos a : BlockPos.betweenClosed(mc.player.blockPosition().offset(-40, 0, -40), mc.player.blockPosition().offset(40, 3, 40))) if (mc.level.getBlockState(a).is(Blocks.ENDER_CHEST)) l.add(a.immutable()); return l.get(n * (l.size() - 1)); });
+					x.runOnClient(mc -> { var d = mc.level.getBlockState(e).getValue(net.minecraft.world.level.block.EnderChestBlock.FACING); mc.player.setPos(e.getX() + .5 + d.getStepX() * 2.4, -60, e.getZ() + .5 + d.getStepZ() * 2.4); });
+					x.waitTicks(3);
+					regarder(e);
+					x.getInput().pressMouse(1);
+					x.waitTicks(8);
+					verifier("coffre de l'Ender ouvert", mc -> mc.screen instanceof FauxCoffre f && f.getMenu().getRowCount() == 3 && f.getMenu().getSlot(0).getItem().is(n == 0 ? Items.BLACK_SHULKER_BOX : Items.DIRT));
+					if (k == 0) { photo("coffre_ender"); x.runOnClient(mc -> ((FauxCoffre) mc.screen).getMenu().getSlot(0).set(new ItemStack(Items.DIRT))); }
+					x.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE);
+					x.waitTicks(4);
+				}
+				x.runOnClient(mc -> fr.antoine.mirage.Coffres.refaire());
+				// Bougie : éteinte puis rallumée à la main
+				BlockPos b = x.computeOnClient(mc -> { for (BlockPos a : BlockPos.betweenClosed(mc.player.blockPosition().offset(-40, 0, -60), mc.player.blockPosition().offset(40, 0, 60))) if (mc.level.getBlockState(a).is(Blocks.CANDLE)) for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) if (mc.level.getBlockState(a.relative(d)).isAir() && mc.level.getBlockState(a.relative(d, 2)).isAir() && mc.level.getBlockState(a.relative(d, 2).above()).isAir() && mc.level.getBlockState(a.relative(d, 2).below()).isSolidRender()) { mc.player.setPos(a.getX() + .5 + d.getStepX() * 2, -60, a.getZ() + .5 + d.getStepZ() * 2); return a.immutable(); } return null; });
+				x.waitTicks(3);
+				for (int k = 0; k < 2; k++) {
+					boolean allumee = k == 1;
+					x.runOnClient(mc -> mc.player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, new Vec3(b.getX() + .5, b.getY() + .2, b.getZ() + .5)));
+					x.waitTicks(3);
+					x.getInput().pressMouse(1);
+					x.waitTicks(4);
+					verifier(allumee ? "bougie rallumée" : "bougie éteinte", mc -> mc.level.getBlockState(b).getValue(net.minecraft.world.level.block.CandleBlock.LIT) == allumee);
+				}
+				// Panneau : posé, écrit, relu ; le serveur n'en sait rien
+				x.runOnClient(mc -> { Fantomes.mettre(mc.player.getInventory(), mc.player.getInventory().getSelectedSlot(), new ItemStack(Items.PALE_OAK_SIGN, 3)); mc.player.setXRot(55); });
+				x.waitTicks(3);
+				BlockPos q = x.computeOnClient(mc -> ((net.minecraft.world.phys.BlockHitResult) mc.hitResult).getBlockPos().above());
+				x.getInput().pressMouse(1);
+				x.waitTicks(4);
+				verifier("éditeur de panneau", mc -> mc.screen instanceof net.minecraft.client.gui.screens.inventory.SignEditScreen);
+				x.getInput().typeChars("Coucou");
+				x.waitTicks(2);
+				photo("panneau_editeur");
+				x.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE);
+				x.waitTicks(4);
+				verifier("texte gardé", mc -> mc.screen == null && mc.level.getBlockEntity(q) instanceof net.minecraft.world.level.block.entity.SignBlockEntity e && e.getFrontText().getMessage(0, false).getString().equals("Coucou"));
+				if (!s.computeOnServer(sv -> sv.overworld().getBlockState(q).isAir() && sv.getPlayerList().getPlayers().size() == 1)) throw new AssertionError("le serveur a vu le panneau");
+				photo("panneau_pose");
+				// Retour : même place, même regard, même terrain
+				x.getInput().pressKey(Mirage.BASE);
+				x.waitTick();
+				suivre("serveur_retour", 0);
+				x.waitTicks(20);
+				if (vrai(s).distanceTo(corps) > .05 || vu().distanceTo(corps) > .05) throw new AssertionError("pas revenu : " + vrai(s) + " / " + vu());
+				verifier("regard rendu", mc -> Math.abs(mc.player.getYRot() - 20) < .1 && !Blocs.posee() && !Blocs.positionCachee());
+				if (x.computeOnClient(TestMirage::empreinte) != avant) throw new AssertionError("terrain différent après le retrait");
+				x.runOnClient(mc -> { Cfg.c.vague = false; Fantomes.vider(); });
+			});
 			etape("/tpaccept mène à la fausse base", () -> {
 				x.runOnClient(mc -> { Cfg.c.tp = true; Cfg.c.tpVersBase = true; Simulation.demandeTp(); });
 				x.waitTicks(3);

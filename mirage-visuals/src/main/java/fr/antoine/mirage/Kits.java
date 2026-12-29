@@ -58,6 +58,15 @@ public final class Kits {
 		return p;
 	}
 
+	/** Boîte remplie d'un seul objet. */
+	public static ItemStack boite(Item couleur, ItemStack p) {
+		ItemStack b = new ItemStack(couleur);
+		List<ItemStack> l = new java.util.ArrayList<>();
+		for (int i = 0; i < 27; i++) l.add(p.copy());
+		b.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(l));
+		return b;
+	}
+
 	/** Contenu du kit choisi. Les cases laissées vides gardent ce que le joueur a déjà. */
 	public static Kit kit(String nom) {
 		ItemStack[] a = {casque(), plastron(), jambieres(), bottes()}, c = new ItemStack[36];

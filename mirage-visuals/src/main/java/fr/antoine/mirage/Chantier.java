@@ -54,7 +54,7 @@ public final class Chantier {
 			if (!empiler(j, l, p, pile, vu)) Minecraft.getInstance().setScreen(FauxCoffre.spawners(p.immutable(), pile));
 			return InteractionResult.SUCCESS;
 		}
-		if (!j.isShiftKeyDown() && Blocs.estSchema(p) && Coffres.utiliser(l, p, l.getBlockState(p))) return InteractionResult.SUCCESS;
+		if (!j.isShiftKeyDown() && Blocs.estSchema(p) && (Coffres.utiliser(l, p, l.getBlockState(p)) || Gestes.utiliser(j, l, h, l.getBlockState(p), vu))) return InteractionResult.SUCCESS;
 		ItemStack montre = Apparences.montrer(vu);
 		return !vu.isEmpty() && montre.getItem() instanceof BlockItem b && poser(j, l, m, h, montre, b) ? InteractionResult.SUCCESS : InteractionResult.PASS;
 	}
@@ -90,6 +90,7 @@ public final class Chantier {
 		SoundType t = s.getSoundType();
 		son(l, p, t.getPlaceSound(), t, (t.getVolume() + 1) / 2, .8f);
 		if (!j.getAbilities().instabuild) Fantomes.enlever(j.getInventory(), j.getInventory().getSelectedSlot(), 1);
+		if (l.getBlockEntity(p) instanceof net.minecraft.world.level.block.entity.SignBlockEntity e) Gestes.ecrire(j, e);
 		return true;
 	}
 
