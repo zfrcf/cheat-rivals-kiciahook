@@ -196,7 +196,7 @@ def voute(b, P):
     for z in range(1, ZA + 11):
         for x in range(-9, 10):
             r = math.hypot(x, z - ZA) if z > ZA else abs(x)
-            if r <= 9.4: h[(x, z)] = round(profil_nef(forme, min(r, 9), x, z))
+            if r <= 9.4: h[(x, z)] = min(round(profil_nef(forme, min(r, 9), x, z)), round(FAITE - r) - 3)
     for (x, z), y in h.items():
         w = milieu(z)[1]; haut = max([y] + [h[q] for q in ((x + 1, z), (x - 1, z), (x, z + 1), (x, z - 1)) if q in h]); u = abs(x)
         for j in range(y, haut + 1): b.p(x, j, z, P['voutain'])
@@ -364,6 +364,18 @@ def autel_spawner(b, P, sx, zc):
     b.p(x, 2, zc, 'spawner'); b.p(x, 3, zc, P['crane'] % g); b.p(x - sx, 2, zc, f'lever[face=wall,facing={f},powered=false]')
     b.panneau(x - sx, 1, zc, f, ['', P['mot'], ''], P['bois_nom'], P['encre'])
     for w in (-2, 2): b.p(x, 2, zc + w, P['colonnette']); b.p(x, 3, zc + w, P['crane'] % g)
+
+def comptoir(b, P, sx, zc):
+    """Entre deux colonnes, face à la nef : deux gradins de coffres doubles, cadres lumineux, boîtes et bougies."""
+    f = cote(sx)
+    for t in (0, 1):
+        x = sx * (8 + t)
+        for z in range(zc - 2, zc + 3): b.boite(x, 1, z, x, 4, z, 'air')
+        if t: b.boite(x, 1, zc - 2, x, 1, zc + 2, P['cisele'])
+        for z in (zc - 2, zc): b.double(x, 1 + t, z, f, P['coffre'](t) if P.get('coffre') else 'chest')
+        b.p(x, 1 + t, zc + 2, P['bois'])
+    b.p(sx * 8, 2, zc + 2, P['bougie']); b.p(sx * 9, 3, zc + 2, f"{P['boites'][(zc // 8) % len(P['boites'])]}_shulker_box[facing=up]")
+    for z in (zc - 1, zc): b.cadre(sx * 8, 2, z, f)
 
 def fontaine(b, P, z):
     """Au milieu de la nef : gradins octogonaux, pierre magnétique et balise."""
@@ -586,6 +598,8 @@ def grande_nef(nom, P, graine, statue, medaillons=((15, 4), (31, 5), (47, 4)), c
     if P.get('tours'): tours(b, P)
     for k in P.get('autels', ()):
         for sx in (-1, 1): autel_spawner(b, P, sx, Z0 + T * k + T // 2)
+    for k in P.get('comptoirs', ()):
+        for sx in (-1, 1): comptoir(b, P, sx, Z0 + T * k + T // 2)
     (centre or fontaine)(b, P, medaillons[len(medaillons) // 2][0])
     # Au pied des colonnes, côté nef
     for i, z in enumerate(range(Z0 + T, ZA - T + 1, T)):

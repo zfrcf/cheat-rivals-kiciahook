@@ -9,7 +9,7 @@ def bougies(c, a=2): return lambda: f"{c}candle[candles={R_.randint(a, 4)},lit=t
 def tenue(mat, mot, tetes=(None, None, 'dragon_head'), ailes=.3): return lambda: dict(garniture=(R_.choice(mat), R_.choice(mot)), tete=R_.choice(tetes), ailes=R_.random() < ailes)
 
 def matieres(**k):
-    d = dict(entree=6, crane='skeleton_skull[rotation=%d]', biblio='bookshelf', mot='SKELETON', encre='black', trou='black_concrete', dent='smooth_quartz', pointe='end_rod[facing=up]', pendentif=None, orgue=False, bougie=bougies(''), pierre='lodestone')
+    d = dict(entree=6, comptoirs=(1, 2, 4, 5), crane='skeleton_skull[rotation=%d]', biblio='bookshelf', mot='SKELETON', encre='black', trou='black_concrete', dent='smooth_quartz', pointe='end_rod[facing=up]', pendentif=None, orgue=False, bougie=bougies(''), pierre='lodestone')
     d.update(k)
     for a, z in dict(demi='fut', socle='clair', bague='cisele', esc_clair='esc', esc_fonce='esc', statue='clair', statue_ombre='gris', accent='cercle', machine='mur', dalle='lampe', dalle_bord='cercle', rosette='fond', meneau='colonnette', poutre_x='nervure', poutre_z='nervure', tuyau='fut').items(): d.setdefault(a, d[z])
     d.setdefault('dalle_slab', d['esc'] + '_slab[type=bottom]')
@@ -93,7 +93,7 @@ def sapin(b, y, z):
         for i in range(-8, 9):
             for j in range(-7, 8):
                 d = math.hypot(i, j)
-                if d > r + .2 or z + j > ZA + 9 or d < r - 1.6 and k % 4: continue
+                if d > r + .2 or math.hypot(i, max(0, z + j - ZA)) > 8.2 or d < r - 1.6 and k % 4: continue
                 bord = d > r - .9; a = (math.degrees(math.atan2(j, i)) + 360 + k * 34) % 360
                 b.p(i, y + k, z + j, 'glowstone' if bord and a < 26 else R_.choice(['red_concrete', 'gold_block', 'light_blue_concrete', 'red_concrete']) if bord and R_.random() < .1 else 'spruce_leaves[persistent=true]')
     for i, j in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1), (2, 0), (-2, 0), (0, 2)): b.p(i, y + 21 + j, z, 'ochre_froglight[axis=y]')
@@ -175,7 +175,7 @@ def stash_nether():
                  colonnette='red_nether_brick_wall', bois='red_nether_bricks', esc='red_nether_brick', esc_clair='polished_blackstone_brick', esc_fonce='polished_blackstone', mur=au_choix(*['nether_bricks'] * 6, 'cracked_nether_bricks', 'polished_blackstone_bricks'), fond='red_nether_bricks', etoile='shroomlight', rosette='magma_block', meneau='nether_brick_fence', nervure='red_nether_bricks',
                  voutain=au_choix('blackstone', 'blackstone', 'nether_bricks', 'polished_blackstone_bricks'), pendentif='nether_brick_wall', lanterne='lantern[hanging=true]', bougie=bougies('red_'), crane='wither_skeleton_skull[rotation=%d]', pierre='gilded_blackstone', accent='gold_block', boites=('red', 'black', 'orange', 'gray'), mot='BLAZE', encre='orange',
                  banniere=('black', ('gradient_up', 'red'), ('skull', 'orange'), ('border', 'red')), ardoise='blackstone', ardoise_plein='blackstone', armure=tenue(['gold', 'redstone', 'netherite'], ['rib', 'snout', 'spire'], (None, 'wither_skeleton_skull', 'dragon_head')), bois_nom='crimson', machine='polished_blackstone_bricks', dalle='shroomlight',
-                 canal=('orange_stained_glass', 'lava[level=0]'), canal_large=1, autels=(1, 5), soleil=('orange_stained_glass', 'yellow_stained_glass'), travees=('stock', 'spawners', 'stock', 'armurerie', 'stock', 'potions', 'stock'), nuage=.12)
+                 canal=('orange_stained_glass', 'lava[level=0]'), canal_large=1, autels=(1,), comptoirs=(2, 4, 5), soleil=('orange_stained_glass', 'yellow_stained_glass'), travees=('stock', 'spawners', 'stock', 'armurerie', 'stock', 'potions', 'stock'), nuage=.12)
     grande_nef('stash_nether', P, 36, lambda b, P: statue(b, 'wither', 0, 8, nefs.ZA - 5), centre=forge)
 
 def stash_amethyste():

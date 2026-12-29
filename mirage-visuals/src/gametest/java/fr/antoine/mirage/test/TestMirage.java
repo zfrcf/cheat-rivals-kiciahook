@@ -1179,9 +1179,9 @@ public class TestMirage implements FabricClientGameTest {
 		x.runOnClient(mc -> { Cfg.c.toutCouper(); Cfg.c.vague = true; Cfg.enregistrer(); mc.options.renderDistance().set(8); });
 		x.waitTicks(30);
 		String fichier = System.getProperty("mirage.bases", "stash_quartz");
-		for (String f : fichier.split("[|]")) for (var camera : f.equals(fichier.split("[|]")[0]) ? net.minecraft.client.CameraType.values() : new net.minecraft.client.CameraType[]{net.minecraft.client.CameraType.THIRD_PERSON_FRONT}) etape(f + " " + camera, () -> {
+		for (String f : fichier.split("[|]")) for (var camera : !fichier.contains("|") ? net.minecraft.client.CameraType.values() : new net.minecraft.client.CameraType[]{net.minecraft.client.CameraType.THIRD_PERSON_FRONT}) etape(f + " " + camera, () -> {
 			String nom = f + "_" + camera.ordinal();
-			boolean photos = camera == net.minecraft.client.CameraType.THIRD_PERSON_FRONT;
+			boolean photos = camera == net.minecraft.client.CameraType.THIRD_PERSON_FRONT && !fichier.contains("|");
 			s.runCommand("tp @a 0.5 " + G + " 0.5 35 8");
 			x.waitTicks(6);
 			x.runOnClient(mc -> { mc.options.setCameraType(camera); Cfg.c.fichier = f + ".schem"; });
