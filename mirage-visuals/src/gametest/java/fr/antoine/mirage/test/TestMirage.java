@@ -67,7 +67,7 @@ public class TestMirage implements FabricClientGameTest {
 			m.getClientWorld().waitForChunksRender();
 			grand();
 			if (partie.equals("menu")) francais();
-			if (partie.equals("menu")) menu(); else if (partie.equals("galerie")) galerie(m.getServer()); else if (partie.equals("vague")) vague(m.getServer()); else jeu(m.getServer());
+			if (partie.equals("menu")) menu(); else if (partie.equals("galerie")) galerie(m.getServer()); else if (partie.equals("vague")) vague(m.getServer()); else if (partie.equals("apercus")) apercus(m.getServer()); else if (partie.equals("film")) film(m.getServer()); else jeu(m.getServer());
 		}
 		cobayes(false);
 		System.out.println("[MIRAGE-TEST] bilan : " + (echecs.isEmpty() ? "tout est bon" : echecs));
@@ -495,6 +495,26 @@ public class TestMirage implements FabricClientGameTest {
 			x.waitTicks(10);
 			photo("spawner_casse");
 			verifier("spawner retiré", mc -> Blocs.pile(p) == null);
+		});
+		etape("changement de dimension", () -> {
+			s.runCommand("tp @a 0.5 -60 0.5 0 0");
+			x.waitTicks(15);
+			x.runOnClient(mc -> { Blocs.enleverSchema(mc.level); Mirage.spawners(32); });
+			x.waitTicks(3);
+			long pile = x.computeOnClient(mc -> { for (BlockPos p : BlockPos.betweenClosed(-6, -62, -2, 6, -56, 8)) if (Blocs.pile(p) != null && Blocs.pile(p).nombre == 32) return p.asLong(); return 0L; });
+			if (pile == 0) throw new AssertionError("pile introuvable");
+			x.runOnClient(mc -> Schemas.arriver("t_bunker.schem"));
+			x.waitTicks(15);
+			verifier("dans la base", mc -> fr.antoine.mirage.Corps.decale());
+			s.runCommand("execute in minecraft:the_end run tp @a 0.5 90 0.5");
+			x.waitFor(mc -> mc.level != null && mc.level.dimension() == net.minecraft.world.level.Level.END && mc.player != null, 400);
+			x.waitTicks(20);
+			verifier("rien n'a suivi dans l'End", mc -> !Blocs.actif && !Blocs.posee() && !fr.antoine.mirage.Corps.decale() && !Blocs.enferme() && Blocs.pile(BlockPos.of(pile)) == null);
+			s.runCommand("execute in minecraft:overworld run tp @a 0.5 -60 0.5 0 0");
+			x.waitFor(mc -> mc.level != null && mc.level.dimension() == net.minecraft.world.level.Level.OVERWORLD && mc.player != null, 400);
+			x.waitTicks(40);
+			verifier("les faux spawners sont toujours là au retour", mc -> Blocs.pile(BlockPos.of(pile)) != null && Blocs.pile(BlockPos.of(pile)).nombre == 32 && mc.level.getBlockState(BlockPos.of(pile)).is(Blocks.SPAWNER) && !Blocs.posee());
+			x.runOnClient(mc -> Blocs.toutEnlever(mc.level));
 		});
 		etape("fausse base", () -> {
 			s.runCommand("tp @a 0.5 -60 30.5 0 -10");
@@ -1138,8 +1158,8 @@ public class TestMirage implements FabricClientGameTest {
 	private static final int G = 1;
 
 	private static void sol(net.minecraft.client.gui.screens.worldselection.WorldCreationUiState ui) {
-		boolean plage = System.getProperty("mirage.test", "").equals("vague");
-		if (!plage && !System.getProperty("mirage.test", "").equals("galerie")) return;
+		boolean plage = System.getProperty("mirage.test", "").equals("vague") || System.getProperty("mirage.test", "").equals("film");
+		if (!plage && !System.getProperty("mirage.test", "").equals("galerie") && !System.getProperty("mirage.test", "").equals("apercus")) return;
 		ui.updateDimensions((r, d) -> {
 			var g = net.minecraft.world.level.levelgen.flat.FlatLevelGeneratorSettings.getDefault(r.lookupOrThrow(net.minecraft.core.registries.Registries.BIOME), r.lookupOrThrow(net.minecraft.core.registries.Registries.STRUCTURE_SET), r.lookupOrThrow(net.minecraft.core.registries.Registries.PLACED_FEATURE));
 			g.getLayersInfo().clear();
@@ -1160,7 +1180,7 @@ public class TestMirage implements FabricClientGameTest {
 
 	private int suivre(String nom, int photos) {
 		int n = 0;
-		for (; n < 400 && x.computeOnClient(mc -> fr.antoine.mirage.Vague.active()); n++) { if (n < photos) photo(String.format("vague_%s_%02d", nom, n)); x.waitTick(); }
+		for (; n < 400 && x.computeOnClient(mc -> fr.antoine.mirage.Vague.active()); n++) { if (n < photos) photo(String.format("vague_%s_%02d", nom, n)); if (Boolean.getBoolean("mirage.trace")) System.out.println("[MIRAGE-TEST] " + n + " " + x.computeOnClient(mc -> mc.levelRenderer.getSectionStatistics() + " vide " + mc.levelRenderer.hasRenderedAllSections() + " " + fr.antoine.mirage.Vague.etat())); x.waitTick(); }
 		if (n >= 400) throw new AssertionError("la vague ne finit pas");
 		return n;
 	}
@@ -1224,6 +1244,93 @@ public class TestMirage implements FabricClientGameTest {
 			if (vu().distanceTo(v0) > .3) throw new AssertionError("le joueur est tombé : " + vu());
 		});
 		x.runOnClient(mc -> mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
+	}
+
+	/** Démonstration image par image : la plage, la base qui pousse, un tour d'horizon, le terrain rendu. Format vertical. */
+	private void film(TestServerContext s) {
+		s.runCommand("gamemode survival @a");
+		s.runCommand("time set 6000");
+		s.runCommand("gamerule random_tick_speed 0");
+		s.runCommand("tp @a 0.5 " + G + " 0.5 35 8");
+		x.waitTicks(10);
+		int[][] arbres = {{-14, 16}, {-6, 21}, {3, 18}, {12, 22}, {19, 12}, {-21, 8}, {8, -16}, {-10, -19}, {24, -4}, {-26, -8}, {0, 30}, {16, 32}, {-18, 30}, {30, 22}, {-34, 20}, {4, -24}, {13, -26}, {-3, -30}, {20, -19}, {-19, -27}};
+		for (int[] a : arbres) s.runCommand("place feature minecraft:" + (a[0] % 2 == 0 ? "mega_jungle_tree " : "jungle_tree ") + a[0] + " " + G + " " + a[1]);
+		s.runCommand("kill @e[type=item]");
+		x.getInput().resizeWindow(720, 1280);
+		String[] f = System.getProperty("mirage.bases", "cathedrale").split("[|]");
+		x.runOnClient(mc -> { Cfg.c.toutCouper(); Cfg.c.vague = true; Cfg.c.dureeVague = 1.2; Cfg.c.reculCamera = 5; Cfg.c.fichier = f[0] + ".schem"; Cfg.enregistrer(); mc.options.renderDistance().set(8); mc.options.fov().set(105); mc.options.guiScale().set(3); mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT); });
+		x.waitTicks(60);
+		int[] n = {0};
+		Runnable image = () -> photo(String.format("film_%04d", n[0]++));
+		// Une image = 1/30 s de vague, puis on laisse le moteur de rendu finir : c'est ce qu'affiche une machine qui suit.
+		Runnable pas = () -> {
+			x.runOnClient(mc -> fr.antoine.mirage.Vague.cadence = 1000 / 30.0);
+			x.waitTick();
+			x.runOnClient(mc -> fr.antoine.mirage.Vague.cadence = 0);
+			x.waitTicks(3);
+			x.waitFor(mc -> mc.levelRenderer.hasRenderedAllSections(), 400);
+			image.run();
+		};
+		image.run();
+		for (int k = 0; k < f.length; k++) {
+			x.runOnClient(mc -> fr.antoine.mirage.Vague.cadence = 0);
+			if (k > 0) { String g = f[k] + ".schem"; x.runOnClient(mc -> Blocs.faireDisparaitre()); while (x.computeOnClient(mc -> fr.antoine.mirage.Vague.active())) pas.run(); x.runOnClient(mc -> Schemas.apparaitre(g)); }
+			else x.getInput().pressKey(Mirage.BASE);
+			x.waitTick();
+			while (x.computeOnClient(mc -> fr.antoine.mirage.Vague.active())) pas.run();
+			System.out.println("[MIRAGE-TEST] montée finie à l'image " + n[0]);
+			x.waitTicks(5);
+			for (int i = 0; i < 66; i++) { int p = i; x.runOnClient(mc -> { float a = p / 65f, e = a * a * (3 - 2 * a); mc.player.setYRot(35 + 360 * e); mc.player.setXRot(8 - 18 * (float) Math.sin(Math.PI * e)); mc.player.setOldPosAndRot(); mc.player.yBodyRot = mc.player.yBodyRotO = mc.player.yHeadRot = mc.player.yHeadRotO = mc.player.getYRot(); }); image.run(); }
+			x.runOnClient(mc -> { mc.player.setYRot(35); mc.player.setXRot(8); });
+			System.out.println("[MIRAGE-TEST] tour fini à l'image " + n[0]);
+		}
+		x.getInput().pressKey(Mirage.BASE);
+		x.waitTick();
+		while (x.computeOnClient(mc -> fr.antoine.mirage.Vague.active())) pas.run();
+		x.waitTicks(10);
+		image.run();
+		x.runOnClient(mc -> fr.antoine.mirage.Vague.cadence = -1);
+		System.out.println("[MIRAGE-TEST] film : " + n[0] + " images");
+	}
+
+	/** Images du menu : une vue par base, cadrée à la main (avance, hauteur, tangage), « dehors » pour celles qui se voient mieux de l'extérieur. */
+	private void apercus(TestServerContext s) {
+		s.runCommand("gamemode spectator @a");
+		s.runCommand("time set 6000");
+		x.getInput().resizeWindow(1152, 648);
+		x.runOnClient(mc -> { Cfg.c.toutCouper(); Cfg.enregistrer(); mc.options.hideGui = true; mc.options.renderDistance().set(8); mc.options.fov().set(88); });
+		java.util.Map<String, double[]> cadres = new java.util.HashMap<>();
+		cadres.put("bunker", new double[]{0, 1, 4}); cadres.put("coffre_fort", new double[]{0, .6, 0}); cadres.put("ferme_a_spawners", new double[]{0, 1.5, 4}); cadres.put("salle_de_stockage", new double[]{0, .4, 0}); cadres.put("temple_cerisier", new double[]{0, 1, -4});
+		cadres.put("cathedrale", new double[]{0, 2, -9});
+		for (String f : x.computeOnClient(mc -> Schemas.fichiers())) if (java.util.Arrays.stream(System.getProperty("mirage.bases", "").split("[|]")).anyMatch(f::startsWith)) etape(f, () -> {
+			String n = f.replaceAll("[.]schem$", "");
+			s.runCommand("tp @a 0.5 " + G + " 0.5 0 0");
+			x.waitTicks(4);
+			if (List.of("chateau", "pyramide", "tour_de_mage", "villa_moderne", "chalet").contains(n)) {
+				x.runOnClient(mc -> Schemas.poser(mc.level, mc.player, f, true));
+				x.waitTicks(10);
+				String vue = x.computeOnClient(mc -> {
+					int[] m = {99, 99, 99, -99, -99, -99};
+					for (int i = -50; i <= 50; i++) for (int j = G; j <= G + 70; j++) for (int k = 0; k <= 96; k++) if (Blocs.estSchema(new BlockPos(i, j, k))) { m[0] = Math.min(m[0], i); m[1] = Math.min(m[1], j); m[2] = Math.min(m[2], k); m[3] = Math.max(m[3], i); m[4] = Math.max(m[4], j); m[5] = Math.max(m[5], k); }
+					double w = m[3] - m[0], h = m[4] - G, p = m[5] - m[2], cx = (m[0] + m[3]) / 2.0, cz = (m[2] + m[5]) / 2.0, e = Math.max(w, Math.max(p, h));
+					double X = cx - w * .42 - e * .1, Y = G + h * .5 + e * .08, Z = m[2] - e * .14 - 2, dx = cx + w * .04 - X, dy = G + h * .36 - Y, dz = cz - p * .1 - Z;
+					return String.format(java.util.Locale.ROOT, "tp @a %.1f %.1f %.1f %.1f %.1f", X, Y - 1.6, Z, Math.toDegrees(Math.atan2(-dx, dz)), -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz))));
+				});
+				s.runCommand(vue);
+			} else {
+				x.runOnClient(mc -> { if (!Schemas.arriver(f)) throw new AssertionError("illisible"); });
+				x.waitTicks(8);
+				double[] c = cadres.getOrDefault(n, n.startsWith("stash_") ? new double[]{0, 2, -7} : new double[]{4, 4, 9});
+				x.runOnClient(mc -> { avancer(mc, 1, (int) c[0]); mc.player.setPos(mc.player.getX(), mc.player.getY() + c[1], mc.player.getZ()); mc.player.setOldPosAndRot(); mc.player.setXRot((float) c[2]); });
+			}
+			x.waitTicks(12);
+			x.waitFor(mc -> !fr.antoine.mirage.Fondu.actif() && mc.levelRenderer.hasRenderedAllSections(), 1200);
+			x.waitTicks(10);
+			x.waitFor(mc -> mc.levelRenderer.hasRenderedAllSections(), 1200);
+			photo("apercu_" + n);
+			x.runOnClient(mc -> { fr.antoine.mirage.Corps.revenir(mc.player); Blocs.enleverSchema(mc.level); });
+			x.waitTicks(3);
+		});
 	}
 
 	private void galerie(TestServerContext s) {

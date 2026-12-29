@@ -211,7 +211,6 @@ def voute(b, P):
             if z % 8 == 3 and z <= ZA:
                 b.p(x, RESSAUT, z, P['poutre_x']); b.p(x, RESSAUT + 5, z, P['poutre_x']) if u <= 4 else None
                 if u == 0: b.boite(0, RESSAUT + 1, z, 0, y - 1, z, P['ecorce'])
-                if u in (5, 6): b.p(x, RESSAUT + 6 - u + (1 if u == 5 else 0), z, f"{P['esc']}_stairs[facing={'east' if x > 0 else 'west'},half=top]") if False else None
         elif forme in ('tonneau', 'verriere'):
             if z % 4 == 3 or u in (0, 5) and z <= ZA: b.p(x, y, z, P['nervure']); b.p(x, y - 1, z, P['nervure']) if z % 8 == 3 else None
     if forme == 'verriere':

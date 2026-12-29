@@ -233,7 +233,7 @@ public final class Schemas {
 			var camera = mc.options.getCameraType();
 			float vue = j.getYRot() + (camera.isMirrored() ? 180 : 0);
 			Rotation r = Rotation.values()[Math.round(net.minecraft.util.Mth.wrapDegrees(vue - m.visite.arrivee.cap()) / 90) & 3];
-			BlockPos repere = m.visite.place(camera.isFirstPerson() ? 0 : 5), cible = j.blockPosition().atY(pieds(l, j));
+			BlockPos repere = m.visite.place(camera.isFirstPerson() ? 0 : (int) Math.ceil(Cfg.c.reculCamera) + 1), cible = j.blockPosition().atY(pieds(l, j));
 			// Pas la place sous les pieds pour les caves de cette base : on y entre par le fondu, à la bonne hauteur.
 			int bas = m.plan.blocs.stream().mapToInt(c -> c.pos.getY()).min().orElse(0);
 			if (cible.getY() - (repere.getY() - bas) < l.getMinY()) return arriver(fichier);

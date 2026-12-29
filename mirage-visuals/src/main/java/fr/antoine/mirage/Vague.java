@@ -44,8 +44,14 @@ import java.util.function.LongPredicate;
  * Pour repartir, elle fait le chemin inverse. Le monde affiché change une fois par tour ; les blocs en mouvement sont dessinés à chaque image.
  */
 public final class Vague {
-	/** Case qui change. {@code etat} : le bloc montré quand la base est là ; {@code copie} : il est assez visible pour être animé. */
-	private record Case(BlockPos p, BlockState etat, boolean copie) {}
+	/** Case qui change. {@code etat} : le bloc montré quand la base est là ; {@code animee} : il est assez visible pour qu'on le voie grandir. */
+	private static final class Case {
+		final BlockPos p;
+		final BlockState etat;
+		final boolean animee;
+		Copie copie;
+		Case(BlockPos p, BlockState etat, boolean animee) { this.p = p; this.etat = etat; this.animee = animee; }
+	}
 	private record Objet(int casier, Schemas.Entite neuf, Entity pose) {}
 
 	private static final class Copie {
@@ -58,7 +64,7 @@ public final class Vague {
 		/** Lumière devant chaque face, puis la plus forte des six pour les plantes et les modèles spéciaux. */
 		final int[] lumiere = new int[7];
 		/** Tour où le vrai bloc a pris sa place (montée) ou l'a quittée (retrait) ; 0 : pas encore. */
-		int change;
+		int change, age;
 		double instant;
 		/** Instant où un bloc qui s'en va commence à rétrécir : une fois son double retiré du décor. */
 		double depart = -1;
@@ -100,16 +106,24 @@ public final class Vague {
 	private static final BlockPos.MutableBlockPos voisin = new BlockPos.MutableBlockPos();
 
 	/** Un casier rassemble les cases qui partent dans les mêmes millisecondes. */
-	private static final int PAS = 8, HASARD = 90, PAR_TICK = 9000, MAX_COPIES = 9000, AVANCE = 50, RETARD = 150, MAINTIEN = 100;
+	private static final int PAS = 8, HASARD = 90, PAR_TICK = 9000, MAX_COPIES = 40_000, AVANCE = 50, MAINTIEN = 60, PATIENCE = 400;
+	/**
+	 * Les colonnes de tronçons sont réparties en groupes servis à tour de rôle : le moteur de rendu n'a qu'un tiers des zones à refaire à chaque tour.
+	 * Les copies, elles, bougent à chaque image : on n'y voit rien.
+	 */
+	private static final int GROUPES = 3;
 
-	private static List<List<Case>> casiers;
+	/** Par groupe, puis par casier. */
+	private static List<List<List<Case>>> casiers;
+	private static int nombre;
 	private static List<Objet> objets;
 	private static final List<Copie> copies = new ArrayList<>();
 	private static Long2ObjectOpenHashMap<BlockState> prevus;
 	private static boolean monte;
 	private static Rotation tour = Rotation.NONE;
-	private static int commences, finis, croissance;
-	private static double temps, aJour;
+	private static final int[] commences = new int[GROUPES], finis = new int[GROUPES];
+	private static int croissance;
+	private static double temps, aJour, vitesse;
 	private static long horloge;
 	/** Nombre de tours au-delà duquel la vague n'attend plus le moteur de rendu. */
 	private static int limite;
@@ -126,9 +140,20 @@ public final class Vague {
 	public static boolean active() { return casiers != null; }
 	public static boolean monte() { return casiers != null && monte; }
 	public static int copies() { return copies.size(); }
+	/** Pour filmer image par image : durée d'un tour en millisecondes, ou -1 pour suivre l'horloge. */
+	public static double cadence = -1;
+	/** Pour les essais : instant de la vague, dernier instant entièrement dessiné, copies en vol. */
+	public static String etat() { return String.format("%.0f ms, dessiné %.0f ms, vitesse %.2f, %d copies", temps, aJour, vitesse, copies.size()); }
+
+	/** Instant de la vague à cette image, entre deux tours. */
+	private static double maintenant() { return cadence >= 0 ? temps : temps + Math.min(Util.getMillis() - horloge, 75) * vitesse; }
 
 	/** Part de la base déjà là, de 0 à 1. */
-	static float avancee() { float a = casiers == null ? 1 : Mth.clamp((float) (temps / (casiers.size() * PAS)), 0, 1); return casiers == null || monte ? a : 1 - a; }
+	static float avancee() {
+		if (casiers == null) return 1;
+		float a = Mth.clamp((float) (maintenant() / (nombre * PAS)), 0, 1);
+		return monte ? a : 1 - a;
+	}
 
 	/** Bloc plein qui va apparaître ici : on marche dessus et on bute contre lui avant même qu'il soit dessiné. */
 	static BlockState prevu(BlockPos p) { return monte && prevus != null ? prevus.get(p.asLong()) : null; }
@@ -151,13 +176,19 @@ public final class Vague {
 		int duree = (int) (Cfg.c.dureeVague * 1000);
 		croissance = Mth.clamp((int) (duree * .16), 130, 600);
 		Horaire h = new Horaire(sol, Math.max(1, plafond - sol), Math.max(1, y1 - sol), Math.max(1, sol - y0), c.x, c.z, Math.max(1, rayon), duree, monte);
+		nombre = (duree + HASARD) / PAS + 2;
 		casiers = new ArrayList<>();
-		for (int i = 0; i <= (duree + HASARD) / PAS + 1; i++) casiers.add(new ArrayList<>());
+		for (int g = 0; g < GROUPES; g++) {
+			List<List<Case>> l = new ArrayList<>(nombre);
+			for (int i = 0; i < nombre; i++) l.add(new ArrayList<>());
+			casiers.add(l);
+			commences[g] = finis[g] = 0;
+		}
 		objets = new ArrayList<>();
 		copies.clear();
 		Vague.monte = monte;
-		commences = finis = 0;
 		temps = aJour = -AVANCE;
+		vitesse = 1;
 		horloge = Util.getMillis();
 		limite = duree / 50 * 3 + 30;
 		dessines = vus = 0;
@@ -165,6 +196,8 @@ public final class Vague {
 		tours = 0;
 		return h;
 	}
+
+	private static void ranger(Horaire h, Case c) { casiers.get(Math.floorMod((c.p.getX() >> 4) + (c.p.getZ() >> 4), GROUPES)).get(h.casier(c.p)).add(c); }
 
 	/** Un bloc entouré de blocs pleins ne se voit jamais grandir. */
 	private static boolean visible(BlockPos p, BlockPos.MutableBlockPos q, java.util.function.Function<BlockPos, BlockState> etat) {
@@ -182,7 +215,7 @@ public final class Vague {
 			BlockState s = e.getValue();
 			boolean mur = paroi.test(e.getLongKey());
 			if (!mur && !s.isAir()) prevus.put(e.getLongKey(), s);
-			casiers.get(h.casier(p)).add(new Case(p, s, !mur && !s.isAir() && visible(p, q, x -> cases.getOrDefault(x.asLong(), Blocks.AIR.defaultBlockState()))));
+			ranger(h, new Case(p, s, !mur && !s.isAir() && visible(p, q, x -> cases.getOrDefault(x.asLong(), Blocks.AIR.defaultBlockState()))));
 		}
 		tour = tourDecor;
 		for (Schemas.Entite e : decor) objets.add(new Objet(h.casier(BlockPos.containing(e.pos())) + (croissance + 60) / PAS, e, null));
@@ -196,7 +229,7 @@ public final class Vague {
 		for (Long2ObjectMap.Entry<BlockState> e : cases.long2ObjectEntrySet()) {
 			BlockPos p = BlockPos.of(e.getLongKey());
 			BlockState s = e.getValue();
-			casiers.get(h.casier(p)).add(new Case(p, s, !s.isAir() && !paroi.test(e.getLongKey()) && visible(p, q, l::getBlockState)));
+			ranger(h, new Case(p, s, !s.isAir() && !paroi.test(e.getLongKey()) && visible(p, q, l::getBlockState)));
 		}
 		for (Entity e : Decor.liste()) objets.add(new Objet(Math.max(0, h.casier(e.blockPosition()) - 60 / PAS), null, e));
 		fin = ensuite;
@@ -207,56 +240,57 @@ public final class Vague {
 	static void tick(ClientLevel l) {
 		long t0 = System.nanoTime(), t = Util.getMillis();
 		tours++;
-		// Un à-coup ralentit la vague au lieu de lui faire sauter des couches. Elle attend aussi le moteur de rendu s'il prend du retard.
-		temps += Math.min(t - horloge, 75);
-		if (tours < limite) temps = Math.min(temps, aJour + RETARD);
+		// Un à-coup ralentit la vague au lieu de lui faire sauter des couches. Si le moteur de rendu prend du retard, elle lève un peu le pied :
+		// en attendant, les copies restent affichées à la place des blocs, il n'y a pas de trou.
+		boolean force = tours > limite;
+		vitesse = force ? 1 : Mth.clamp(1.6 - (temps - aJour) / 400, .5, 1);
+		temps += cadence >= 0 ? cadence : Math.min(t - horloge, 75) * vitesse;
 		horloge = t;
-		int reste = PAR_TICK;
+		int g = tours % GROUPES, reste = PAR_TICK, avance = AVANCE * GROUPES;
+		List<List<Case>> groupe = casiers.get(g);
 		Case bruit = null;
-		while (commences < casiers.size() && commences * PAS <= temps + AVANCE && reste > 0) {
-			for (Case c : casiers.get(commences)) { if (commencer(l, c)) reste--; if (c.copie && (bruit == null || l.random.nextInt(24) == 0)) bruit = c; }
-			commences++;
+		while (commences[g] < nombre && commences[g] * PAS <= temps + avance && reste > 0) {
+			for (Case c : groupe.get(commences[g])) { if (commencer(l, c, commences[g] * PAS)) reste--; if (c.animee && (bruit == null || l.random.nextInt(24) == 0)) bruit = c; }
+			commences[g]++;
 		}
-		while (finis < commences && finis * PAS + croissance <= temps + AVANCE / 2 && reste > 0) {
-			for (Case c : casiers.get(finis)) if (finir(l, c)) reste--;
-			// Les copies de ce casier restent en place jusqu'à ce que le vrai bloc soit dessiné.
-			if (monte) { int d = finis * PAS; for (Copie c : copies) if (c.debut == d) { c.change = tours; c.instant = temps; } }
-			finis++;
+		while (finis[g] < commences[g] && finis[g] * PAS + croissance <= temps + AVANCE / 2 && reste > 0) {
+			for (Case c : groupe.get(finis[g])) if (finir(l, c)) reste--;
+			finis[g]++;
 		}
-		if (reste <= 0) temps = Math.min(temps, Math.max(commences, 1) * PAS);
+		// Trop de travail d'un coup : la vague marque le pas plutôt que de laisser des trous.
+		if (reste <= 0) temps = Math.min(temps, Math.max(commences[g], 1) * PAS);
 		for (var i = objets.iterator(); i.hasNext(); ) {
 			Objet o = i.next();
 			if (o.casier * PAS > temps) continue;
 			i.remove();
 			if (o.neuf != null) Decor.poser(l, o.neuf, tour); else Decor.enlever(l, o.pose);
 		}
-		boolean force = tours > limite;
 		if (monte) copies.removeIf(c -> c.change > 0 && (c.change <= dessines && temps > c.instant + MAINTIEN || force));
-		else for (Copie c : copies) if (c.depart < 0 && (c.change <= dessines || force)) c.depart = temps;
+		else for (Copie c : copies) if (c.depart < 0 && (c.change <= dessines || force || temps > c.debut + PATIENCE)) c.depart = Math.max(c.debut, temps);
 		if (!monte) copies.removeIf(c -> c.depart >= 0 && temps > c.depart + croissance);
-		for (Copie c : copies) c.eclairer(l);
+		for (int i = 0; i < copies.size(); i++) { Copie c = copies.get(i); if (c.age++ < 3 || (i + tours) % 5 == 0) c.eclairer(l); }
 		if (bruit != null && Cfg.c.sonVague) {
 			SoundType s = bruit.etat.getSoundType();
-			float a = commences / (float) casiers.size();
+			float a = commences[g] / (float) nombre;
 			LocalPlayer j = Minecraft.getInstance().player;
 			l.playLocalSound(j.getX(), j.getEyeY(), j.getZ(), s.getPlaceSound(), SoundSource.BLOCKS, .45f, s.getPitch() * (.65f + .7f * (monte ? a : 1 - a)), false);
 		}
 		pire = Math.max(pire, (System.nanoTime() - t0) / 1000);
-		if (finis >= casiers.size() && copies.isEmpty() && objets.isEmpty()) { Runnable r = fin; arreter(); r.run(); }
+		if (finis[0] >= nombre && finis[1] >= nombre && finis[2] >= nombre && copies.isEmpty() && objets.isEmpty()) { Runnable r = fin; arreter(); r.run(); }
 	}
 
-	private static boolean commencer(ClientLevel l, Case c) {
+	private static boolean commencer(ClientLevel l, Case c, int debut) {
 		if (monte) {
 			// La place se libère, le bloc grandit dedans.
 			boolean plein = !l.getBlockState(c.p).isAir();
 			if (c.etat.isAir()) { if (plein) Blocs.montrer(l, c.p, c.etat); return plein; }
-			if (!c.copie) return false;
+			if (!c.animee) return false;
 			if (plein) Blocs.montrer(l, c.p, Blocks.AIR.defaultBlockState());
-			copier(l, c);
+			copier(l, c, debut);
 			return plein;
 		}
-		if (!c.copie) return false;
-		copier(l, c);
+		if (!c.animee) return false;
+		copier(l, c, debut);
 		Blocs.effacer(l, c.p);
 		return true;
 	}
@@ -265,14 +299,18 @@ public final class Vague {
 		if (!monte) { Blocs.retirer(l, c.p); return true; }
 		if (c.etat.isAir()) return false;
 		Blocs.montrer(l, c.p, c.etat);
+		// La copie reste en place jusqu'à ce que le vrai bloc soit dessiné.
+		if (c.copie != null) { c.copie.change = tours; c.copie.instant = temps; c.copie = null; }
 		return true;
 	}
 
-	private static void copier(ClientLevel l, Case c) {
+	private static void copier(ClientLevel l, Case c, int debut) {
 		if (copies.size() >= MAX_COPIES) return;
-		Copie k = new Copie(l, c.p, c.etat, commences * PAS);
+		Copie k = new Copie(l, c.p, c.etat, debut);
 		if (!monte) k.change = tours;
-		if (k.faces.length > 0 || c.etat.hasBlockEntity()) copies.add(k);
+		if (k.faces.length == 0 && !c.etat.hasBlockEntity()) return;
+		copies.add(k);
+		c.copie = k;
 	}
 
 	// ───────── Dessin ─────────
@@ -293,7 +331,7 @@ public final class Vague {
 		pireImage = Math.max(pireImage, image / 1000);
 		image = 0;
 		if (copies.isEmpty()) return;
-		double t = temps + Math.min(Util.getMillis() - horloge, 75);
+		double t = maintenant();
 		var camera = c.worldState().cameraRenderState;
 		Vec3 cam = camera.pos;
 		Vector3f vers = camera.orientation.transform(new Vector3f(0, 0, -1));

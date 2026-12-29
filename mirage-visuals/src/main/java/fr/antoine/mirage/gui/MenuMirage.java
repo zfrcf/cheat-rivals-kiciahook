@@ -593,11 +593,13 @@ public class MenuMirage extends Screen {
 				note(g, "Le vol est seulement visuel : ton personnage reste sur place et tu y reviens en te posant. Sur un serveur public, tu voles à 40 blocs autour de lui au maximum.");
 			}
 			case "schema" -> {
+				apercu(g, t);
 				boutonLigne(g, t, Blocs.posee() ? "Faire disparaître la base" : "Faire apparaître autour de moi", true, () -> { String f = c.fichier; if (Blocs.posee()) fermerPuis(Blocs::faireDisparaitre); else fermerPuis(() -> Schemas.apparaitre(f)); });
 				touche(g, t, "Apparaître / disparaître", Mirage.BASE);
+				touche(g, t, "Passer à la base suivante", Mirage.SUIVANTE);
 				cy += 3;
 				bouton(g, t, "Poser devant moi", CX, demi, false, () -> placerSchema(true));
-				bouton(g, t, "Entrer par un fondu", CX + demi + 8, demi, false, () -> { String f = c.fichier; fermerPuis(() -> Schemas.arriver(f)); });
+				bouton(g, t, "Entrer (fondu)", CX + demi + 8, demi, false, () -> { String f = c.fichier; fermerPuis(() -> Schemas.arriver(f)); });
 				cy += 23;
 				int q = (CW - 12) / 4;
 				bouton(g, t, "Tourner", CX, q, false, () -> bouger(() -> Schemas.tourner(minecraft.level)));
@@ -644,9 +646,12 @@ public class MenuMirage extends Screen {
 				deuxInter(g, t, "Blocs solides", c.collisions, () -> c.collisions ^= true, "Coffres pleins", c.coffresPleins, () -> { c.coffresPleins ^= true; Coffres.refaire(); });
 				ligneInter(g, t, "Cadres et présentoirs d'armure", c.decor, () -> c.decor ^= true);
 				curseur(g, t, "Clarté de la base : " + Math.round(c.clarte * 100) + " %", c.clarte, 0, 1, v -> c.clarte = Math.round(v * 20) / 20.0);
+				curseur(g, t, c.reculCamera <= 4 ? "Caméra F5 : distance normale" : String.format("Caméra F5 : à %.1f blocs", c.reculCamera), c.reculCamera, 4, 12, v -> c.reculCamera = Math.round(v * 2) / 2.0);
 				ligneInter(g, t, "Cacher l'extérieur", c.cacherExterieur, () -> c.cacherExterieur ^= true);
 				ligneInter(g, t, "Cacher cartes et coordonnées", c.cacherPosition, () -> c.cacherPosition ^= true);
 				note(g, "Stashs : frappe le bloc musical de la station pour te rééquiper. Clic droit sur une armure pour l'enfiler, sur un coffre pour l'ouvrir, sur un levier pour les lampes.");
+				note(g, "Pour filmer comme en vidéo : vue F5 de face, champ de vision « Quake Pro », puis la touche. Tu ne bouges pas, la base pousse autour de toi ; la même touche rend le terrain.");
+				note(g, "Coffres de l'Ender, bougies, cloches et étagères réagissent au clic droit. Un panneau que tu poses s'écrit comme un vrai, sans que le serveur le sache.");
 				note(g, "Pose et casse des blocs comme d'habitude (clic molette : 64 du bloc visé). Enregistre avant de tourner, déplacer ou retirer la base. Blocs affichés : " + Blocs.nombreSchema() + ".");
 			}
 			case "regear" -> {
@@ -831,6 +836,39 @@ public class MenuMirage extends Screen {
 		Cfg.c.butin = true;
 		sauver();
 		statut = "Pack « " + PACKS_NOMS[n] + " » ajouté.";
+	}
+
+	private static final java.util.Map<String, Identifier> APERCUS = new java.util.HashMap<>();
+
+	/** Image de la base choisie, ou null si elle n'en a pas (constructions ajoutées par le joueur). */
+	private Identifier image(String f) {
+		return APERCUS.computeIfAbsent(f, k -> {
+			Identifier i = Mirage.id("textures/apercu/" + k.replaceAll("(?i)\\.(schem|litematic|nbt)$", "").toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9_/.-]", "_") + ".png");
+			return minecraft.getResourceManager().getResource(i).isPresent() ? i : null;
+		});
+	}
+
+	/** Vignette de la base choisie, avec son nom et deux flèches pour passer d'une base à l'autre. */
+	private void apercu(GuiGraphics g, Theme t) {
+		Identifier i = image(Cfg.c.fichier);
+		int h = i == null ? 26 : CW * 9 / 16, bas = cy + h;
+		if (i != null) g.blit(RenderPipelines.GUI_TEXTURED, i, CX, cy, 0, 0, CW, h, 384, 216, 384, 216, 0xFFFFFFFF);
+		else Dessin.carte(g, CX, cy, CW, h, 0x70000000, 0);
+		if (i != null) g.fillGradient(CX, bas - 30, CX + CW, bas, 0x00000000, 0xD0000000);
+		String nom = Schemas.titre(Cfg.c.fichier);
+		Dessin.texte(g, nom, CX + CW / 2f - Dessin.largeur(nom, true, 1.1f) / 2f, bas - 17, 1.1f, 0xFFFFFFFF, true);
+		cy = bas - 22;
+		bouton(g, t, "<", CX + 4, 18, false, () -> autre(-1));
+		bouton(g, t, ">", CX + CW - 22, 18, false, () -> autre(1));
+		cy = bas + 6;
+	}
+
+	private void autre(int pas) {
+		List<String> l = fichiers().stream().filter(n -> Schemas.rubrique(n) == Schemas.rubrique(Cfg.c.fichier)).toList();
+		if (l.isEmpty()) return;
+		Cfg.c.fichier = l.get(Math.floorMod(l.indexOf(Cfg.c.fichier) + pas, l.size()));
+		sauver();
+		Schemas.prechauffer();
 	}
 
 	private String mQui = "LoupTest", mCombien = "2.5B", rCouleur = "light_purple";

@@ -8,6 +8,7 @@
     "ArmedEntityRenderStateMixin",
     "AvatarRendererMixin",
     "BlockStateBaseMixin",
+    "CameraMixin",
     "CarteXaeroMixin",
     "ChatComponentMixin",
     "ClientLevelMixin",

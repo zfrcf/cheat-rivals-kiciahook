@@ -10,6 +10,7 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallba
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientWorldEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
@@ -28,7 +29,7 @@ import org.slf4j.LoggerFactory;
 public class Mirage implements ClientModInitializer {
 	public static final Logger LOG = LoggerFactory.getLogger("mirage");
 	private static final KeyMapping.Category CATEGORIE = KeyMapping.Category.register(id("main"));
-	public static KeyMapping MENU, PAIEMENT, SKELLY, RECETTE_AUTO, RECETTE_UNE, TP_AUTO, TP_UNE, BASE;
+	public static KeyMapping MENU, PAIEMENT, SKELLY, RECETTE_AUTO, RECETTE_UNE, TP_AUTO, TP_UNE, BASE, SUIVANTE;
 
 	public static Identifier id(String chemin) { return Identifier.fromNamespaceAndPath("mirage", chemin); }
 
@@ -65,8 +66,9 @@ public class Mirage implements ClientModInitializer {
 		RECETTE_UNE = touche("recette_une", InputConstants.KEY_J);
 		TP_AUTO = touche("tp_auto", InputConstants.KEY_I);
 		TP_UNE = touche("tp_une", InputConstants.KEY_U);
-		// La touche à droite du L : « M » sur un clavier AZERTY.
+		// Les deux touches à droite du L : « M » et « ù » sur un clavier AZERTY.
 		BASE = touche("base", InputConstants.KEY_SEMICOLON);
+		SUIVANTE = touche("suivante", InputConstants.KEY_APOSTROPHE);
 
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
 			while (MENU.consumeClick()) if (mc.player != null && mc.screen == null) mc.setScreen(new MenuMirage());
@@ -77,6 +79,7 @@ public class Mirage implements ClientModInitializer {
 			while (TP_AUTO.consumeClick()) if (Cfg.c.tp) Simulation.basculerTp();
 			while (TP_UNE.consumeClick()) Simulation.demandeTp();
 			while (BASE.consumeClick()) if (mc.player != null && mc.level != null) Blocs.basculer();
+			while (SUIVANTE.consumeClick()) if (mc.player != null && mc.level != null) Blocs.suivante();
 			Cfg.tick();
 			if (mc.player == null || mc.level == null) return;
 			Simulation.tick();
@@ -91,6 +94,7 @@ public class Mirage implements ClientModInitializer {
 		ClientChunkEvents.CHUNK_LOAD.register(Blocs::chunkCharge);
 		ClientPlayConnectionEvents.JOIN.register((h, s, mc) -> { toutOublier(); Simulation.plusTard(Schemas::prechauffer); });
 		WorldRenderEvents.BEFORE_ENTITIES.register(Vague::rendre);
+		ClientWorldEvents.AFTER_CLIENT_WORLD_CHANGE.register((mc, monde) -> { Vol.oublier(); Corps.oublier(); Blocs.changerDeMonde(monde); });
 		ClientPlayConnectionEvents.DISCONNECT.register((h, mc) -> mc.execute(Mirage::toutOublier));
 		ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> Cfg.vidanger());
 		AttackEntityCallback.EVENT.register((j, l, m, e, h) -> { Stats.attaque(e); return InteractionResult.PASS; });
@@ -107,6 +111,7 @@ public class Mirage implements ClientModInitializer {
 				.then(ClientCommandManager.literal("rendre").executes(x -> { Regear.rendre(); info("§aTon vrai inventaire est de nouveau affiché."); return 1; })))
 			.then(ClientCommandManager.literal("base").executes(x -> ouvrir("schema"))
 				.then(ClientCommandManager.literal("ici").executes(x -> Schemas.apparaitre(Cfg.c.fichier) ? 1 : 0))
+				.then(ClientCommandManager.literal("suivante").executes(x -> { Blocs.suivante(); return 1; }))
 				.then(ClientCommandManager.literal("entrer").executes(x -> Schemas.arriver(Cfg.c.fichier) ? 1 : 0))
 				.then(ClientCommandManager.literal("sortir").executes(x -> { Corps.revenir(Minecraft.getInstance().player); return 1; }))
 				.then(ClientCommandManager.literal("retirer").executes(x -> { Blocs.faireDisparaitre(); return 1; }))
@@ -163,7 +168,7 @@ public class Mirage implements ClientModInitializer {
 		// La 1.1.0 retirait Maj droite à cause d'un raccourci Xaero sans conflit réel.
 		if (Cfg.ancienne < 3 && MENU.isUnbound()) { MENU.setKey(MENU.getDefaultKey()); change = true; }
 		if (Cfg.ancienne < 3) Cfg.enregistrer();
-		for (KeyMapping k : new KeyMapping[]{PAIEMENT, RECETTE_AUTO, RECETTE_UNE, TP_AUTO, TP_UNE, BASE}) {
+		for (KeyMapping k : new KeyMapping[]{PAIEMENT, RECETTE_AUTO, RECETTE_UNE, TP_AUTO, TP_UNE, BASE, SUIVANTE}) {
 			if (k.isUnbound() || !k.isDefault()) continue;
 			for (KeyMapping autre : mc.options.keyMappings) if (autre != k && !autre.isUnbound() && !autre.getName().startsWith("key.debug.") && autre.same(k)) {
 				LOG.info("Touche {} déjà utilisée par {} : raccourci Mirage retiré", k.saveString(), autre.getName());
@@ -176,7 +181,7 @@ public class Mirage implements ClientModInitializer {
 	}
 
 	private static void toutOublier() {
-		Blocs.oublier();
+		Blocs.oublierTout();
 		Fantomes.vider();
 		Vol.oublier();
 		Corps.oublier();

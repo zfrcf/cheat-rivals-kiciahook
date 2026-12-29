@@ -77,7 +77,26 @@ public final class Blocs {
 
 	private Blocs() {}
 
-	public static void oublier() { Vague.arreter(); Coffres.oublier(); Schemas.oublier(); Decor.oublier(); Regear.oublier(); donnees.clear(); aDecorer = null; aDegager = aEntrer = false; arrivee = null; zone = null; coque.clear(); base.clear(); enferme = dedans = false; pilesBase.clear(); Fondu.oublier(); faux.clear(); parChunk.clear(); file.clear(); actif = false; }
+	public static void oublier() { Vague.arreter(); ensuite = null; Coffres.oublier(); Schemas.oublier(); Decor.oublier(); Regear.oublier(); donnees.clear(); aDecorer = null; aDegager = aEntrer = false; arrivee = null; zone = null; coque.clear(); base.clear(); enferme = dedans = false; pilesBase.clear(); Fondu.oublier(); faux.clear(); parChunk.clear(); file.clear(); actif = false; }
+	/** Faux spawners laissés dans une autre dimension : ils y seront encore au retour. */
+	private static final java.util.Map<net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level>, java.util.Map<Long, Faux>> ailleurs = new java.util.HashMap<>();
+	private static net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dimension;
+
+	/** Portail, /spawn dans un autre monde : la base ne suit pas, chaque dimension garde ses faux spawners. */
+	static void changerDeMonde(ClientLevel l) {
+		java.util.Map<Long, Faux> piles = new java.util.HashMap<>();
+		faux.long2ObjectEntrySet().forEach(e -> { if (e.getValue().pile != null) piles.put(e.getLongKey(), e.getValue()); });
+		if (dimension != null && !piles.isEmpty()) ailleurs.put(dimension, piles);
+		oublier();
+		dimension = l.dimension();
+		java.util.Map<Long, Faux> retour = ailleurs.remove(dimension);
+		if (retour == null) return;
+		retour.forEach((k, f) -> { faux.put((long) k, f); parChunk.computeIfAbsent(ChunkPos.asLong(BlockPos.of(k)), x -> new LongOpenHashSet()).add((long) k); });
+		actif = true;
+	}
+
+	static void oublierTout() { oublier(); ailleurs.clear(); dimension = null; }
+
 	public static int nombreSchema() { return (int) faux.long2ObjectEntrySet().stream().filter(e -> e.getValue().pile == null && !e.getValue().montre.isAir() && !coque.contains(e.getLongKey())).count() + file.size(); }
 
 	private static void ecrire(ClientLevel l, BlockPos p, BlockState s) {
@@ -308,7 +327,7 @@ public final class Blocs {
 		for (var e : faux.long2ObjectEntrySet()) if (e.getValue().pile == null) vus.put(e.getLongKey(), e.getValue().montre);
 		boolean dedans = dansLaBase(mc.player.position(), .3);
 		int sol = Math.clamp(dedans ? net.minecraft.util.Mth.floor(mc.player.getY() + .07) - 1 : niveau, y0, y1 - 6);
-		Vague.descendre(mc.level, vus, coque::contains, sol, dedans ? plafond(mc.player.blockPosition().atY(sol + 1), p -> coque.contains(p.asLong()) ? Blocks.AIR.defaultBlockState() : mc.level.getBlockState(p)) : y1 - 6, y0, y1 - 6, mc.player.position(), rayon(mc.player), () -> enleverSchema(mc.level));
+		Vague.descendre(mc.level, vus, coque::contains, sol, dedans ? plafond(mc.player.blockPosition().atY(sol + 1), p -> coque.contains(p.asLong()) ? Blocks.AIR.defaultBlockState() : mc.level.getBlockState(p)) : y1 - 6, y0, y1 - 6, mc.player.position(), rayon(mc.player), () -> { enleverSchema(mc.level); remplacer(); });
 	}
 
 	/** Une fausse base est affichée, ou en train d'apparaître. */
@@ -318,6 +337,29 @@ public final class Blocs {
 	static void basculer() {
 		if (Vague.active()) return;
 		if (zone != null) faireDisparaitre(); else Schemas.apparaitre(Cfg.c.fichier);
+	}
+
+	/** Base qui prendra la place de celle qui s'en va. */
+	private static String ensuite;
+
+	/** Raccourci clavier : la base affichée rentre dans le sol et la suivante de la même rubrique pousse à sa place. */
+	static void suivante() {
+		if (Vague.active()) return;
+		List<String> l = Schemas.fichiers().stream().filter(n -> Schemas.rubrique(n) == Schemas.rubrique(Cfg.c.fichier)).toList();
+		if (l.isEmpty()) return;
+		Cfg.c.fichier = l.get((l.indexOf(Cfg.c.fichier) + 1) % l.size());
+		Cfg.enregistrer();
+		if (zone == null) { Schemas.apparaitre(Cfg.c.fichier); return; }
+		Schemas.prechauffer();
+		ensuite = Cfg.c.fichier;
+		faireDisparaitre();
+		if (zone == null) remplacer();
+	}
+
+	private static void remplacer() {
+		String f = ensuite;
+		ensuite = null;
+		if (f != null) Schemas.apparaitre(f);
 	}
 
 	/** Change ce que montre une case, à l'écran seulement. */
@@ -342,7 +384,16 @@ public final class Blocs {
 	public static boolean positionCachee() { return dedans && Cfg.c.cacherPosition; }
 
 	/** Clarté ajoutée partout dans la base, de 0 à 1 : elle vient et s'en va avec les murs. */
-	public static float clarte() { return enferme || Vague.active() && !coque.isEmpty() ? (float) Cfg.c.clarte * Vague.avancee() : 0; }
+	public static float clarte() { return (float) Cfg.c.clarte * presence(); }
+
+	/** Part de la base visible autour du joueur, de 0 à 1. */
+	private static float presence() { return enferme || Vague.active() && !coque.isEmpty() ? Vague.avancee() : 0; }
+
+	/** Distance de la caméra en vue F5 ; hors de la base, celle du jeu. */
+	public static float recul(float d) {
+		float a = Cfg.c.reculCamera <= 4 ? 0 : presence();
+		return a <= 0 ? d : Math.max(d, net.minecraft.util.Mth.lerp(a * a * (3 - 2 * a), d, (float) Cfg.c.reculCamera));
+	}
 
 	/** Le joueur est dans la base et ne voit plus rien du dehors. */
 	public static boolean enferme() { return enferme; }

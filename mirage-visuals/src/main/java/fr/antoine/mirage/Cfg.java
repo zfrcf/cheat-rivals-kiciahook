@@ -68,13 +68,15 @@ public class Cfg {
 	public double puissance = 1.5;
 
 	// Schematic
-	public String fichier = "stash_quartz.schem";
+	public String fichier = "cathedrale.schem";
 	public boolean collisions = true, coffresPleins = true, cacherExterieur = true, cacherPosition = true, decor = true;
 	/** La base pousse du sol bloc par bloc et repart de la même façon ; durée en secondes. */
 	public boolean vague = true, sonVague = true;
 	public double dureeVague = 1;
 	/** Lumière neutre dans la base, de 0 (seules les lampes éclairent) à 1 (plus aucune ombre). */
 	public double clarte = .6;
+	/** Distance de la caméra en vue F5 dans la base ; 4 = celle du jeu. */
+	public double reculCamera = 4;
 
 	// Auto regear
 	public String kit = "cristal";
@@ -128,6 +130,8 @@ public class Cfg {
 					if (c.prixSkelly == 1000) c.prixSkelly = 15e6;
 					c.grade = c.badge.isBlank() ? "aucun" : c.badge.equals("MEDIA") ? "camera" : "texte";
 				}
+				// 1.7.0 : la cathédrale est la première base que fait apparaître la nouvelle touche.
+				if (c.version < 5) c.fichier = "cathedrale.schem";
 			}
 		} catch (Exception e) {
 			Mirage.LOG.warn("Réglages illisibles, valeurs par défaut utilisées", e);
@@ -142,7 +146,7 @@ public class Cfg {
 	private static void ecrire() {
 		enAttente = false;
 		prochaine = System.currentTimeMillis() + 5000;
-		c.version = 4;
+		c.version = 5;
 		c.dejaPaiement |= c.paiement;
 		try {
 			Files.createDirectories(CHEMIN.getParent());

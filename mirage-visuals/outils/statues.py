@@ -115,10 +115,9 @@ def sculpter():
             if not ouverts: continue
             for g in ouverts:
                 q = I[:3, :3] @ np.array(g, float); a = int(np.abs(q).argmax()); s = 1 if q[a] > 0 else -1; x, y, z = np.clip(p, [0, 0, 0], [max(w, .01) - .01, max(h, .01) - .01, max(d, .01) - .01])
-                if (w, h, d)[a] == 0 and False: continue
                 if mir: x = w - x
                 if a == 2: s_, t_ = (u + d + (x if s < 0 else 0), v + d + y) if s < 0 else (u + 2 * d + w + (w - x), v + d + y)
-                elif a == 0: s_, t_ = (u + d - z - .01 if False else u + (d - z), v + d + y) if s < 0 else (u + d + w + z, v + d + y)
+                elif a == 0: s_, t_ = (u + (d - z), v + d + y) if s < 0 else (u + d + w + z, v + d + y)
                 else: s_, t_ = (u + d + x, v + (d - z)) if s < 0 else (u + d + w + x, v + (d - z))
                 if d == 0: s_, t_ = u + x, v + y
                 r = .6 / k if d == 0 else max(.02, .5 / k - .5); som = np.zeros(4); np_ = 0; lum = 0

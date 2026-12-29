@@ -75,5 +75,6 @@ tasks.register('essaiTests', net.fabricmc.loom.task.prod.ClientProductionRunTask
 	runDir = file("build/run/pack-$partie${project.findProperty('suffixe') ?: ''}")
 	if (project.hasProperty('bases')) jvmArgs.add("-Dmirage.bases=${project.property('bases')}")
 	if (project.hasProperty('dehors')) jvmArgs.add('-Dmirage.dehors=true')
+	if (project.hasProperty('trace')) jvmArgs.add('-Dmirage.trace=true')
 	jvmArgs.addAll('-Dfabric.client.gametest', '-Dfabric.client.gametest.disableNetworkSynchronizer=true', "-Dmirage.test=$partie", '-Xmx3G')
 }

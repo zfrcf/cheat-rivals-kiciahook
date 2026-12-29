@@ -68,15 +68,14 @@ def geode(b, P, z):
             h = round(3 - 1.2 * math.hypot(x * 1.1, k) + b.r.random() * .8)
             if h > 0 and math.hypot(x, k) < 2.6: b.boite(x, 1, z + k, x, h, z + k, 'amethyst_block' if (x + k) % 2 else 'budding_amethyst'); b.p(x, h + 1, z + k, 'amethyst_cluster[facing=up]')
     for i, k in ((3, 1), (-3, -1), (1, -3), (-1, 3), (3, -2), (-3, 2)): b.p(i, 1, z + k, 'large_amethyst_bud[facing=up]')
-    b.p(0, max(y for (x, y, k) in b.m if x == 0 and k == z and y < 12) + 1, z, 'end_rod[facing=up]') if False else None
 
 def bonhomme(b, P, z):
     """Deux bonshommes de neige gardent la pile de cadeaux."""
     for s_ in (-1, 1):
         x0 = 5 * s_
         b.sphere(x0, 2, z, 2, 'snow_block', creux=False, bas=1); b.sphere(x0, 5, z, 1, 'snow_block', creux=False); b.p(x0, 7, z, 'carved_pumpkin[facing=north]'); b.p(x0, 8, z, 'black_wool'); b.p(x0, 9, z, 'black_carpet')
-        for i, k in CROIX: b.p(x0 + 2 * i, 6, z + 2 * k, 'red_carpet') if False else b.p(x0 + i, 6, z + k, 'red_wool')
-        for y in (2, 4): b.p(x0, y, z - (2 if y == 2 else 1), 'coal_block') if y == 2 else b.p(x0, 5, z - 1, 'coal_block')
+        for i, k in CROIX: b.p(x0 + i, 6, z + k, 'red_wool')
+        b.p(x0, 2, z - 2, 'coal_block'); b.p(x0, 5, z - 1, 'coal_block')
         b.p(x0 + 2 * s_, 5, z, 'spruce_fence[east=true,west=true]'); b.p(x0 - 2 * s_, 5, z, 'spruce_fence[east=true,west=true]')
     b.disque(0, 0, z, 4, 'red_concrete', True); b.disque(0, 0, z, 3, 'snow_block')
     for i, (x, k) in enumerate(((0, 0), (1, 1), (-1, 1), (0, -2), (2, -1), (-2, -1), (1, 3), (-1, -3))): cadeau(b, x, 1, z + k, i)
