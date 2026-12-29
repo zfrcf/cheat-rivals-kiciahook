@@ -1,12 +1,19 @@
-"""Cathédrales : nef gothique à voûte d'arêtes, bas-côtés garnis de coffres, vitraux éclairés par derrière, sol en mosaïque.
+"""Grandes nefs : colonnes, bas-côtés garnis, vitraux éclairés par derrière, sol en mosaïque, monument au fond.
+La cathédrale et les stashs sortent du même moteur ; chacun choisit ses piliers, ses arcs, sa voûte, ses matières et sa statue.
 
 Repère : façade en z = 0, on avance vers le chœur. Colonnes tous les T blocs, à |x| = 9 ; murs extérieurs à |x| = 16.
 """
 from schem import *
+import statues
 
 T, Z0, N = 8, 3, 7                # travée, première colonne, nombre de travées
 ZA = Z0 + T * N                   # dernière colonne : centre du chœur en demi-cercle
 RESSAUT, CLEF = 18, 34            # départ et sommet de la voûte
+MUR, FAITE = 28, 38               # hauteur des murs de la nef et faîte du toit
+
+def regler(n=7, ressaut=18, clef=34, mur=28):
+    global N, ZA, RESSAUT, CLEF, MUR, FAITE
+    N, ZA, RESSAUT, CLEF, MUR, FAITE = n, Z0 + T * n, ressaut, clef, mur, max(clef + 4, mur + 10)
 
 def cote(sx): return 'west' if sx > 0 else 'east'      # vers la nef
 def dehors(sx): return 'east' if sx > 0 else 'west'
@@ -34,6 +41,7 @@ def sol(b, P, medaillons):
                 a = math.degrees(math.atan2(z - zc, x)) % 45; a = min(a, 45 - a)
                 if d <= (r - .7) * (1 - .62 * a / 22.5): return P['clair'] if a < 11 or d < 2 else P['gris']
                 return P['verre'] if d < r - 1.4 else P['fonce']
+        if P.get('canal') and u <= P.get('canal_large', 0) and 0 < z < ZA - 6: return P['canal'][0]
         if u == 8 and z % 2: return P['fonce']
         if (x + z) % 2 == 0: return P['clair'] if R_.random() < .86 else P['gris']
         q = R_.random()
@@ -44,24 +52,97 @@ def sol(b, P, medaillons):
     for z in range(-2, ZA + 12):
         for x in range(-18, 19):
             if z > ZA + 3 and math.hypot(x, z - ZA) > 11: continue
-            k = case(x, z); b.p(x, 0, z, k); b.p(x, -1, z, P['lampe'] if k == P['verre'] else P['dessous'])
+            k = case(x, z); b.p(x, 0, z, k); b.p(x, -1, z, P['canal'][1] if P.get('canal') and k == P['canal'][0] and abs(x) <= P.get('canal_large', 0) else P['lampe'] if k == P['verre'] else P['dessous'])
 
-def pilier(b, P, sx, z):
+CROIX = [(1, 0), (-1, 0), (0, 1), (0, -1)]; COINS = [(i, k) for i in (-1, 1) for k in (-1, 1)]
+
+def chapiteau(b, P, x, z, sx, y=15):
+    """Encorbellement de deux rangs sous les arcs."""
+    b.boite(x - 1, y, z - 1, x + 1, y + 2, z + 1, P['bois']); b.boite(x - 1, y + 1, z - 1, x + 1, y + 1, z + 1, P['cisele'])
+    for i in (-1, 0, 1):
+        b.p(x - 2, y, z + i, f"{P['esc']}_stairs[facing=east,half=top]"); b.p(x + 2, y, z + i, f"{P['esc']}_stairs[facing=west,half=top]")
+        b.p(x + i, y, z - 2, f"{P['esc']}_stairs[facing=south,half=top]"); b.p(x + i, y, z + 2, f"{P['esc']}_stairs[facing=north,half=top]")
+        b.p(x - 2 * sx, y + 1, z + i, f"{P['esc']}_slab[type=bottom]")
+
+def colonne(b, P, sx, z):
+    """Colonne ronde à base et chapiteau dorés."""
+    x = sx * 9
+    b.boite(x - 1, 1, z - 1, x + 1, 1, z + 1, P['socle']); b.boite(x - 1, 2, z - 1, x + 1, 2, z + 1, P['cisele'])
+    for i, k in COINS: b.p(x + i, 2, z + k, f"{P['esc_clair']}_slab[type=bottom]")
+    for y in range(2, RESSAUT + 1):
+        b.p(x, y, z, P['fut'])
+        for i, k in CROIX: b.p(x + i, y, z + k, P['accent'] if y in (3, 14) else P['fut'])
+        for i, k in COINS:
+            if y == 14: b.p(x + i, y, z + k, f"{P['esc_clair']}_slab[type=top]")
+    chapiteau(b, P, x, z, sx)
+    for y in range(18, RESSAUT + 1): b.p(x - sx, y, z, P['fut'])
+
+def pylone(b, P, sx, z):
+    """Pile carrée : arêtes massives, faces en creux et veilleuses superposées."""
+    x = sx * 9
+    for y in range(1, RESSAUT + 1):
+        for i, k in COINS: b.p(x + i, y, z + k, P['fut'])
+        b.p(x, y, z, P['fonce'])
+        for i, k in CROIX: b.p(x + i, y, z + k, P['fonce'] if y < 2 else P['lampe'] if y % 5 == 4 else P['cisele'] if y % 5 in (3, 0) else P['demi'])
+    b.p(x + 2 * sx, 1, z, f"{P['esc_fonce']}_stairs[facing={cote(sx)}]")
+    chapiteau(b, P, x, z, sx)
+
+def tronc_(b, P, sx, z):
+    """Arbre : racines qui courent au sol, écorce irrégulière, branches et boules de feuillage."""
+    x = sx * 9; E, F = P['ecorce'], P['feuille']
+    for y in range(1, RESSAUT + 2):
+        b.p(x, y, z, E)
+        for i, k in CROIX: b.p(x + i, y, z + k, E)
+        for i, k in COINS:
+            if y < 3 or b.r.random() < .55 - .03 * y: b.p(x + i, y, z + k, E)
+    for a in range(0, 360, 45):
+        i, k = round(2.1 * math.cos(math.radians(a))), round(2.1 * math.sin(math.radians(a)))
+        if b.r.random() < .75 and b.v(x + i, 1, z + k): b.p(x + i, 1, z + k, E)
+    for a, y, n in ((90 if sx < 0 else 270, 13, 4), (40, 12, 4), (140, 12, 4), (220, 14, 4), (320, 14, 4)):
+        a += b.r.randint(-15, 15); dx, dz = math.sin(math.radians(a)) * (-1 if sx > 0 and a in range(75, 106) else 1), math.cos(math.radians(a))
+        for j in range(1, n + 1): b.si(round(x + dx * j), y + (j + 1) // 2, round(z + dz * j), E)
+        X, Y, Z = round(x + dx * n), y + (n + 1) // 2 + 1, round(z + dz * n)
+        for i in range(-3, 4):
+            for j in range(-2, 3):
+                for k in range(-3, 4):
+                    if i * i + 2.2 * j * j + k * k <= 8.5 + b.r.random() * 3 and 5 < abs(X + i) < 16: b.si(X + i, Y + j, Z + k, F)
+
+def cristal(b, P, sx, z):
+    """Aiguille d'améthyste facettée, hérissée de pousses."""
+    x = sx * 9
+    for y in range(1, RESSAUT + 1):
+        r = 2.3 - 1.3 * min(1, abs(y - 3) / 9) if y < 12 else 1 + 1.4 * max(0, (y - 14) / (RESSAUT - 14))
+        for i in range(-2, 3):
+            for k in range(-2, 3):
+                if abs(i) + abs(k) * .9 <= r + .35: b.p(x + i, y, z + k, P['fut'] if (i + k + y) % 3 else P['demi'])
+    for y in range(3, RESSAUT, 1):
+        for f, (i, k) in PAS.items():
+            j = 1
+            while not b.v(x + i * j, y, z + k * j) and j < 5: j += 1
+            if j < 4 and b.r.random() < .3: b.p(x + i * j, y, z + k * j, f"{b.r.choice(['amethyst_cluster', 'large_amethyst_bud', 'medium_amethyst_bud'])}[facing={f}]")
+
+def sucre(b, P, sx, z):
+    """Sucre d'orge : rayures en spirale."""
+    x = sx * 9; tour = [(1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1)]
+    for y in range(1, RESSAUT + 1):
+        b.p(x, y, z, P['demi'])
+        for n, (i, k) in enumerate(tour): b.p(x + i, y, z + k, P['fut'] if (n + y) % 4 < 2 else P['demi'])
+    b.boite(x - 1, 1, z - 1, x + 1, 1, z + 1, P['socle']); chapiteau(b, P, x, z, sx)
+
+def pilier(b, P, sx, z): {'faisceau': faisceau, 'colonne': colonne, 'pylone': pylone, 'tronc': tronc_, 'cristal': cristal, 'sucre': sucre}[P.get('pilier', 'faisceau')](b, P, sx, z)
+
+def faisceau(b, P, sx, z):
     """Faisceau : noyau, quatre demi-colonnes et quatre colonnettes, chapiteau en encorbellement."""
     x = sx * 9; coins = [(i, k) for i in (-1, 1) for k in (-1, 1)]; croix = [(1, 0), (-1, 0), (0, 1), (0, -1)]
     b.boite(x - 1, 1, z - 1, x + 1, 1, z + 1, P['fonce'])
     b.p(x, 2, z, P['fut'])
     for i, k in croix: b.p(x + i, 2, z + k, P['cisele'])
     for i, k in coins: b.p(x + i, 2, z + k, P['socle'])
-    for y in range(3, RESSAUT + 3):
+    for y in range(3, max(21, RESSAUT + 1)):
         b.p(x, y, z, P['fut'])
         for i, k in croix: b.p(x + i, y, z + k, P['cisele'] if y in (8, 9) else P['fut'] if i else P['demi'])
         for i, k in coins: b.p(x + i, y, z + k, P['bague'] if y == 8 else P['colonnette']) if y < 15 else None
-    b.boite(x - 1, 15, z - 1, x + 1, 17, z + 1, P['bois']); b.boite(x - 1, 16, z - 1, x + 1, 16, z + 1, P['cisele'])
-    for i in (-1, 0, 1):
-        b.p(x - 2, 15, z + i, f"{P['esc']}_stairs[facing=east,half=top]"); b.p(x + 2, 15, z + i, f"{P['esc']}_stairs[facing=west,half=top]")
-        b.p(x + i, 15, z - 2, f"{P['esc']}_stairs[facing=south,half=top]"); b.p(x + i, 15, z + 2, f"{P['esc']}_stairs[facing=north,half=top]")
-        b.p(x - 2 * sx, 16, z + i, f"{P['esc']}_slab[type=bottom]")
+    chapiteau(b, P, x, z, sx)
 
 def vitrail(b, P, plan, z, y0, hauts, sx, dedans=-1):
     """Fenêtre en ogive dans le mur x = sx * plan : verre devant, pierre ciselée et lampes derrière."""
@@ -69,8 +150,9 @@ def vitrail(b, P, plan, z, y0, hauts, sx, dedans=-1):
         t = hauts[abs(w)]
         for y in range(y0, t + 1):
             r = (w + y) % 2
-            b.p(sx * plan, y, z + w, P['verre'] if r else P['verre2']); b.p(sx * (plan + 1), y, z + w, P['lampe'] if r and (y + 2 * w) % 4 == 1 else P['rosette'])
-        if abs(w) == 2: b.p(sx * plan, t + 1, z + w, f"{P['esc']}_stairs[facing={'north' if w < 0 else 'south'},half=top]")
+            b.p(sx * plan, y, z + w, P['verre'] if r else P['verre2']); b.p(sx * (plan + 1), y, z + w, P['derriere'](y, w) if P.get('derriere') else P['lampe'] if r and (y + 2 * w) % 4 == 1 else P['rosette'])
+            if P.get('derriere'): b.p(sx * (plan + 2), y, z + w, P['fond_vitrail'])
+        if abs(w) == 2 and hauts[2] < hauts[0]: b.p(sx * plan, t + 1, z + w, f"{P['esc']}_stairs[facing={'north' if w < 0 else 'south'},half=top]")
         else: b.p(sx * plan, t + 1, z + w, P['bois'])
     # Meneau : une fine colonne et une traverse devant le verre
     x = sx * (plan + dedans)
@@ -78,26 +160,99 @@ def vitrail(b, P, plan, z, y0, hauts, sx, dedans=-1):
 
 def arcade(b, P, sx, zc):
     """Grande arche entre deux colonnes, galerie aveugle au-dessus, fenêtre haute."""
-    bas = [14, 13, 11]
+    arc = P.get('arc', 'ogive'); bas = {'ogive': [14, 13, 11], 'rond': [14, 14, 13], 'linteau': [13, 13, 13]}[arc]
     for x in (sx * 9, sx * 10):
         for w in range(-2, 3):
             s = bas[abs(w)]
-            b.boite(x, s, zc + w, x, RESSAUT + 1, zc + w, P['mur']); b.p(x, s, zc + w, P['bois'])
-            if w: b.p(x, s - 1, zc + w, f"{P['esc']}_stairs[facing={'north' if w < 0 else 'south'},half=top]")
-        b.p(x, 13, zc, f"{P['esc']}_slab[type=top]")
+            b.boite(x, s, zc + w, x, 19, zc + w, P['mur']); b.p(x, s, zc + w, P['bois'])
+            if abs(w) == 2 or w and arc == 'ogive': b.p(x, s - 1, zc + w, f"{P['esc']}_stairs[facing={'north' if w < 0 else 'south'},half=top]")
+        if arc == 'ogive': b.p(x, 13, zc, f"{P['esc']}_slab[type=top]")
     # Galerie : colonnettes devant un fond sombre
     for w in range(-2, 3):
         b.p(sx * 8, 15, zc + w, f"{P['esc']}_slab[type=top]")
         b.p(sx * 10, 16, zc + w, P['fonce']); b.p(sx * 10, 17, zc + w, P['fonce'])
         b.p(sx * 9, 16, zc + w, P['colonnette'] if w % 2 else P['bougie']); b.p(sx * 9, 17, zc + w, P['colonnette'] if w % 2 else f"{P['esc']}_slab[type=top]")
         b.p(sx * 8, 18, zc + w, f"{P['esc']}_stairs[facing={dehors(sx)},half=top]"); b.p(sx * 9, 18, zc + w, P['bois'])
-    b.p(sx * 9, 13, zc, 'iron_chain[axis=y]'); b.p(sx * 9, 12, zc, P['lanterne'])
+    b.p(sx * 9, bas[0] - 1, zc, 'iron_chain[axis=y]'); b.p(sx * 9, bas[0] - 2, zc, P['lanterne'])
     for z in range(zc - 4, zc + 5):
-        for y in range(RESSAUT + 1, 29):
+        for y in range(19, MUR + 1):
             for x in (sx * 9, sx * 10): b.si(x, y, z, P['mur'])
-    vitrail(b, P, 9, zc, 20, [26, 25, 23], sx)
+    vitrail(b, P, 9, zc, 20, [26, 25, 23] if arc == 'ogive' else [RESSAUT - 2] * 3 if arc == 'linteau' else [RESSAUT - 1, RESSAUT - 1, RESSAUT - 2], sx) if RESSAUT > 22 or arc == 'ogive' else None
+
+def bruit(x, z): return 1.1 * math.sin(x * .9 + z * .37) + .9 * math.sin(z * .71 - x * .33) + .5 * math.sin(x * 1.7 + z * 1.3)
+
+def profil_nef(forme, u, x, z):
+    H = CLEF - RESSAUT
+    if forme == 'caissons': return CLEF
+    if forme == 'charpente': return RESSAUT + H * (1 - u / 9)
+    if forme == 'grotte': return RESSAUT + H * math.sqrt(max(0, 1 - (u / 9.3) ** 2)) + bruit(x, z)
+    return RESSAUT + H * math.sqrt(max(0, 1 - (u / 9.1) ** 2))
 
 def voute(b, P):
+    """Couvre la nef et le chœur, puis y suspend lanternes et feuillages."""
+    forme = P.get('voute', 'arete')
+    if forme == 'arete': voute_arete(b, P); return
+    h = {}
+    for z in range(1, ZA + 11):
+        for x in range(-9, 10):
+            r = math.hypot(x, z - ZA) if z > ZA else abs(x)
+            if r <= 9.4: h[(x, z)] = round(profil_nef(forme, min(r, 9), x, z))
+    for (x, z), y in h.items():
+        w = milieu(z)[1]; haut = max([y] + [h[q] for q in ((x + 1, z), (x - 1, z), (x, z + 1), (x, z - 1)) if q in h]); u = abs(x)
+        for j in range(y, haut + 1): b.p(x, j, z, P['voutain'])
+        if forme == 'caissons':
+            b.p(x, y + 1, z, P['mur'])
+            if x % 4 == 0 or z % 4 == 3: b.p(x, y - 1, z, P['nervure']); b.p(x, y - 2, z, P['nervure']) if x % 8 == 0 and z % 4 == 3 else None
+            elif x % 4 == 2 and z % 4 == 1: b.p(x, y, z, P['lampe'])
+            elif (x % 4 == 2) != (z % 4 == 1): b.p(x, y, z, P['accent'])
+        elif forme == 'charpente':
+            if z % 4 == 3: b.p(x, y - 1, z, P['nervure'])
+            elif u in (3, 6): b.p(x, y - 1, z, P['poutre_z'])
+            if z % 8 == 3 and z <= ZA:
+                b.p(x, RESSAUT, z, P['poutre_x']); b.p(x, RESSAUT + 5, z, P['poutre_x']) if u <= 4 else None
+                if u == 0: b.boite(0, RESSAUT + 1, z, 0, y - 1, z, P['ecorce'])
+                if u in (5, 6): b.p(x, RESSAUT + 6 - u + (1 if u == 5 else 0), z, f"{P['esc']}_stairs[facing={'east' if x > 0 else 'west'},half=top]") if False else None
+        elif forme in ('tonneau', 'verriere'):
+            if z % 4 == 3 or u in (0, 5) and z <= ZA: b.p(x, y, z, P['nervure']); b.p(x, y - 1, z, P['nervure']) if z % 8 == 3 else None
+    if forme == 'verriere':
+        # Un bras de mer passe au-dessus de la verrière.
+        for z in range(1, ZA + 11):
+            for x in range(-10, 11):
+                r = math.hypot(x, z - ZA) if z > ZA else abs(x)
+                if r > 10.4: continue
+                for y in range(RESSAUT, CLEF + 5):
+                    if b.v(x, y, z) and y > h.get((x, z), 99 if r > 9.4 else 0): b.p(x, y, z, P['mur'] if y >= CLEF + 3 or r > 9.4 or z == 1 else 'water[level=0]')
+    if forme == 'grotte':
+        for (x, z), y in h.items():
+            q = b.r.random()
+            if q < .05 and z > 2: b.p(x, y, z, P['lampe'])
+            elif q < .16 and abs(x) < 8 and z > 2:
+                n = b.r.randint(1, 4)
+                for j in range(1, n + 1): b.si(x, y - j, z, P['voutain'] if j < n or not P.get('pointe_grotte') else P['pointe_grotte'])
+    suspendre(b, P, {q: y - (2 if q[1] % 4 == 3 else 1) for q, y in h.items() if q[1] <= ZA})
+    if P.get('feuille') and forme == 'charpente':
+        for (x, z), y in h.items():
+            if z % 4 != 3 and b.r.random() < .42 and b.v(x, y - 1, z):
+                b.p(x, y - 1, z, P['feuille'])
+                if b.r.random() < .3 and abs(x) < 8: b.si(x, y - 2, z, P['feuille'])
+                if P.get('liane') and b.r.random() < .35 and b.v(x, y - 2, z): P['liane'](x, y - 2, z)
+
+def suspendre(b, P, h):
+    """Nuage de lanternes et pendentifs sous le plafond h."""
+    for (x, z), y0 in h.items():
+        q = b.r.random(); u = abs(x)
+        if z < 3 or u > 7 or not b.v(x, y0, z) or not b.lire(x, y0 + 1, z): continue
+        if q < P.get('nuage', .13):
+            n = b.r.randint(0, 2) if P.get('pendentif') else 0
+            for j in range(n): b.p(x, y0 - j, z, P['pendentif'])
+            m = b.r.randint(1, max(1, min(9, y0 - n - 17)))
+            for j in range(m): b.p(x, y0 - n - j, z, 'iron_chain[axis=y]')
+            b.p(x, y0 - n - m, z, P['lanterne'])
+        elif q < P.get('nuage', .13) * 1.7 and P.get('pendentif'):
+            for j in range(b.r.randint(1, 3)): b.p(x, y0 - j, z, P['pendentif'])
+        elif q < P.get('nuage', .13) * 2.3 and P.get('voute', 'arete') == 'arete': b.p(x, y0, z, f"{P['esc']}_stairs[facing={b.r.choice(['north', 'south', 'east', 'west'])},half=top]")
+
+def voute_arete(b, P):
     """Voûte d'arêtes : nervures en travers et en diagonale, clefs pendantes."""
     h = {}
     for z in range(1, ZA + 1):
@@ -119,20 +274,7 @@ def voute(b, P):
             ang = math.degrees(math.atan2(x, z - ZA)); nerf = min(abs(ang - q) for q in (-72, -36, 0, 36, 72)) * r * .0175 < .55
             for j in range(y, haut + 1): b.p(x, j, z, P['nervure'] if nerf else P['voutain'])
             if nerf and r < 8.4: b.p(x, y - 1, z, P['nervure'])
-    # Nuage de lanternes et pendentifs
-    for (x, z), (y, a, c, w) in h.items():
-        q = b.r.random(); u = abs(x)
-        y0 = y - 2 if w == 4 or abs(a - c) < .8 else y - 1
-        if not b.v(x, y0, z) or z < 3 or u > 7: continue
-        if q < .13:
-            n = b.r.randint(0, 2)
-            for j in range(n): b.p(x, y0 - j, z, P['pendentif'])
-            m = b.r.randint(1, max(1, min(9, (y0 - n - 17) // 1)))
-            for j in range(m): b.p(x, y0 - n - j, z, 'iron_chain[axis=y]')
-            b.p(x, y0 - n - m, z, P['lanterne'])
-        elif q < .22:
-            for j in range(b.r.randint(1, 3)): b.p(x, y0 - j, z, P['pendentif'])
-        elif q < .30: b.p(x, y0, z, f"{P['esc']}_stairs[facing={b.r.choice(['north', 'south', 'east', 'west'])},half=top]")
+    suspendre(b, P, {(x, z): y - 2 if w == 4 or abs(a - c) < .8 else y - 1 for (x, z), (y, a, c, w) in h.items()})
 
 def bas_cote(b, P, sx, k):
     """Bas-côté d'une travée : petite voûte, vitrail, et ce qu'on y range."""
@@ -150,7 +292,41 @@ def bas_cote(b, P, sx, k):
     vitrail(b, P, 16, zc, 4, [11, 10, 8], sx)
     b.p(sx * 13, 12, zc, 'iron_chain[axis=y]'); b.p(sx * 13, 11, zc, 'iron_chain[axis=y]'); b.p(sx * 13, 10, zc, P['lanterne'])
     quoi = P['travees'][(k + (3 if sx > 0 else 0)) % len(P['travees'])]
-    if quoi == 'coffres':
+    if quoi == 'stock':
+        # Trois gradins de coffres doubles, un objet annoncé sur chaque coffre du milieu
+        for t in range(3):
+            x = sx * (13 + t)
+            if t: b.boite(x, 1, zc - 3, x, t, zc + 3, P['cisele'])
+            for z in (zc - 3, zc - 1, zc + 1): b.double(x, 1 + t, z, f, P['coffre'](t) if P.get('coffre') else 'chest')
+            b.p(x, 1 + t, zc + 3, P['bois']); b.p(x, 2 + t, zc + 3, P['bougie'] if t != 1 else P['boite_haut'] if P.get('boite_haut') else P['bougie'])
+            if t == 1:
+                for i, z in enumerate((zc - 3, zc, zc + 2)): b.cadre(x - sx, 2, z, f)
+    elif quoi == 'armurerie':
+        for i, z in enumerate((zc - 3, zc - 1, zc + 1, zc + 3)): b.armure(sx * 14, 1, z, f, **{**P['armure'](), 'main': (epee, masse, pioche)[i % 3]()})
+        for z in range(zc - 3, zc + 4): b.p(sx * 15, 1, z, P['cisele'] if z % 2 else P['bois']); b.p(sx * 15, 2, z, f"{P['bois_nom']}_shelf[facing={f}]") if z % 2 == zc % 2 else b.p(sx * 15, 2, z, P['bougie'])
+        for z in range(zc - 3, zc + 4):
+            if z % 2 == zc % 2: b.etagere(sx * 15, 2, z, f, P['bois_nom'])
+    elif quoi == 'spawners':
+        for z in (zc - 2, zc, zc + 2):
+            b.p(sx * 14, 1, z, P['accent']); b.p(sx * 14, 2, z, 'spawner'); b.p(sx * 14, 3, z, 'spawner' if z == zc else P['bougie'])
+        for z in range(zc - 3, zc + 4): b.p(sx * 15, 1, z, P['cisele']); b.p(sx * 15, 2, z, f'barrel[facing={f}]' if z % 2 != zc % 2 else P['bois'])
+        for z in (zc - 1, zc + 1): b.p(sx * 14, 1, z, f'hopper[facing={dehors(sx)}]')
+    elif quoi == 'potions':
+        for z in range(zc - 3, zc + 4):
+            b.p(sx * 15, 1, z, f'barrel[facing={f}]' if z % 2 == zc % 2 else P['cisele']); b.p(sx * 15, 2, z, 'brewing_stand[has_bottle_0=true,has_bottle_1=true,has_bottle_2=true]' if z % 2 != zc % 2 else P['bougie'])
+        b.p(sx * 13, 1, zc, 'water_cauldron[level=3]')
+        for z in (zc - 2, zc + 2): b.p(sx * 13, 1, z, 'lava_cauldron' if z < zc else 'water_cauldron[level=3]')
+    elif quoi == 'lingots':
+        for i, z in enumerate(range(zc - 3, zc + 4)):
+            k = ('gold_block', 'diamond_block', 'emerald_block', 'netherite_block')[i % 4]; h = (2, 1, 3, 1, 3, 1, 2)[i]
+            b.boite(sx * 15, 1, z, sx * 15, h, z, k); b.p(sx * 14, 1, z, k if i % 2 == 0 else ('raw_gold_block', 'iron_block', 'lapis_block')[i // 2])
+        b.p(sx * 14, 2, zc - 3, P['bougie']); b.p(sx * 14, 2, zc + 3, P['bougie'])
+    elif quoi == 'jardin':
+        for z in range(zc - 3, zc + 4):
+            for x in (13, 14, 15): b.p(sx * x, 0, z, P['terre']); b.p(sx * x, 1, z, b.r.choice(P['plantes']))
+        b.arbre(sx * 14, 1, zc, P['ecorce'], P.get('feuille_arbre') or P['feuille'].split('[')[0], 4, 2)
+        for z in (zc - 3, zc + 3): b.p(sx * 13, 1, z, P['colonnette']); b.p(sx * 13, 2, z, P['lanterne'].split('[')[0])
+    elif quoi == 'coffres':
         for t in (0, 1):
             x = sx * (14 + t)
             if t: b.boite(x, 1, zc - 3, x, 1, zc + 3, P['cisele'])
@@ -184,9 +360,9 @@ def autel_spawner(b, P, sx, zc):
     for w in range(-2, 3): b.p(x, 1, zc + w, P['pierre'] if abs(w) == 1 else P['cisele'] if w else P['fonce'])
     for w in (-1, 1):
         b.p(x, 2, zc + w, f'dispenser[facing={f}]'); b.p(x, 3, zc + w, P['bougie'])
-        b.p(x - sx, 1, zc + w, f"{P['esc']}_wall_sign[facing={f}]") if w < 0 else None
+        b.p(x - sx, 1, zc + w, f"{P['bois_nom']}_wall_sign[facing={f}]") if w < 0 else None
     b.p(x, 2, zc, 'spawner'); b.p(x, 3, zc, P['crane'] % g); b.p(x - sx, 2, zc, f'lever[face=wall,facing={f},powered=false]')
-    b.panneau(x - sx, 1, zc, f, ['', P['mot'], ''], P['esc'], P['encre'])
+    b.panneau(x - sx, 1, zc, f, ['', P['mot'], ''], P['bois_nom'], P['encre'])
     for w in (-2, 2): b.p(x, 2, zc + w, P['colonnette']); b.p(x, 3, zc + w, P['crane'] % g)
 
 def fontaine(b, P, z):
@@ -268,6 +444,16 @@ def orgue(b, P):
         b.p(s_ * 6, 11, 2, P['bougie'])
     b.p(0, 13, 1, P['crane'] % 0)
 
+def soleil(b, P, cy=17, r=6, dz=5):
+    """Grand vitrail rond à contre-jour, derrière la statue."""
+    A, C = P['soleil']; z = ZA + dz
+    for x in range(-r - 1, r + 2):
+        for y in range(cy - r - 1, cy + r + 2):
+            d = math.hypot(x, y - cy)
+            if d > r + 1.35: continue
+            a = math.degrees(math.atan2(y - cy, x)) % 30
+            b.p(x, y, z, P['bois'] if d > r + .35 else (A if (a < 15) != (d < r * .55) else C)); b.p(x, y, z + 1, P['lampe'])
+
 def choeur(b, P):
     """Fond arrondi : estrade, lancettes, statue au-dessus de la station de rééquipement."""
     for z in range(ZA - 1, ZA + 12):
@@ -276,10 +462,10 @@ def choeur(b, P):
             if z <= ZA and abs(x) > 8: continue
             if z > ZA and 8.5 < d <= 10.4:
                 ang = math.degrees(math.atan2(x, z - ZA)); e = min(abs(ang - q) for q in (-72, -36, 0, 36, 72)); fen = e * d * .0175 > 1.35 and abs(ang) < 88
-                for y in range(1, 29):
+                for y in range(1, MUR + 1):
                     haut = 17 if e * d * .0175 > 2 else 16
                     if fen and 6 <= y <= haut: b.p(x, y, z, (P['verre'] if (x + y + z) % 2 else P['verre2']) if d <= 9.5 else P['lampe'] if (x + y) % 3 == 0 else P['rosette'])
-                    else: b.p(x, y, z, P['bois'] if fen and y in (5, haut + 1) else P['nervure'] if e * d * .0175 < 1 else P['fond'])
+                    else: b.p(x, y, z, P['bois'] if fen and y in (5, haut + 1) else P['nervure'] if e * d * .0175 < 1 else P['etoile'] if P.get('etoile') and b.r.random() < .07 else P['fond'])
             elif d <= 8.5 and z > ZA - 1:
                 b.boite(x, 1, z, x, 4, z, P['mur']); b.p(x, 5, z, P['cisele'] if d > 7.4 else P['clair'] if (x + z) % 2 else P['gris'])
     for x in range(-8, 9): b.boite(x, 1, ZA, x, 5, ZA, P['mur'])
@@ -288,7 +474,8 @@ def choeur(b, P):
         b.boite(sx * 8, 1, ZA - 3, sx * 8, 5, ZA - 2, P['fut']); b.p(sx * 8, 6, ZA - 3, P['bougie'])
         b.p(sx * 7, 6, ZA + 2, P['colonnette']); b.p(sx * 7, 7, ZA + 2, P['crane'] % 8)
     # Statue et veilleuses
-    b.statue(b, P, 6, ZA + 5)
+    if P.get('soleil'): soleil(b, P)
+    b.statue(b, P)
     for x in range(-7, 8):
         for k in range(0, 8):
             if b.v(x, 6, ZA + k) and b.lire(x, 5, ZA + k) and math.hypot(x, k) < 7.6 and b.r.random() < .3: b.p(x, 6, ZA + k, P['bougie'])
@@ -298,7 +485,7 @@ def facade(b, P):
     for x in range(-17, 18):
         u = abs(x)
         for z in (-1, 0):
-            for y in range(1, 15 if u > 10 else 38 - u + 1): b.p(x, y, z, P['mur'] if (u not in (9, 10, 17)) else P['fut'])
+            for y in range(1, 15 if u > 10 else FAITE + 1 - u): b.p(x, y, z, P['mur'] if (u not in (9, 10, 17)) else P['fut'])
     b.rond(0, 23, 0, 6, P['bois']); b.rond(0, 23, 0, 5, P['verre'])
     for x in range(-5, 6):
         for y in range(18, 29):
@@ -334,19 +521,19 @@ def toiture(b, P):
     E = P['ardoise']
     for z in range(-1, ZA + 1):
         for u in range(0, 11):
-            y = 38 - u
-            if u == 0: b.p(0, 39, z, f'{E}_slab[type=bottom]'); b.p(0, 38, z, P['ardoise_plein'])
+            y = FAITE - u
+            if u == 0: b.p(0, y + 1, z, f'{E}_slab[type=bottom]'); b.p(0, y, z, P['ardoise_plein'])
             else:
                 for sx in (-1, 1): b.p(sx * u, y, z, f'{E}_stairs[facing={cote(sx)}]'); b.si(sx * u, y - 1, z, P['ardoise_plein'])
         for u in range(11, 18):
             for sx in (-1, 1): y = 15 + (17 - u) // 2; b.p(sx * u, y, z, P['ardoise_plein'] if u % 2 else f'{E}_slab[type=top]'); b.boite(sx * u, 15, z, sx * u, y - 1, z, P['ardoise_plein']) if y > 15 else None
         for sx in (-1, 1): b.boite(sx * 11, 19, z, sx * 11, 19, z, P['cisele'])
     for x in range(-10, 11):
-        for y in range(28, 38 - abs(x)): b.si(x, y, ZA, P['mur'])
+        for y in range(MUR, FAITE - abs(x)): b.si(x, y, ZA, P['mur']) if abs(x) > 8 or y > CLEF else None
     for z in range(ZA + 1, ZA + 12):
         for x in range(-11, 12):
             r = math.hypot(x, z - ZA)
-            if r <= 10.5: y = round(38 - r * .95); b.p(x, y, z, P['ardoise_plein']); b.si(x, y - 1, z, P['ardoise_plein'])
+            if r <= 10.5: y = round(FAITE - r * .95); b.p(x, y, z, P['ardoise_plein']); b.si(x, y - 1, z, P['ardoise_plein'])
     for z in range(Z0, ZA + 1, T):
         for sx in (-1, 1):
             b.boite(sx * 18, 0, z, sx * 18, 11, z, P['fut']); b.p(sx * 18, 12, z, P['cisele']); b.p(sx * 18, 13, z, P['colonnette']); b.p(sx * 18, 14, z, P['colonnette']); b.p(sx * 18, -1, z, P['dessous'])
@@ -381,31 +568,37 @@ def tours(b, P):
         for x in (-4, 4):
             for k in (-4, 4): b.p(cx + x, 45, cz + k, P['colonnette']); b.p(cx + x, 46, cz + k, P['bougie'])
 
-def cathedrale(nom, P, graine, statue, medaillons=((15, 4), (31, 5), (47, 4))):
+def grande_nef(nom, P, graine, statue, medaillons=((15, 4), (31, 5), (47, 4)), centre=None, avant=None):
+    """avant : retouches propres au lieu, juste avant l'écriture."""
     b = B(graine); b.statue = statue; b.decoratifs = set(); b.entree = 0
     sol(b, P, medaillons)
     for sx in (-1, 1):
         for k in range(N): arcade(b, P, sx, Z0 + T * k + T // 2); bas_cote(b, P, sx, k)
         for z in range(1, Z0):
-            b.boite(sx * 9, 1, z, sx * 10, 28, z, P['mur']); b.boite(sx * 11, 12, z, sx * 15, 14, z, P['voutain']); b.boite(sx * 16, 1, z, sx * 17, 14, z, P['mur'])
+            b.boite(sx * 9, 1, z, sx * 10, MUR, z, P['mur']); b.boite(sx * 11, 12, z, sx * 15, 14, z, P['voutain']); b.boite(sx * 16, 1, z, sx * 17, 14, z, P['mur'])
         b.boite(sx * 10, 1, ZA + 1, sx * 17, 14, ZA + 2, P['mur'])
     voute(b, P)
     for z in range(Z0, ZA + 1, T):
         for sx in (-1, 1): pilier(b, P, sx, z)
-    facade(b, P); orgue(b, P); choeur(b, P); toiture(b, P); tours(b, P)
-    for i, k in enumerate((1, 3, 5)):
+    facade(b, P)
+    if P.get('orgue', True): orgue(b, P)
+    choeur(b, P); toiture(b, P)
+    if P.get('tours'): tours(b, P)
+    for k in P.get('autels', ()):
         for sx in (-1, 1): autel_spawner(b, P, sx, Z0 + T * k + T // 2)
-    fontaine(b, P, medaillons[1][0])
+    (centre or fontaine)(b, P, medaillons[len(medaillons) // 2][0])
     # Au pied des colonnes, côté nef
     for i, z in enumerate(range(Z0 + T, ZA - T + 1, T)):
         for sx in (-1, 1):
             x, f, g = sx * 7, cote(sx), 4 if sx > 0 else 12; j = (i + (sx > 0)) % 3
+            for k in (-1, 0, 1): b.boite(x, 1, z + k, x, 3, z + k, 'air')
             if j == 0: b.p(x, 1, z, P['cisele']); b.p(x, 2, z, f'ender_chest[facing={f}]')
             elif j == 1: b.armure(x, 1, z, f, **P['armure']())
             else: b.p(x, 1, z, P['colonnette']); b.p(x, 2, z, P['crane'] % g)
             for k in (-1, 1): b.p(x, 1, z + k, P['bougie']) if j != 1 else b.p(x, 1, z + k, P['colonnette'])
-            b.banniere(sx * 7, 13, z, f, *P['banniere'])
-    b.arrivee = (0, 1, 11, 'south')
+            if P.get('pilier', 'faisceau') not in ('tronc', 'cristal'): b.banniere(sx * 7, 13, z, f, *P['banniere'])
+    if avant: avant(b, P)
+    b.arrivee = (0, 1, P.get('entree', 11), 'south')
     b.ecrire(nom)
     return b
 
@@ -418,10 +611,11 @@ def cathedrale_pale():
              statue='bone_block[axis=y]', statue_ombre='calcite', plume='white_concrete', trou='black_concrete', dent='smooth_quartz', braise='soul_soil', flamme='soul_fire', pointe='end_rod[facing=up]', joyaux=('diamond_block', 'emerald_block', 'redstone_block', 'lapis_block'), tuyau=('quartz_pillar[axis=y]', 'polished_diorite'), **{'or': 'gold_block'}, ardoise='deepslate_tile', ardoise_plein='deepslate_tiles',
              armure=lambda: dict(garniture=(r.choice(['quartz', 'iron', 'diamond']), r.choice(['silence', 'ward', 'spire', 'flow'])), tete=r.choice([None, None, 'skeleton_skull', 'dragon_head']), ailes=r.random() < .35),
              # station
-             accent='chiseled_tuff_bricks', machine='tuff_bricks', dalle='sea_lantern', dalle_bord='chiseled_deepslate', dalle_slab='pale_oak_slab[type=bottom]', bois_nom='pale_oak')
+             accent='chiseled_tuff_bricks', machine='tuff_bricks', dalle='sea_lantern', dalle_bord='chiseled_deepslate', dalle_slab='pale_oak_slab[type=bottom]', bois_nom='pale_oak', tours=True, autels=(1, 3, 5))
     S = {**P, 'bois': 'pale_oak'}
     station = B.station
-    return cathedrale('cathedrale', P, 71, crane_geant)
+    regler()
+    return grande_nef('cathedrale', P, 71, lambda b, P: crane_geant(b, P, 6, ZA + 5))
 
 if __name__ == '__main__':
     import sys
