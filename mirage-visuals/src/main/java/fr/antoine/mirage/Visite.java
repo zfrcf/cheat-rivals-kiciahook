@@ -16,8 +16,8 @@ import java.util.List;
 
 /** Lit une construction avant qu'elle soit posée : où s'y tenir debout, et vers quoi regarder. */
 final class Visite {
-	/** {@code pos} : les pieds du joueur ; {@code cap} : son regard, en degrés. */
-	record Arrivee(Vec3 pos, float cap) {}
+	/** {@code pos} : les pieds du joueur ; {@code cap} : son regard, en degrés ; {@code salle} : il y a la place de se promener. */
+	record Arrivee(Vec3 pos, float cap, boolean salle) {}
 
 	private static final BlockState AIR = Blocks.AIR.defaultBlockState();
 	private final Long2ObjectOpenHashMap<BlockState> m;
@@ -34,7 +34,7 @@ final class Visite {
 			x1 = Math.max(x1, p.getX()); y1 = Math.max(y1, p.getY()); z1 = Math.max(z1, p.getZ());
 		}
 		Schemas.Entite prevue = b.entites().stream().filter(e -> e.nbt().getStringOr("id", "").equals(Schemas.ARRIVEE)).findFirst().orElse(null);
-		arrivee = prevue != null ? new Arrivee(prevue.pos(), Mth.wrapDegrees(prevue.nbt().getListOrEmpty("Rotation").getFloatOr(0, 0) + 90 * tour.ordinal())) : chercher();
+		arrivee = prevue != null ? new Arrivee(prevue.pos(), Mth.wrapDegrees(prevue.nbt().getListOrEmpty("Rotation").getFloatOr(0, 0) + 90 * tour.ordinal()), true) : chercher();
 	}
 
 	private BlockState etat(int x, int y, int z) { return m.getOrDefault(BlockPos.asLong(x, y, z), AIR); }
@@ -63,6 +63,7 @@ final class Visite {
 		List<BlockPos> coffres = new ArrayList<>();
 		m.long2ObjectEntrySet().forEach(e -> { if (Coffres.rangement(e.getValue()) && !(e.getValue().getBlock() instanceof HopperBlock)) coffres.add(BlockPos.of(e.getLongKey())); });
 		double mieux = 0;
+		boolean salle = false;
 		BlockPos ou = null;
 		Direction vers = Direction.SOUTH;
 		for (int y = y0 + 1; y < y1 - 1; y++) for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) {
@@ -79,10 +80,10 @@ final class Visite {
 					if (loin > 0 && loin <= Math.min(18, avant + 1) && cote <= 7 && haut >= -1 && haut <= 6) vus++;
 				}
 				double note = Math.min(avant, 26) + cotes * 2 + Math.min(vus, 50) * .8 - course(x, y, z, d.getOpposite(), 12) * .9;
-				if (note > mieux) { mieux = note; ou = new BlockPos(x, y, z); vers = d; }
+				if (note > mieux) { mieux = note; ou = new BlockPos(x, y, z); vers = d; salle = note >= 25 || avant >= 7 && cotes >= 2; }
 			}
 		}
-		return ou == null ? null : new Arrivee(Vec3.atBottomCenterOf(ou), vers.toYRot());
+		return ou == null ? null : new Arrivee(Vec3.atBottomCenterOf(ou), vers.toYRot(), salle);
 	}
 
 	/**

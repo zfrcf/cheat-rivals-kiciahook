@@ -1204,7 +1204,7 @@ public class TestMirage implements FabricClientGameTest {
 			boolean photos = camera == net.minecraft.client.CameraType.THIRD_PERSON_FRONT && !fichier.contains("|");
 			s.runCommand("tp @a 0.5 " + G + " 0.5 35 8");
 			x.waitTicks(6);
-			x.runOnClient(mc -> { mc.options.setCameraType(camera); Cfg.c.fichier = f + ".schem"; });
+			x.runOnClient(mc -> { mc.options.setCameraType(camera); Cfg.c.fichier = Schemas.fichiers().stream().filter(n -> n.startsWith(f + ".")).findFirst().orElseThrow(); });
 			x.waitTicks(4);
 			long avant = x.computeOnClient(TestMirage::empreinte);
 			photo("vague_" + nom + "_avant");
@@ -1220,12 +1220,13 @@ public class TestMirage implements FabricClientGameTest {
 			photo("vague_" + nom + "_pleine");
 			Vec3 v1 = vu();
 			if (v1.distanceTo(v0) > .01) throw new AssertionError("le joueur a bougé : " + v0 + " → " + v1);
-			verifier("personnage immobile", mc -> fr.antoine.mirage.Corps.decale());
-			verifier("pas de fondu noir", mc -> !fr.antoine.mirage.Fondu.actif());
+			verifier("pas de fondu noir", mc -> !fr.antoine.mirage.Fondu.actif() && Blocs.posee());
+			boolean devant = x.computeOnClient(mc -> !fr.antoine.mirage.Corps.decale());
+			if (devant) { System.out.println("[MIRAGE-TEST] " + nom + " : sans salle, posée devant"); if (!f.startsWith("creer_")) throw new AssertionError("le personnage n'est pas dans la base"); }
 			String trou = x.computeOnClient(mc -> Blocs.enferme() + " " + Blocs.trou(mc.level));
-			if (!trou.equals("true null")) throw new AssertionError("extérieur visible : " + trou);
+			if (!devant && !trou.equals("true null")) throw new AssertionError("extérieur visible : " + trou);
 			// On se promène, puis la même touche rend le terrain.
-			x.getInput().holdKeyFor(o -> o.keyUp, 25);
+			if (!devant) x.getInput().holdKeyFor(o -> o.keyUp, 25);
 			x.runOnClient(mc -> mc.player.setYRot(mc.player.getYRot() + 70));
 			x.waitTicks(2);
 			photo("vague_" + nom + "_promenade");
@@ -1302,11 +1303,12 @@ public class TestMirage implements FabricClientGameTest {
 		java.util.Map<String, double[]> cadres = new java.util.HashMap<>();
 		cadres.put("bunker", new double[]{0, 1, 4}); cadres.put("coffre_fort", new double[]{0, .6, 0}); cadres.put("ferme_a_spawners", new double[]{0, 1.5, 4}); cadres.put("salle_de_stockage", new double[]{0, .4, 0}); cadres.put("temple_cerisier", new double[]{0, 1, -4});
 		cadres.put("cathedrale", new double[]{0, 2, -9});
+		cadres.put("creer_deepdark", new double[]{0, .4, 2}); cadres.put("creer_farex", new double[]{0, .2, 0}); cadres.put("creer_tuf", new double[]{0, 1, 4}); cadres.put("creer_blanc", new double[]{0, 1, 4});
 		for (String f : x.computeOnClient(mc -> Schemas.fichiers())) if (java.util.Arrays.stream(System.getProperty("mirage.bases", "").split("[|]")).anyMatch(f::startsWith)) etape(f, () -> {
-			String n = f.replaceAll("[.]schem$", "");
+			String n = f.replaceAll("[.](schem|litematic)$", "");
 			s.runCommand("tp @a 0.5 " + G + " 0.5 0 0");
 			x.waitTicks(4);
-			if (List.of("chateau", "pyramide", "tour_de_mage", "villa_moderne", "chalet").contains(n)) {
+			if (List.of("chateau", "pyramide", "tour_de_mage", "villa_moderne", "chalet", "creer_speedyrko", "creer_regear_drdonut", "creer_regear_ice", "creer_regear_imain", "creer_regear_mini").contains(n)) {
 				x.runOnClient(mc -> Schemas.poser(mc.level, mc.player, f, true));
 				x.waitTicks(10);
 				String vue = x.computeOnClient(mc -> {

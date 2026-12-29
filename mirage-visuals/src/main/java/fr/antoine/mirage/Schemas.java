@@ -229,7 +229,15 @@ public final class Schemas {
 		if (Vol.actif()) { Mirage.info("§cPose-toi avant de faire apparaître la base."); return false; }
 		try {
 			Memo m = memo(l.registryAccess().lookupOrThrow(Registries.BLOCK), fichier);
-			if (m.visite.arrivee == null || !Cfg.c.collisions || !Cfg.c.vague) return arriver(fichier);
+			if (!Cfg.c.collisions || !Cfg.c.vague) return arriver(fichier);
+			// Une machine sans salle où se tenir : elle pousse devant le joueur.
+			if (m.visite.arrivee == null || !m.visite.arrivee.salle()) {
+				poser(l, j, fichier, true);
+				Cfg.c.schema = true;
+				Cfg.c.fichier = fichier;
+				Cfg.enregistrer();
+				return true;
+			}
 			var camera = mc.options.getCameraType();
 			float vue = j.getYRot() + (camera.isMirrored() ? 180 : 0);
 			Rotation r = Rotation.values()[Math.round(net.minecraft.util.Mth.wrapDegrees(vue - m.visite.arrivee.cap()) / 90) & 3];

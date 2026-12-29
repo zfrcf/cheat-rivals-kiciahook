@@ -95,7 +95,13 @@ public final class Blocs {
 		actif = true;
 	}
 
-	static void oublierTout() { oublier(); ailleurs.clear(); dimension = null; }
+	/** Connexion ou déconnexion : on repart de zéro, dans la dimension où l'on arrive. */
+	static void oublierTout() {
+		oublier();
+		ailleurs.clear();
+		ClientLevel l = Minecraft.getInstance().level;
+		dimension = l == null ? null : l.dimension();
+	}
 
 	public static int nombreSchema() { return (int) faux.long2ObjectEntrySet().stream().filter(e -> e.getValue().pile == null && !e.getValue().montre.isAir() && !coque.contains(e.getLongKey())).count() + file.size(); }
 
